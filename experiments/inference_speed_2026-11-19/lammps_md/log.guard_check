@@ -1,0 +1,60 @@
+LAMMPS (30 Sep 2026 - Update 1)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread.
+  using 1 OpenMP thread(s) per MPI task
+# Scaling benchmark. Same physics as in.bench, with the system size set by
+# -var rx/-var ry (replication factors) and capacities matched per size.
+units           metal
+atom_style      atomic
+newton          on
+boundary        p p p
+
+read_data       ../test_lammps_cspbi3_mpi/data.NVT
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.036 seconds
+replicate       ${rx} ${ry} 1
+replicate       2 ${ry} 1
+replicate       2 1 1
+Replication is creating a 2x1x1 = 2 times larger system...
+  triclinic box = (0 0 0) to (166.9472 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  20480 atoms
+  replicate CPU = 0.002 seconds
+
+mass            1 132.905
+mass            2 204.199
+mass            3 126.900
+
+if "${style} == aot" then   "pair_style  transformers_ace/aot"   "pair_coeff  * * ${model} Cs Pb I" else   "pair_style  transformers_ace"   "pair_coeff  * * ${model} Cs Pb I"
+pair_style  transformers_ace/aot
+pair_coeff  * * ${model} Cs Pb I
+pair_coeff  * * ../pkg/new_10k.pt2 Cs Pb I
+
+neighbor        1.0 bin
+neigh_modify    delay 5 every 1
+
+velocity        all create 400.0 1428 dist gaussian
+fix             1 all nve
+timestep        0.002
+
+thermo          50
+thermo_style    custom step temp pe ke etotal press
+run             30
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 3.5, bins = 48 22 21
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace/aot, perpetual
+      attributes: full, newton on
+      pair build: full/bin/atomonly
+      stencil: full/bin/3d
+      bin: standard
+ERROR on proc 0: TRACE/AOT: 20480 local atoms exceeds the compiled local capacity of 10240. Re-export with a larger --max-local. (src/pair_transformers_ace_aot.cpp:288)

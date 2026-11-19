@@ -60,6 +60,11 @@ def compile_lammps_aot_model(
     example_structure: Path | None = None,
     device: str = "cuda",
     max_autotune: bool = False,
+    species_fold: bool = True,
+    fold_attention: bool = True,
+    max_local: int | None = None,
+    spline_knots: int | None = None,
+    dense_node_maps: bool = False,
 ) -> Path:
     """Create an architecture-specific AOTI shared library on the target GPU host."""
     # AOT kernels are architecture- and toolkit-specific, so a production
@@ -89,7 +94,17 @@ def compile_lammps_aot_model(
         raise ValueError("AOT LAMMPS deployment currently supports l_max <= 3")
 
     source_model = calculator.model.eval()
-    export_model = make_aot_compatible(source_model).to(device).eval()
+    # Exact per-species fold of the density's radial weights (T2, 2026-11-19), for the v2 descriptor it covers.
+    species = [atomic_numbers[symbol] for symbol in type_map] if species_fold and architecture_version == 2 else None
+    # Exact attention rewrites (T3, 2026-11-19): key fold and values after aggregation.
+    export_model = make_aot_compatible(
+        source_model, species=species, fold_attention=fold_attention,
+        share_radial_basis=species is not None and fold_attention,
+        # Tier 3 (2026-11-19): per-species cubic splines of the per-edge radial functions. Approximation; opt-in.
+        spline_knots=spline_knots,
+        # Tier 4.1 (2026-11-19): per-atom equivariant maps as dense matrix products (exact up to summation order).
+        dense_node_maps=dense_node_maps,
+    ).to(device).eval()
     atomic_energy_tensor = calculator.atomic_energy_tensor
     if atomic_energy_tensor is not None:
         atomic_energy_tensor = atomic_energy_tensor.detach().to(device)
@@ -97,6 +112,7 @@ def compile_lammps_aot_model(
         export_model,
         atomic_energy_tensor=atomic_energy_tensor,
         energy_shift_per_atom=calculator.energy_shift_per_atom,
+        local_rows=max_local,
     ).to(device).eval()
     program = LAMMPSAOTForceModel(energy_model).to(device).eval()
 
@@ -112,6 +128,8 @@ def compile_lammps_aot_model(
         max_edges=max_edges,
         r_max=calculator.r_max,
     )
+    if max_local is not None and bool(padded_inputs[-1][max_local:].any()):
+        raise ValueError(f"the export example has more than --max-local {max_local} local atoms")
     # The eager reference, the make_fx trace and the Inductor compile each hold
     # activations proportional to max_edges. Holding all three at once is what
     # makes export peak far above inference: a 4.2M-edge program needs ~32 GiB
@@ -128,6 +146,8 @@ def compile_lammps_aot_model(
     _verify_package(output, padded_inputs, reference, device)
     output.with_suffix(output.suffix + ".metadata.txt").write_text(
         _metadata(type_map, calculator.r_max, max_atoms, max_edges, architecture_version)
+        + (f"max_local={int(max_local)}\n" if max_local is not None else "")
+        + (f"spline_knots={int(spline_knots)}\n" if spline_knots is not None else "")
     )
     return output
 
@@ -173,6 +193,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-edges", type=int, required=True, help="Maximum directed local edges per MPI rank")
     parser.add_argument("--example-structure", type=Path, default=None)
     parser.add_argument("--device", default="cuda")
+    parser.add_argument("--dense-node-maps", action="store_true",
+                        help="Per-atom equivariant maps as dense matrix products (exact up to summation order).")
+    parser.add_argument("--spline-knots", type=int, default=None,
+                        help="Tabulate the per-edge radial functions as per-species cubic splines with this many knots (approximation; 1024 or more).")
+    parser.add_argument("--max-local", type=int, default=None,
+                        help="Node work on the first MAX_LOCAL rows only (local atoms; exact). The pair style refuses more local atoms per rank.")
     parser.add_argument(
         "--max-autotune",
         action="store_true",
@@ -193,6 +219,9 @@ def main() -> None:
         max_autotune=args.max_autotune,
         example_structure=args.example_structure,
         device=args.device,
+        max_local=args.max_local,
+        spline_knots=args.spline_knots,
+        dense_node_maps=args.dense_node_maps,
     )
     print(f"Wrote TRACE AOTI force program: {output}")
     print(f"Wrote metadata: {output.with_suffix(output.suffix + '.metadata.txt')}")

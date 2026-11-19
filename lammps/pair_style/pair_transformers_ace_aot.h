@@ -7,6 +7,7 @@ PairStyle(transformers_ace/aot, PairTransformersACEAOT);
 #ifndef LMP_PAIR_TRANSFORMERS_ACE_AOT_H
 #define LMP_PAIR_TRANSFORMERS_ACE_AOT_H
 
+#include <cstdlib>
 #include "pair.h"
 
 #include <torch/torch.h>
@@ -66,6 +67,12 @@ class PairTransformersACEAOT : public Pair {
   // Fixed extents baked into the compiled program.
   int64_t max_atoms_ = 0;
   int64_t max_edges_ = 0;
+  // T6 (2026-11-19): the package runs node work on rows 0..max_local only; 0 means no such limit (older packages).
+  int64_t max_local_ = 0;
+  // Optional per-section timers (TRACE_AOT_PROFILE=1): tag map, edge filter, host fill, H2D, model run, D2H, fold.
+  bool profile_ = std::getenv("TRACE_AOT_PROFILE") != nullptr;
+  double profile_ms_[7] = {0, 0, 0, 0, 0, 0, 0};
+  long profile_calls_ = 0;
 
   std::vector<int64_t> lammps_type_to_z_;
   std::vector<std::string> model_type_symbols_;
@@ -73,10 +80,14 @@ class PairTransformersACEAOT : public Pair {
 
   // Reusable host staging buffers: the compiled program needs the same extents
   // every call, so these are allocated once and refilled in place.
-  std::vector<int64_t> host_z_;
-  std::vector<float> host_pos_;
-  std::vector<float> host_mask_;
-  std::vector<int64_t> host_edges_;
+  // Tier 2 (2026-11-19): pinned host staging and persistent device buffers; z and mask are re-sent only when
+  // LAMMPS rebuilds its lists.
+  torch::Tensor host_z_t_, host_pos_t_, host_mask_t_, host_edges_t_;
+  torch::Tensor device_z_, device_pos_, device_mask_, device_edges_;
+  std::vector<int> force_owner_;
+  std::vector<int64_t> edge_count_;
+  int cached_nall_ = -1, cached_nlocal_ = -1;
+  int64_t cached_nedges_ = 0;
 
   // Two of the seven model inputs are structurally constant for the whole run:
   //

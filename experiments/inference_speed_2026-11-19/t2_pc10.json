@@ -1,0 +1,239 @@
+{
+ "label": "t2",
+ "gpu": "NVIDIA GeForce RTX 5060 Ti",
+ "torch": "2.11.0+cu128",
+ "cuda": "12.8",
+ "host": "phy-tcm-pc10",
+ "checkpoint": "training/h100_run/model_h100.pt",
+ "species": [
+  55,
+  82,
+  53
+ ],
+ "runs": [
+  {
+   "input": "inputs/cspbi3_640.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.CPI",
+   "replicate": [
+    1,
+    1,
+    1
+   ],
+   "n_local": 640,
+   "n_ghost": 888,
+   "n_edges": 12288,
+   "edges_per_atom": 19.2,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 1536,
+   "max_edges": 12288,
+   "eager": {
+    "median_ms": 38.87120056152344,
+    "min_ms": 37.443294525146484,
+    "p90_ms": 40.619873046875,
+    "calls": 51,
+    "peak_GiB": 0.13927507400512695,
+    "us_per_atom_step": 60.73625087738037,
+    "ns_per_edge_step": 3163.346399863561,
+    "Mt_per_day": 2.2227252760884064
+   },
+   "energy_eV": -20436.5703125,
+   "export_s": 45.31824047799455,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0,
+     "max_ref": 20436.5703125,
+     "rel": 0.0
+    },
+    "forces": {
+     "max_abs": 9.5367431640625e-07,
+     "max_ref": 0.35691311955451965,
+     "rel": 2.6720068951137927e-06
+    },
+    "virial": {
+     "max_abs": 7.2479248046875e-05,
+     "max_ref": 63.58662414550781,
+     "rel": 1.1398505427968285e-06
+    }
+   },
+   "aot": {
+    "median_ms": 3.3856639862060547,
+    "min_ms": 3.3697280883789062,
+    "p90_ms": 3.3948159217834473,
+    "calls": 881,
+    "peak_GiB": 0.08962202072143555,
+    "us_per_atom_step": 5.2900999784469604,
+    "ns_per_edge_step": 275.5260405441125,
+    "Mt_per_day": 25.51936646755636
+   }
+  },
+  {
+   "input": "inputs/cspbi3_5120.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.CPI",
+   "replicate": [
+    2,
+    2,
+    2
+   ],
+   "n_local": 5120,
+   "n_ghost": 3244,
+   "n_edges": 98304,
+   "edges_per_atom": 19.2,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 8384,
+   "max_edges": 98304,
+   "eager": {
+    "median_ms": 41.18345642089844,
+    "min_ms": 40.949119567871094,
+    "p90_ms": 41.34524917602539,
+    "calls": 49,
+    "peak_GiB": 0.9019412994384766,
+    "us_per_atom_step": 8.043643832206726,
+    "ns_per_edge_step": 418.93978292743367,
+    "Mt_per_day": 2.0979297880436416
+   },
+   "energy_eV": -163492.5625,
+   "export_s": 38.44168081699172,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0,
+     "max_ref": 163492.5625,
+     "rel": 0.0
+    },
+    "forces": {
+     "max_abs": 1.4454126358032227e-06,
+     "max_ref": 0.35691365599632263,
+     "rel": 4.0497543636103265e-06
+    },
+    "virial": {
+     "max_abs": 0.00030517578125,
+     "max_ref": 508.69140625,
+     "rel": 5.999232098291419e-07
+    }
+   },
+   "aot": {
+    "median_ms": 16.311199188232422,
+    "min_ms": 16.296863555908203,
+    "p90_ms": 16.319679260253906,
+    "calls": 184,
+    "peak_GiB": 0.5387773513793945,
+    "us_per_atom_step": 3.185781091451645,
+    "ns_per_edge_step": 165.9260985131065,
+    "Mt_per_day": 5.296974122070225
+   }
+  },
+  {
+   "input": "inputs/cspbi3_10240.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.NVT",
+   "replicate": [
+    1,
+    1,
+    1
+   ],
+   "n_local": 10240,
+   "n_ghost": 5057,
+   "n_edges": 195310,
+   "edges_per_atom": 19.0732421875,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 15360,
+   "max_edges": 195584,
+   "eager": {
+    "median_ms": 70.2336654663086,
+    "min_ms": 70.0937271118164,
+    "p90_ms": 70.38236999511719,
+    "calls": 29,
+    "peak_GiB": 1.7521209716796875,
+    "us_per_atom_step": 6.858756393194199,
+    "ns_per_edge_step": 359.60097007991703,
+    "Mt_per_day": 1.2301792797849413
+   },
+   "energy_eV": -326446.84375,
+   "export_s": 39.31359995098319,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0,
+     "max_ref": 326446.84375,
+     "rel": 0.0
+    },
+    "forces": {
+     "max_abs": 2.1457672119140625e-06,
+     "max_ref": 1.678573489189148,
+     "rel": 1.2783278335645567e-06
+    },
+    "virial": {
+     "max_abs": 0.00146484375,
+     "max_ref": 1575.320068359375,
+     "rel": 9.298705573690615e-07
+    }
+   },
+   "aot": {
+    "median_ms": 30.99852752685547,
+    "min_ms": 30.923295974731445,
+    "p90_ms": 31.08198356628418,
+    "calls": 97,
+    "peak_GiB": 1.0500102043151855,
+    "us_per_atom_step": 3.0271999537944794,
+    "ns_per_edge_step": 158.7144924830038,
+    "Mt_per_day": 2.7872291651643017
+   }
+  },
+  {
+   "input": "inputs/cspbi3_20480.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.NVT",
+   "replicate": [
+    2,
+    1,
+    1
+   ],
+   "n_local": 20480,
+   "n_ghost": 8423,
+   "n_edges": 390620,
+   "edges_per_atom": 19.0732421875,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 28928,
+   "max_edges": 391168,
+   "eager": {
+    "median_ms": 135.3789825439453,
+    "min_ms": 134.9202880859375,
+    "p90_ms": 135.54953002929688,
+    "calls": 15,
+    "peak_GiB": 3.4299392700195312,
+    "us_per_atom_step": 6.61030188202858,
+    "ns_per_edge_step": 346.5746314677828,
+    "Mt_per_day": 0.6382083716130289
+   },
+   "energy_eV": -652893.6875,
+   "export_s": 39.66284702002304,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0625,
+     "max_ref": 652893.6875,
+     "rel": 9.572768307704001e-08
+    },
+    "forces": {
+     "max_abs": 2.4437904357910156e-06,
+     "max_ref": 1.6785732507705688,
+     "rel": 1.4558735727911575e-06
+    },
+    "virial": {
+     "max_abs": 0.001220703125,
+     "max_ref": 3150.6396484375,
+     "rel": 3.8744612561623306e-07
+    }
+   },
+   "aot": {
+    "median_ms": 59.811134338378906,
+    "min_ms": 59.69504165649414,
+    "p90_ms": 59.831295013427734,
+    "calls": 51,
+    "peak_GiB": 2.053476333618164,
+    "us_per_atom_step": 2.9204655438661575,
+    "ns_per_edge_step": 153.11846382258693,
+    "Mt_per_day": 1.4445470890285368
+   }
+  }
+ ]
+}

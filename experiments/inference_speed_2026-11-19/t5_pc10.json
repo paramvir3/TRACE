@@ -1,0 +1,246 @@
+{
+ "label": "t5",
+ "gpu": "NVIDIA GeForce RTX 5060 Ti",
+ "torch": "2.11.0+cu128",
+ "cuda": "12.8",
+ "host": "phy-tcm-pc10",
+ "checkpoint": "training/h100_run/model_h100.pt",
+ "species": [
+  55,
+  82,
+  53
+ ],
+ "fold_attention": true,
+ "share_radial_basis": true,
+ "local_rows": false,
+ "runs": [
+  {
+   "input": "inputs/cspbi3_640.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.CPI",
+   "replicate": [
+    1,
+    1,
+    1
+   ],
+   "n_local": 640,
+   "n_ghost": 888,
+   "n_edges": 12288,
+   "edges_per_atom": 19.2,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 1536,
+   "max_edges": 12288,
+   "local_rows": null,
+   "eager": {
+    "median_ms": 38.055519104003906,
+    "min_ms": 36.425472259521484,
+    "p90_ms": 40.34457778930664,
+    "calls": 53,
+    "peak_GiB": 0.08961153030395508,
+    "us_per_atom_step": 59.4617486000061,
+    "ns_per_edge_step": 3096.9660729169846,
+    "Mt_per_day": 2.2703671381770656
+   },
+   "energy_eV": -20436.5703125,
+   "export_s": 34.90617299001315,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0,
+     "max_ref": 20436.5703125,
+     "rel": 0.0
+    },
+    "forces": {
+     "max_abs": 8.344650268554688e-07,
+     "max_ref": 0.35691317915916443,
+     "rel": 2.338005642776619e-06
+    },
+    "virial": {
+     "max_abs": 4.482269287109375e-05,
+     "max_ref": 63.5865364074707,
+     "rel": 7.049085451653502e-07
+    }
+   },
+   "aot": {
+    "median_ms": 3.0703999996185303,
+    "min_ms": 3.0441598892211914,
+    "p90_ms": 3.211168050765991,
+    "calls": 961,
+    "peak_GiB": 0.04521751403808594,
+    "us_per_atom_step": 4.7974999994039536,
+    "ns_per_edge_step": 249.8697916356226,
+    "Mt_per_day": 28.139656074366343
+   }
+  },
+  {
+   "input": "inputs/cspbi3_5120.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.CPI",
+   "replicate": [
+    2,
+    2,
+    2
+   ],
+   "n_local": 5120,
+   "n_ghost": 3244,
+   "n_edges": 98304,
+   "edges_per_atom": 19.2,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 8384,
+   "max_edges": 98304,
+   "local_rows": null,
+   "eager": {
+    "median_ms": 37.66089630126953,
+    "min_ms": 37.422847747802734,
+    "p90_ms": 39.69033432006836,
+    "calls": 53,
+    "peak_GiB": 0.5242433547973633,
+    "us_per_atom_step": 7.355643808841705,
+    "ns_per_edge_step": 383.10644837717217,
+    "Mt_per_day": 2.2941567643223486
+   },
+   "energy_eV": -163492.5625,
+   "export_s": 27.084117866004817,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0,
+     "max_ref": 163492.5625,
+     "rel": 0.0
+    },
+    "forces": {
+     "max_abs": 1.4081597328186035e-06,
+     "max_ref": 0.35691365599632263,
+     "rel": 3.9453792511461434e-06
+    },
+    "virial": {
+     "max_abs": 0.000762939453125,
+     "max_ref": 508.6916809082031,
+     "rel": 1.4998072147806122e-06
+    }
+   },
+   "aot": {
+    "median_ms": 12.250752449035645,
+    "min_ms": 12.236448287963867,
+    "p90_ms": 12.258879661560059,
+    "calls": 245,
+    "peak_GiB": 0.1882467269897461,
+    "us_per_atom_step": 2.3927250877022743,
+    "ns_per_edge_step": 124.62109831782679,
+    "Mt_per_day": 7.0526280209670915
+   }
+  },
+  {
+   "input": "inputs/cspbi3_10240.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.NVT",
+   "replicate": [
+    1,
+    1,
+    1
+   ],
+   "n_local": 10240,
+   "n_ghost": 5057,
+   "n_edges": 195310,
+   "edges_per_atom": 19.0732421875,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 15360,
+   "max_edges": 195584,
+   "local_rows": null,
+   "eager": {
+    "median_ms": 43.43854331970215,
+    "min_ms": 43.19023895263672,
+    "p90_ms": 44.02102279663086,
+    "calls": 46,
+    "peak_GiB": 0.9960370063781738,
+    "us_per_atom_step": 4.242045246064663,
+    "ns_per_edge_step": 222.40818862168936,
+    "Mt_per_day": 1.9890169742596338
+   },
+   "energy_eV": -326446.84375,
+   "export_s": 26.912313426990295,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0,
+     "max_ref": 326446.84375,
+     "rel": 0.0
+    },
+    "forces": {
+     "max_abs": 2.086162567138672e-06,
+     "max_ref": 1.6785731315612793,
+     "rel": 1.242818991865004e-06
+    },
+    "virial": {
+     "max_abs": 0.0013427734375,
+     "max_ref": 1575.321044921875,
+     "rel": 8.523808158524234e-07
+    }
+   },
+   "aot": {
+    "median_ms": 22.663455963134766,
+    "min_ms": 22.647232055664062,
+    "p90_ms": 22.673664093017578,
+    "calls": 133,
+    "peak_GiB": 0.3488583564758301,
+    "us_per_atom_step": 2.2132281213998795,
+    "ns_per_edge_step": 116.03837982251173,
+    "Mt_per_day": 3.8123047138327673
+   }
+  },
+  {
+   "input": "inputs/cspbi3_20480.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.NVT",
+   "replicate": [
+    2,
+    1,
+    1
+   ],
+   "n_local": 20480,
+   "n_ghost": 8423,
+   "n_edges": 390620,
+   "edges_per_atom": 19.0732421875,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 28928,
+   "max_edges": 391168,
+   "local_rows": null,
+   "eager": {
+    "median_ms": 80.17628479003906,
+    "min_ms": 80.10076904296875,
+    "p90_ms": 80.21302032470703,
+    "calls": 25,
+    "peak_GiB": 1.9128813743591309,
+    "us_per_atom_step": 3.914857655763626,
+    "ns_per_edge_step": 205.2539163126288,
+    "Mt_per_day": 1.0776253879343405
+   },
+   "energy_eV": -652893.6875,
+   "export_s": 28.503392455982976,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0625,
+     "max_ref": 652893.6875,
+     "rel": 9.572768307704001e-08
+    },
+    "forces": {
+     "max_abs": 2.6226043701171875e-06,
+     "max_ref": 1.6785733699798584,
+     "rel": 1.562400796426704e-06
+    },
+    "virial": {
+     "max_abs": 0.00244140625,
+     "max_ref": 3150.6396484375,
+     "rel": 7.748922512324661e-07
+    }
+   },
+   "aot": {
+    "median_ms": 43.44814491271973,
+    "min_ms": 43.42601776123047,
+    "p90_ms": 43.46169662475586,
+    "calls": 70,
+    "peak_GiB": 0.6569032669067383,
+    "us_per_atom_step": 2.121491450816393,
+    "ns_per_edge_step": 111.2286747035987,
+    "Mt_per_day": 1.9885774219719525
+   }
+  }
+ ]
+}

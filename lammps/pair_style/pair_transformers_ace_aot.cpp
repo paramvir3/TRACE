@@ -20,6 +20,8 @@
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
+#include <chrono>
+#include <torch/cuda.h>
 
 using namespace LAMMPS_NS;
 
@@ -33,6 +35,12 @@ PairTransformersACEAOT::PairTransformersACEAOT(LAMMPS *lmp) : Pair(lmp)
 PairTransformersACEAOT::~PairTransformersACEAOT()
 {
   if (copymode) return;
+  if (profile_ && profile_calls_ > 0 && comm->me == 0) {
+    static const char *names[7] = {"tag map", "edge filter", "host fill", "H2D", "model run", "D2H", "fold"};
+    std::cout << "TRACE/AOT profile over " << profile_calls_ << " calls (ms per call):";
+    for (int k = 0; k < 7; k++) std::cout << "  " << names[k] << " " << profile_ms_[k] / profile_calls_;
+    std::cout << "\n";
+  }
   if (allocated) {
     memory->destroy(setflag);
     memory->destroy(cutsq);
@@ -186,6 +194,9 @@ void PairTransformersACEAOT::coeff(int narg, char **arg)
   cutoff_ = std::stod(metadata.at("r_max"));
   max_atoms_ = std::stoll(metadata.at("max_atoms"));
   max_edges_ = std::stoll(metadata.at("max_edges"));
+  // Packages exported with --max-local compute node work on the first max_local rows only; local atoms
+  // must fit there (checked every step below). Older packages carry no such field.
+  max_local_ = metadata.count("max_local") ? std::stoll(metadata.at("max_local")) : 0;
   model_type_symbols_ = split_words(metadata.at("type_symbols"));
   const auto z_words = split_words(metadata.at("type_atomic_numbers"));
   if (model_type_symbols_.size() != z_words.size())
@@ -207,10 +218,6 @@ void PairTransformersACEAOT::coeff(int narg, char **arg)
   }
 
   // Fixed extents: allocate the staging buffers once.
-  host_z_.assign(max_atoms_, 1);
-  host_pos_.assign(3 * max_atoms_, 0.0f);
-  host_mask_.assign(max_atoms_, 0.0f);
-  host_edges_.assign(2 * max_edges_, 0);
   allocate_static_inputs();
 
   if (comm->me == 0) {
@@ -240,11 +247,36 @@ void PairTransformersACEAOT::allocate_static_inputs()
   const auto options = torch::TensorOptions().dtype(torch::kFloat32).device(device_);
   device_shift_ = torch::zeros({max_edges_, 3}, options);
   device_strain_ = torch::zeros({6}, options);
+  // Host staging in page-locked memory (when a CUDA device is used) so the per-step copies are asynchronous DMA.
+  const bool pin = device_.is_cuda();
+  const auto host_i64 = torch::TensorOptions().dtype(torch::kInt64).pinned_memory(pin);
+  const auto host_f32 = torch::TensorOptions().dtype(torch::kFloat32).pinned_memory(pin);
+  host_z_t_ = torch::ones({max_atoms_}, host_i64);
+  host_pos_t_ = torch::zeros({max_atoms_, 3}, host_f32);
+  host_mask_t_ = torch::zeros({max_atoms_}, host_f32);
+  host_edges_t_ = torch::zeros({2, max_edges_}, host_i64);
+  device_z_ = torch::ones({max_atoms_}, torch::TensorOptions().dtype(torch::kInt64).device(device_));
+  device_pos_ = torch::zeros({max_atoms_, 3}, options);
+  device_mask_ = torch::zeros({max_atoms_}, options);
+  device_edges_ = torch::zeros({2, max_edges_}, torch::TensorOptions().dtype(torch::kInt64).device(device_));
+  cached_nall_ = cached_nlocal_ = -1;
+  cached_nedges_ = 0;
 }
 
 void PairTransformersACEAOT::compute(int eflag, int vflag)
 {
   ev_init(eflag, vflag);
+  // Optional section timers (TRACE_AOT_PROFILE=1), printed at destruction; no effect on results.
+  using clk = std::chrono::steady_clock;
+  auto mark = clk::now();
+  auto lap = [&](int k) {
+    if (!profile_) return;
+    if (device_.is_cuda()) torch::cuda::synchronize();
+    const auto now = clk::now();
+    profile_ms_[k] += std::chrono::duration<double, std::milli>(now - mark).count();
+    mark = now;
+  };
+  if (profile_) profile_calls_++;
 
   // Checked before any work, not after: the model returns a single extensive
   // energy and a global virial, so neither per-atom decomposition exists. The
@@ -264,18 +296,28 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   int *type = atom->type;
   tagint *tag = atom->tag;
 
+  // Atom identities (owner map, species, mask) change only when LAMMPS rebuilds its lists; between rebuilds ghosts
+  // are the same atoms with updated coordinates (Tier 2, 2026-11-19: rebuilt on reneighbour steps only).
+  const bool topology_changed = neighbor->ago == 0 || cached_nall_ != nall || cached_nlocal_ != nlocal;
   // Serial runs fold ghost forces back onto their owning local atom by tag.
-  std::vector<int> force_owner;
-  if (comm->nprocs == 1) {
+  if (comm->nprocs == 1 && topology_changed) {
     std::unordered_map<tagint, int> local_by_tag;
     local_by_tag.reserve(nlocal);
     for (int i = 0; i < nlocal; i++) local_by_tag[tag[i]] = i;
-    force_owner.assign(nall, -1);
-    for (int i = 0; i < nlocal; i++) force_owner[i] = i;
+    force_owner_.assign(nall, -1);
+    for (int i = 0; i < nlocal; i++) force_owner_[i] = i;
     for (int i = nlocal; i < nall; i++) {
       auto found = local_by_tag.find(tag[i]);
-      if (found != local_by_tag.end()) force_owner[i] = found->second;
+      if (found != local_by_tag.end()) force_owner_[i] = found->second;
     }
+  }
+  const std::vector<int> &force_owner = force_owner_;
+
+  if (max_local_ > 0 && nlocal > max_local_) {
+    std::string message = "TRACE/AOT: " + std::to_string(nlocal) +
+                          " local atoms exceeds the compiled local capacity of " + std::to_string(max_local_) +
+                          ". Re-export with a larger --max-local.";
+    error->one(FLERR, message.c_str());
   }
 
   if (nall + 2 > max_atoms_) {
@@ -286,62 +328,101 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
     error->one(FLERR, message.c_str());
   }
 
+  lap(0);
   // ---- build the directed edge list (neighbour -> centre), as in Eq. (4) ----
-  int nedges = 0;
+  // Two parallel passes (count, then fill at prefix-sum offsets) give exactly the serial loop's edge order.
   int *ilist = list->ilist;
   int *numneigh = list->numneigh;
   int **firstneigh = list->firstneigh;
   const double cutsq_model = cutoff_ * cutoff_;
-
-  for (int ii = 0; ii < list->inum; ii++) {
+  const int inum = list->inum;
+  edge_count_.resize(inum + 1);
+#if defined(_OPENMP)
+#pragma omp parallel for schedule(static)
+#endif
+  for (int ii = 0; ii < inum; ii++) {
     const int i = ilist[ii];
-    int *jlist = firstneigh[i];
+    const int *jlist = firstneigh[i];
+    int count = 0;
     for (int jj = 0; jj < numneigh[i]; jj++) {
       const int j = jlist[jj] & NEIGHMASK;
-      const double dx = x[j][0] - x[i][0];
-      const double dy = x[j][1] - x[i][1];
-      const double dz = x[j][2] - x[i][2];
+      const double dx = x[j][0] - x[i][0], dy = x[j][1] - x[i][1], dz = x[j][2] - x[i][2];
+      count += (dx * dx + dy * dy + dz * dz < cutsq_model);
+    }
+    edge_count_[ii + 1] = count;
+  }
+  edge_count_[0] = 0;
+  for (int ii = 0; ii < inum; ii++) edge_count_[ii + 1] += edge_count_[ii];
+  const int64_t nedges = edge_count_[inum];
+  if (nedges > max_edges_) {
+    std::string message = "TRACE/AOT: edge count " + std::to_string(nedges) + " exceeds the compiled capacity of " +
+                          std::to_string(max_edges_) + ". Re-export with a larger --max-edges.";
+    error->one(FLERR, message.c_str());
+  }
+  int64_t *edges = host_edges_t_.data_ptr<int64_t>();
+#if defined(_OPENMP)
+#pragma omp parallel for schedule(static)
+#endif
+  for (int ii = 0; ii < inum; ii++) {
+    const int i = ilist[ii];
+    const int *jlist = firstneigh[i];
+    int64_t e = edge_count_[ii];
+    for (int jj = 0; jj < numneigh[i]; jj++) {
+      const int j = jlist[jj] & NEIGHMASK;
+      const double dx = x[j][0] - x[i][0], dy = x[j][1] - x[i][1], dz = x[j][2] - x[i][2];
       if (dx * dx + dy * dy + dz * dz >= cutsq_model) continue;
-      if (nedges >= max_edges_) {
-        std::string message = "TRACE/AOT: edge count exceeds the compiled capacity of " +
-                              std::to_string(max_edges_) + ". Re-export with a larger --max-edges.";
-        error->one(FLERR, message.c_str());
-      }
-      host_edges_[nedges] = j;                 // sender
-      host_edges_[max_edges_ + nedges] = i;    // receiver
-      nedges++;
+      edges[e] = j;                  // sender
+      edges[max_edges_ + e] = i;     // receiver
+      e++;
     }
   }
 
+  lap(1);
   // ---- pad exactly as transformers_ace.aot.pad_lammps_inputs ----
   // Padded atoms: species 1, zero mask. The last padding atom sits at
   // (2 r_c, 0, 0) and the one before it at the origin, so every padded edge has
   // length 2 r_c and the compact envelope gives f_c = 0 identically.
-  std::fill(host_z_.begin(), host_z_.end(), 1);
-  std::fill(host_pos_.begin(), host_pos_.end(), 0.0f);
-  std::fill(host_mask_.begin(), host_mask_.end(), 0.0f);
-
+  float *pos = host_pos_t_.data_ptr<float>();
+  if (topology_changed) {
+    int64_t *zs = host_z_t_.data_ptr<int64_t>();
+    float *mask = host_mask_t_.data_ptr<float>();
+    std::fill(zs, zs + max_atoms_, int64_t(1));
+    std::fill(mask, mask + max_atoms_, 0.0f);
+    for (int i = 0; i < nall; i++) zs[i] = lammps_type_to_z_[type[i]];
+    // Only owned atoms contribute to the extensive energy; ghosts are their
+    // periodic images and would double count.
+    for (int i = 0; i < nlocal; i++) mask[i] = 1.0f;
+    std::fill(pos, pos + 3 * max_atoms_, 0.0f);
+    device_z_.copy_(host_z_t_, true);
+    device_mask_.copy_(host_mask_t_, true);
+  }
   for (int i = 0; i < nall; i++) {
-    host_z_[i] = lammps_type_to_z_[type[i]];
-    host_pos_[3 * i + 0] = static_cast<float>(x[i][0]);
-    host_pos_[3 * i + 1] = static_cast<float>(x[i][1]);
-    host_pos_[3 * i + 2] = static_cast<float>(x[i][2]);
+    pos[3 * i + 0] = static_cast<float>(x[i][0]);
+    pos[3 * i + 1] = static_cast<float>(x[i][1]);
+    pos[3 * i + 2] = static_cast<float>(x[i][2]);
   }
-  // Only owned atoms contribute to the extensive energy; ghosts are their
-  // periodic images and would double count.
-  for (int i = 0; i < nlocal; i++) host_mask_[i] = 1.0f;
-  host_pos_[3 * (max_atoms_ - 1) + 0] = static_cast<float>(2.0 * cutoff_);
-
-  for (int64_t e = nedges; e < max_edges_; e++) {
-    host_edges_[e] = max_atoms_ - 1;                 // sender
-    host_edges_[max_edges_ + e] = max_atoms_ - 2;    // receiver
+  pos[3 * (max_atoms_ - 1) + 0] = static_cast<float>(2.0 * cutoff_);
+  // Padding edges: only the tail beyond this step's edges, which may have shrunk since the last step.
+  for (int64_t e = nedges; e < std::max<int64_t>(nedges, cached_nedges_); e++) {
+    edges[e] = max_atoms_ - 1;                 // sender
+    edges[max_edges_ + e] = max_atoms_ - 2;    // receiver
   }
-  const auto i64 = torch::TensorOptions().dtype(torch::kInt64);
-  const auto f32 = torch::TensorOptions().dtype(torch::kFloat32);
-  auto z_t = torch::from_blob(host_z_.data(), {max_atoms_}, i64).to(device_);
-  auto pos_t = torch::from_blob(host_pos_.data(), {max_atoms_, 3}, f32).to(device_);
-  auto mask_t = torch::from_blob(host_mask_.data(), {max_atoms_}, f32).to(device_);
-  auto edge_t = torch::from_blob(host_edges_.data(), {2, max_edges_}, i64).to(device_);
+  if (topology_changed) {
+    for (int64_t e = nedges; e < max_edges_; e++) {
+      edges[e] = max_atoms_ - 1;
+      edges[max_edges_ + e] = max_atoms_ - 2;
+    }
+  }
+  cached_nedges_ = nedges;
+  cached_nall_ = nall;
+  cached_nlocal_ = nlocal;
+  lap(2);
+  device_pos_.copy_(host_pos_t_, true);
+  device_edges_.copy_(host_edges_t_, true);
+  auto z_t = device_z_;
+  auto pos_t = device_pos_;
+  auto mask_t = device_mask_;
+  auto edge_t = device_edges_;
   auto cell_t = cell_tensor().to(device_);
 
   // The compiled program already contains the derivative graph, so no autograd
@@ -349,6 +430,7 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   // the LAMMPS convention W = -V sigma, including the one-half on shear terms.
   std::vector<at::Tensor> inputs = {z_t,          pos_t,          cell_t, edge_t,
                                     device_shift_, device_strain_, mask_t};
+  lap(3);
   std::vector<at::Tensor> outputs;
   try {
     outputs = loader_->run(inputs);
@@ -357,11 +439,13 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
     error->one(FLERR, message.c_str());
   }
   if (outputs.size() < 3) error->one(FLERR, "TRACE/AOT model returned fewer than three tensors");
+  lap(4);
 
   const auto energy = outputs[0].detach().to(torch::kCPU);
   const auto forces = outputs[1].detach().to(torch::kCPU);
   const auto virial_t = outputs[2].detach().to(torch::kCPU);
 
+  lap(5);
   auto force_acc = forces.accessor<float, 2>();
   if (comm->nprocs == 1) {
     for (int i = 0; i < nall; i++) {
@@ -380,6 +464,7 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   }
 
   eng_vdwl = energy.item<double>();
+  lap(6);
 
   if (vflag) {
     auto v = virial_t.accessor<float, 1>();

@@ -48,12 +48,22 @@ class LAMMPSEnergyModel(nn.Module):
         model: nn.Module,
         atomic_energy_tensor: torch.Tensor | None = None,
         energy_shift_per_atom: float = 0.0,
+        local_rows: int | None = None,
     ) -> None:
         super().__init__()
         refuse_electrostatics(model, "LAMMPSEnergyModel")
         self.architecture_version = int(getattr(model, "architecture_version", 0))
         if self.architecture_version not in (2, 3, 4):
             raise ValueError("LAMMPSEnergyModel supports TRACE architecture versions 2 and 3")
+        # T6 (inference speed, 2026-11-19): node work on rows 0..local_rows only. LAMMPS puts local atoms first;
+        # row local_rows is a sink for every edge whose receiver lies at or beyond it (the padding edges, as long as
+        # nlocal <= local_rows, which the pair style enforces). Exact for the energy, forces and virial.
+        if local_rows is not None:
+            if self.architecture_version != 2 or not hasattr(model.ace, "_node_output"):
+                raise ValueError("local_rows needs the architecture v2 descriptor (ACEV2Descriptor._node_output)")
+            if int(local_rows) < 1:
+                raise ValueError("local_rows must be positive")
+        self.local_rows = None if local_rows is None else int(local_rows)
         self.hidden_dim = int(model.hidden_dim)
         self.emb = model.emb
         self.ace = model.ace
@@ -97,7 +107,20 @@ class LAMMPSEnergyModel(nn.Module):
         )
         edge_len = torch.norm(edge_vec, dim=1)
 
-        if self.architecture_version == 2:
+        if self.architecture_version == 2 and self.local_rows is not None:
+            rows = self.local_rows + 1
+            receiver = edge_index[1].clamp_max(self.local_rows)
+            node_attrs = self.emb(z)
+            density, edge_features, cutoff = self.ace._density(
+                node_attrs, torch.stack((edge_index[0], receiver)), edge_vec, edge_len
+            )
+            h = self.ace._node_output(node_attrs[:rows], density[:rows])
+            for layer in self.layers:
+                h = layer(h, edge_features, receiver, edge_len, cutoff, temperature_scale=1.0)
+            atomic_energy = self.readout(h[:, : self.hidden_dim]).view(-1)
+            z = z[:rows]
+            local_mask = local_mask[:rows]
+        elif self.architecture_version == 2:
             h, edge_features, cutoff = self.ace(
                 self.emb(z),
                 edge_index,
@@ -181,8 +204,10 @@ class LAMMPSAOTForceModel(nn.Module):
                 local_mask,
             )
 
-        energy = energy_from_pos_and_strain(pos, strain)
-        grad_pos, grad_strain = torch.func.grad(
+        # One forward: grad_and_value returns the energy together with its gradients. Evaluating the energy
+        # separately and then calling torch.func.grad ran the whole model forward twice (inference-speed T1,
+        # 2026-11-19; tests/test_aot_single_forward.py).
+        (grad_pos, grad_strain), energy = torch.func.grad_and_value(
             energy_from_pos_and_strain,
             argnums=(0, 1),
         )(pos, strain)

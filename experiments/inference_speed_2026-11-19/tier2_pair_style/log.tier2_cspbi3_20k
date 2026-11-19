@@ -1,0 +1,120 @@
+LAMMPS (30 Sep 2026 - Update 1)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread.
+  using 1 OpenMP thread(s) per MPI task
+# Head-to-head, CsPbI3 NVE (same protocol as tests/run_lammps/benchmark_aot/in.scale). -var ps / pc set the pair style.
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          on
+boundary        p p p
+read_data       ../data.NVT
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.034 seconds
+replicate       ${rx} 1 1
+replicate       2 1 1
+Replication is creating a 2x1x1 = 2 times larger system...
+  triclinic box = (0 0 0) to (166.9472 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  20480 atoms
+  replicate CPU = 0.002 seconds
+mass            1 132.905
+mass            2 204.199
+mass            3 126.900
+pair_style      ${ps}
+pair_style      transformers_ace/aot
+pair_coeff      * * ${model} Cs Pb I
+pair_coeff      * * /home/bp443/pa483/trace-speed/lammps_bench/pkg/new_20k.pt2 Cs Pb I
+neighbor        1.0 bin
+neigh_modify    delay 5 every 1
+velocity        all create 400.0 1428 dist gaussian
+fix             1 all nve
+timestep        0.002
+thermo          50
+thermo_style    custom step temp pe ke etotal press
+run             30
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 3.5, bins = 48 22 21
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace/aot, perpetual
+      attributes: full, newton on
+      pair build: full/bin/atomonly
+      stencil: full/bin/3d
+      bin: standard
+Per MPI rank memory allocation (min/avg/max) = 8.507 | 8.507 | 8.507 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0   400           -652893.62      1058.8474     -651834.78      6004.8586    
+        30   388.55378     -652863.31      1028.5479     -651834.76      6785.4612    
+Loop time of 1.17705 on 1 procs for 30 steps with 20480 atoms
+
+Performance: 4.404 ns/day, 5.449 hours/ns, 25.487 timesteps/s, 521.982 katom-step/s
+100.0% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 1.1725     | 1.1725     | 1.1725     |   0.0 | 99.61
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.00090546 | 0.00090546 | 0.00090546 |   0.0 |  0.08
+Output  | 7.2978e-05 | 7.2978e-05 | 7.2978e-05 |   0.0 |  0.01
+Modify  | 0.0027146  | 0.0027146  | 0.0027146  |   0.0 |  0.23
+Other   |            | 0.0008389  |            |       |  0.07
+
+Nlocal:          20480 ave       20480 max       20480 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:          11058 ave       11058 max       11058 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:       585424 ave      585424 max      585424 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 585424
+Ave neighs/atom = 28.585156
+Neighbor list builds = 0
+Dangerous builds = 0
+reset_timestep  0
+run             100
+Per MPI rank memory allocation (min/avg/max) = 8.507 | 8.507 | 8.507 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0   388.55378     -652863.38      1028.5479     -651834.83      6785.4641    
+        50   403.40803     -652902.75      1067.8689     -651834.88      7883.4092    
+       100   402.11181     -652899.31      1064.4376     -651834.87      6404.4553    
+Loop time of 3.98024 on 1 procs for 100 steps with 20480 atoms
+
+Performance: 4.341 ns/day, 5.528 hours/ns, 25.124 timesteps/s, 514.541 katom-step/s
+99.9% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 3.9276     | 3.9276     | 3.9276     |   0.0 | 98.68
+Neigh   | 0.036993   | 0.036993   | 0.036993   |   0.0 |  0.93
+Comm    | 0.0035281  | 0.0035281  | 0.0035281  |   0.0 |  0.09
+Output  | 0.00012828 | 0.00012828 | 0.00012828 |   0.0 |  0.00
+Modify  | 0.0089693  | 0.0089693  | 0.0089693  |   0.0 |  0.23
+Other   |            | 0.003054   |            |       |  0.08
+
+Nlocal:          20480 ave       20480 max       20480 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:          10986 ave       10986 max       10986 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:       584198 ave      584198 max      584198 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 584198
+Ave neighs/atom = 28.525293
+Neighbor list builds = 2
+Dangerous builds = 0
+Total wall time: 0:00:06

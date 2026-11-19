@@ -1,0 +1,35 @@
+Loading Transformers-ACE from training/h100_run/model_h100.pt on cuda...
+
+=== cspbi3_640.pt: 640 local, 888 ghost, 12288 edges (capacity 1536 rows, 12288 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+/home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:322: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+  warnings.warn(
+W1119 06:13:01.574000 2585385 torch/_inductor/utils.py:1731] Not enough SMs to use max_autotune_gemm mode
+  verify energy  max |delta| = 0.000e+00 eV   [ok]
+  verify forces  max |delta| = 1.028e-06 eV/A   [ok]
+  verify virial  max |delta| = 7.629e-05 eV   [ok]
+  eager 52.02 ms | AOT 6.82 ms/step = 10.658 us/atom-step, 555.1 ns/edge-step, 12.67 M steps/day; export 88 s
+
+=== cspbi3_5120.pt: 5120 local, 3244 ghost, 98304 edges (capacity 8384 rows, 98304 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+  verify energy  max |delta| = 0.000e+00 eV   [ok]
+  verify forces  max |delta| = 1.833e-06 eV/A   [ok]
+  verify virial  max |delta| = 2.441e-04 eV   [ok]
+  eager 79.77 ms | AOT 39.90 ms/step = 7.792 us/atom-step, 405.8 ns/edge-step, 2.17 M steps/day; export 50 s
+
+=== cspbi3_10240.pt: 10240 local, 5057 ghost, 195310 edges (capacity 15360 rows, 195584 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+  verify energy  max |delta| = 0.000e+00 eV   [ok]
+  verify forces  max |delta| = 2.027e-06 eV/A   [ok]
+  verify virial  max |delta| = 1.343e-03 eV   [FAILED]
+Traceback (most recent call last):
+  File "/home/bp443/trace-speed/tools/speed/bench_aot.py", line 110, in <module>
+    main()
+  File "/home/bp443/trace-speed/tools/speed/bench_aot.py", line 89, in main
+    _verify_package(pkg, inputs, reference, device)
+  File "/home/bp443/trace-speed/transformers_ace/aot_deploy.py", line 161, in _verify_package
+    raise RuntimeError(
+RuntimeError: Exported AOTI package does not reproduce the eager program: virial: 1.343e-03 eV > 1e-03

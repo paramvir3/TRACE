@@ -266,6 +266,13 @@ def test_cpp_passes_inputs_in_the_order_and_dtype_the_program_expects():
         r"allocate_static_inputs\(\)\s*\{.*?\n\}", source, re.DOTALL
     ).group(0)
     assert "torch::kFloat32" in static_block
+    assert re.search(r"const auto options = torch::TensorOptions\(\)\.dtype\(torch::kFloat32\)", static_block)
+    # Tier 2 (2026-11-19): the per-step inputs are persistent device buffers allocated once in
+    # allocate_static_inputs; compute() aliases them (auto z_t = device_z_;). Read each one's dtype from its
+    # allocation: an explicit kInt64, or the float32 `options`.
+    for alias, buffer in re.findall(r"auto (\w+_t) = (device_\w+_);", source):
+        line = re.search(rf"{buffer} = torch::\w+\(.*", static_block).group(0)
+        dtype_of[alias] = "i64" if "kInt64" in line else ("f32" if "options" in line else "unknown")
     for name in ("device_shift_", "device_strain_"):
         assert f"{name} = torch::zeros(" in static_block
         dtype_of[name] = "f32"

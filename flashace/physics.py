@@ -447,7 +447,14 @@ class ACEV2Descriptor(nn.Module):
             edge_vec,
             edge_len,
         )
+        output = self._node_output(node_attrs, density)
+        if return_edge_features:
+            return output, edge_features, cutoff
+        return output
 
+    def _node_output(self, node_attrs: torch.Tensor, density: torch.Tensor) -> torch.Tensor:
+        """Per-atom part: centre projection plus the recursive density products. Row-wise in ``node_attrs`` and
+        ``density``, so it may be evaluated on any subset of rows (the LAMMPS export's local rows, T6)."""
         non_scalar_dim = self.irreps_out_dim - self.hidden_dim
         center = torch.cat(
             (
@@ -471,9 +478,6 @@ class ACEV2Descriptor(nn.Module):
         if self.correlation_order >= 6:
             correlation = self.contractions[3](correlation, density)
             output = output + self.order_mix[4](correlation)
-
-        if return_edge_features:
-            return output, edge_features, cutoff
         return output
 
 
