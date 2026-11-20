@@ -563,7 +563,8 @@ def _species_folded_density_method(ace: nn.Module):
             # the edge context and take their keys and bias from the spline table (attention channels only).
             species_e = ace.species_fold.species_index(node_attrs)[sender]
             object.__setattr__(ace, "_edge_ctx", (edge_len, edge_vec, species_e))
-            object.__setattr__(ace, "_spline_cache", (edge_len, splines(species_e, edge_len, splines.n_out)))
+            if not (getattr(ace, "fused_attention_all", False) and edge_vec.is_cuda):   # option 2 reads them itself
+                object.__setattr__(ace, "_spline_cache", (edge_len, splines(species_e, edge_len, splines.n_out)))
             ones = edge_vec.new_ones((edge_vec.shape[0], 1))
             density = fusion(edge_vec, species_e, receiver, ones, node_attrs.shape[0],
                              int(getattr(ace, "_skip_row", -1)))[:, 0]
@@ -610,6 +611,35 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
             raise RuntimeError("the folded attention forward is for inference only")
         if receiver.numel() == 0 or not block._uses_attention_update:
             return block._apply_scalar_ffn(x)
+        fusion0 = getattr(shared_basis_owner, "edge_fusion", None) if shared_basis_owner is not None else None
+        ctx0 = getattr(shared_basis_owner, "_edge_ctx", None) if fusion0 is not None else None
+        if (getattr(block, "fused_attention", False) and ctx0 is not None and ctx0[0] is edge_len and x.is_cuda
+                and spline_slot is not None and block._uses_query_key and block.radial_bias is not None
+                and block.distance_log_scale is not None):
+            # Option 2 (2026-11-20): the logits from one fused kernel (spline keys and bias, folded queries, distance
+            # term); the cutoff softmax and the fused weighted edge sum are unchanged.
+            from transformers_ace.fused_attention import attention_logits
+
+            x_norm = block.node_norm(x)
+            queries = block.q_proj(x_norm[:, : block.hidden_dim]).view(-1, heads, key_dim)
+            w_k = block.k_proj.weight.view(heads, key_dim, block.edge_scalar_dim)
+            folded_queries = torch.einsum("nha,had->nhd", queries, w_k.to(queries.dtype)) / math.sqrt(key_dim)
+            splines = shared_basis_owner.radial_splines
+            logits = attention_logits(
+                ctx0[1], ctx0[2], receiver, folded_queries.contiguous(), splines.table.to(x.dtype).contiguous(),
+                F.softplus(block.distance_log_scale).to(x.dtype).contiguous(), int(spline_slot[0]), int(splines.knots),
+                float(splines.r_min), float(splines.step), float(splines.r_max),
+                1.0 / max(float(temperature_scale), 1e-4), int(getattr(shared_basis_owner, "_skip_row", -1)))
+            alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(ctx0[1].dtype)
+            aggregated = fusion0(ctx0[1], ctx0[2], receiver, alpha, x.shape[0],
+                                 int(getattr(shared_basis_owner, "_skip_row", -1)))
+            update = torch.zeros_like(x)
+            for head, value_layer in enumerate(block.value_proj):
+                update = update + value_layer(aggregated[:, head])
+            update = block.out_proj(update / heads)
+            if block.layer_scale_attn is not None:
+                update = update * block._attention_layer_scale()
+            return block._apply_scalar_ffn(x + update)
         if block._uses_query_key:
             x_norm = block.node_norm(x)
             queries = block.q_proj(x_norm[:, : block.hidden_dim]).view(-1, heads, key_dim)
@@ -704,7 +734,8 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
                         dense_node_maps: bool = False, fuse_edges: bool = False,
                         fused_node_kernels: bool = False, tf32x3: bool = False,
                         generated_cg: bool = False, csr_edges: bool = False,
-                        fused_node_chain: bool = False, generated_chain: bool = False) -> nn.Module:
+                        fused_node_chain: bool = False, generated_chain: bool = False,
+                        fused_attention: bool = False) -> nn.Module:
     """Return a frozen TRACE copy with export-safe equivariant primitives.
 
     ``species``: the atomic numbers of the deployment's type map. When given, the ACE v2 density's radial weights are
@@ -814,10 +845,22 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
 
         converted.ace.edge_fusion = EdgeFusion(converted.ace.species_fold, converted.ace.radial_splines)
         converted.ace.radial_splines.use_triton = True       # Tier 4.10: attention channels by a Triton lookup
+        if fused_attention:
+            # Option 2 (2026-11-20): every attention block takes its logits from one fused kernel on CUDA.
+            blocks = [b for b in converted.layers if hasattr(b, "_uses_query_key")]
+            ok = all(b._uses_query_key and b.radial_bias is not None and b.distance_log_scale is not None for b in blocks)
+            if not ok:
+                raise ValueError("fused_attention needs query-key attention with radial bias and distance scale")
+            for b in blocks:
+                b.fused_attention = True
+            converted.ace.fused_attention_all = True
         # Tier 4.8 (2026-11-19): receiver-major edge sums without atomics; needs edges sorted by receiver.
         converted.ace.edge_fusion.csr = bool(csr_edges)
-    elif csr_edges:
-        raise ValueError("csr_edges needs fuse_edges")
+    else:
+        if csr_edges:
+            raise ValueError("csr_edges needs fuse_edges")
+        if fused_attention:
+            raise ValueError("fused_attention needs fuse_edges")
     for parameter in converted.parameters():
         parameter.requires_grad_(False)
     return converted
