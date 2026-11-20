@@ -12,6 +12,9 @@ PairStyle(transformers_ace/aot, PairTransformersACEAOT);
 
 #include <torch/torch.h>
 #include <torch/csrc/inductor/aoti_package/model_package_loader.h>
+#include <ATen/cuda/CUDAGraph.h>
+#include <c10/cuda/CUDAStream.h>
+#include <optional>
 
 #include <cstdint>
 #include <map>
@@ -69,6 +72,8 @@ class PairTransformersACEAOT : public Pair {
   int64_t max_edges_ = 0;
   // T6 (2026-11-19): the package runs node work on rows 0..max_local only; 0 means no such limit (older packages).
   int64_t max_local_ = 0;
+  // Tier 4.8: the package's edge sums need edges sorted by receiver (metadata sorted_receivers=1).
+  bool sorted_receivers_ = false;
   // Optional per-section timers (TRACE_AOT_PROFILE=1): tag map, edge filter, host fill, H2D, model run, D2H, fold.
   bool profile_ = std::getenv("TRACE_AOT_PROFILE") != nullptr;
   double profile_ms_[7] = {0, 0, 0, 0, 0, 0, 0};
@@ -88,6 +93,21 @@ class PairTransformersACEAOT : public Pair {
   std::vector<int64_t> edge_count_;
   int cached_nall_ = -1, cached_nlocal_ = -1;
   int64_t cached_nedges_ = 0;
+  // Tier 2b (2026-11-19): edges filtered on the device. The candidate pairs of LAMMPS's neighbour list (cutoff + skin)
+  // are uploaded once per rebuild; each step uploads only the float64 coordinates, and the cutoff test (float64) and
+  // order-preserving compaction run on the GPU. TRACE_AOT_HOST_EDGES=1 restores the Tier 2 host filter.
+  bool device_edges_mode_ = std::getenv("TRACE_AOT_HOST_EDGES") == nullptr;
+  torch::Tensor host_x64_t_, device_x64_, device_cand_;
+  int64_t ncand_ = -1;
+  // Tier 4.7 (2026-11-19): the model call captured once as a CUDA graph and replayed every step (TRACE_AOT_CUDA_GRAPH=1;
+  // opt-in until measured). Every model input lives in a persistent device buffer (the cell too), so one capture
+  // stays valid for the whole run; the whole compute() runs on one dedicated stream.
+  bool cuda_graph_mode_ = std::getenv("TRACE_AOT_CUDA_GRAPH") != nullptr;
+  std::unique_ptr<at::cuda::CUDAGraph> graph_;
+  std::vector<at::Tensor> graph_outputs_;
+  std::optional<c10::cuda::CUDAStream> graph_stream_;
+  torch::Tensor device_cell_;
+  long graph_warmups_ = 0;
 
   // Two of the seven model inputs are structurally constant for the whole run:
   //

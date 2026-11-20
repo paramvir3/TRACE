@@ -1,0 +1,80 @@
+{
+ "label": "t44bw",
+ "gpu": "NVIDIA GeForce RTX 5060 Ti",
+ "torch": "2.11.0+cu128",
+ "cuda": "12.8",
+ "host": "phy-tcm-pc10",
+ "checkpoint": "training/h100_run/model_h100.pt",
+ "species": [
+  1,
+  8
+ ],
+ "fold_attention": true,
+ "share_radial_basis": true,
+ "local_rows": true,
+ "spline_knots": 1024,
+ "dense_node_maps": true,
+ "fuse_edges": true,
+ "fused_node_kernels": false,
+ "tf32x3": false,
+ "generated_cg": true,
+ "runs": [
+  {
+   "input": "inputs/water_11664.pt",
+   "data": "../TRACE/tests/run_lammps/water_ccsd/water.lammps-data",
+   "replicate": [
+    3,
+    3,
+    3
+   ],
+   "n_local": 11664,
+   "n_ghost": 14195,
+   "n_edges": 1082754,
+   "edges_per_atom": 92.82870370370371,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 25920,
+   "max_edges": 1083392,
+   "local_rows": 11712,
+   "eager": {
+    "median_ms": 36.34975814819336,
+    "min_ms": 36.29065704345703,
+    "p90_ms": 36.37807846069336,
+    "calls": 55,
+    "peak_GiB": 1.258087158203125,
+    "us_per_atom_step": 3.1164058769027227,
+    "ns_per_edge_step": 33.571575951872134,
+    "Mt_per_day": 2.3769071488112288
+   },
+   "energy_eV": 8748.154296875,
+   "export_s": 26.314056887989864,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0009765625,
+     "max_ref": 8748.154296875,
+     "rel": 1.1163068995580541e-07
+    },
+    "forces": {
+     "max_abs": 1.33514404296875e-05,
+     "max_ref": 16.283321380615234,
+     "rel": 8.199457664443052e-07
+    },
+    "virial": {
+     "max_abs": 0.0078125,
+     "max_ref": 52161.37109375,
+     "rel": 1.4977558749286975e-07
+    }
+   },
+   "aot": {
+    "median_ms": 19.409727096557617,
+    "min_ms": 19.337984085083008,
+    "p90_ms": 19.436992645263672,
+    "calls": 155,
+    "peak_GiB": 0.8309454917907715,
+    "us_per_atom_step": 1.6640712531342265,
+    "ns_per_edge_step": 17.926257577028224,
+    "Mt_per_day": 4.451376341881867
+   }
+  }
+ ]
+}

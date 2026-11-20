@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include <chrono>
 #include <torch/cuda.h>
+#include <c10/cuda/CUDAGuard.h>
 
 using namespace LAMMPS_NS;
 
@@ -141,7 +142,8 @@ void PairTransformersACEAOT::load_package(const std::string &path)
   try {
     const int index = device_.is_cuda() ? device_.index() : -1;
     loader_ = std::make_unique<torch::inductor::AOTIModelPackageLoader>(
-        path, "model", /*run_single_threaded=*/false, /*num_runners=*/1, index);
+        // Single-threaded runner (no locking, no events between runners) when the call is captured as a CUDA graph.
+        path, "model", /*run_single_threaded=*/cuda_graph_mode_, /*num_runners=*/1, index);
   } catch (const std::exception &err) {
     std::string message = "Could not load TRACE AOTI package: " + path + " (" + err.what() + ")";
     error->all(FLERR, message.c_str());
@@ -197,6 +199,7 @@ void PairTransformersACEAOT::coeff(int narg, char **arg)
   // Packages exported with --max-local compute node work on the first max_local rows only; local atoms
   // must fit there (checked every step below). Older packages carry no such field.
   max_local_ = metadata.count("max_local") ? std::stoll(metadata.at("max_local")) : 0;
+  sorted_receivers_ = metadata.count("sorted_receivers") && metadata.at("sorted_receivers") == "1";
   model_type_symbols_ = split_words(metadata.at("type_symbols"));
   const auto z_words = split_words(metadata.at("type_atomic_numbers"));
   if (model_type_symbols_.size() != z_words.size())
@@ -261,6 +264,25 @@ void PairTransformersACEAOT::allocate_static_inputs()
   device_edges_ = torch::zeros({2, max_edges_}, torch::TensorOptions().dtype(torch::kInt64).device(device_));
   cached_nall_ = cached_nlocal_ = -1;
   cached_nedges_ = 0;
+  device_edges_mode_ = device_edges_mode_ && device_.is_cuda();
+  if (device_edges_mode_) {
+    host_x64_t_ = torch::zeros({max_atoms_, 3}, torch::TensorOptions().dtype(torch::kFloat64).pinned_memory(pin));
+    device_x64_ = torch::zeros({max_atoms_, 3}, torch::TensorOptions().dtype(torch::kFloat64).device(device_));
+  }
+  ncand_ = -1;
+  if (cuda_graph_mode_)
+    // Tier 4.7, measured 2026-11-19 on pc10 (tools/speed/bench_cudagraph.py): replay no faster than plain calls
+    // (CsPbI3 10k 4.37 vs 4.24 ms; water 15.02 vs 14.44 ms), and a replay after moving the atoms in place disagreed
+    // with a fresh plain call (unexplained). Kept for the record; refused until that is resolved.
+    error->all(FLERR, "TRACE/AOT: TRACE_AOT_CUDA_GRAPH is disabled (no measured gain; failed a moved-positions check)");
+  cuda_graph_mode_ = cuda_graph_mode_ && device_.is_cuda();
+  if (cuda_graph_mode_) {
+    graph_stream_ = c10::cuda::getStreamFromPool(/*isHighPriority=*/false, device_.index());
+    device_cell_ = torch::zeros({3, 3}, options);
+  }
+  graph_.reset();
+  graph_outputs_.clear();
+  graph_warmups_ = 0;
 }
 
 void PairTransformersACEAOT::compute(int eflag, int vflag)
@@ -277,6 +299,8 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
     mark = now;
   };
   if (profile_) profile_calls_++;
+  std::optional<c10::cuda::CUDAStreamGuard> stream_guard;
+  if (cuda_graph_mode_) stream_guard.emplace(*graph_stream_);
 
   // Checked before any work, not after: the model returns a single extensive
   // energy and a global virial, so neither per-atom decomposition exists. The
@@ -329,6 +353,78 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   }
 
   lap(0);
+  if (sorted_receivers_ && topology_changed) {
+    // Edges are emitted in ilist order with the centre atom as receiver, so they are sorted by receiver exactly when
+    // ilist is increasing; the package's receiver-major edge sums (Tier 4.8) need that.
+    for (int ii = 1; ii < list->inum; ii++)
+      if (list->ilist[ii] <= list->ilist[ii - 1])
+        error->one(FLERR, "TRACE/AOT: this package needs edges sorted by receiver, but the neighbour list's ilist "
+                          "is not increasing. Re-export without --csr-edges.");
+  }
+  int64_t nedges = 0;
+  if (device_edges_mode_) {
+    // ---- Tier 2b: candidates once per rebuild, cutoff test and compaction on the device ----
+    int *ilist = list->ilist;
+    int *numneigh = list->numneigh;
+    int **firstneigh = list->firstneigh;
+    const int inum = list->inum;
+    if (topology_changed || ncand_ < 0) {
+      edge_count_.resize(inum + 1);
+      edge_count_[0] = 0;
+      for (int ii = 0; ii < inum; ii++) edge_count_[ii + 1] = edge_count_[ii] + numneigh[ilist[ii]];
+      ncand_ = edge_count_[inum];
+      auto host_cand = torch::empty({2, std::max<int64_t>(ncand_, 1)},
+                                    torch::TensorOptions().dtype(torch::kInt64).pinned_memory(true));
+      int64_t *cand = host_cand.data_ptr<int64_t>();
+      const int64_t stride = host_cand.size(1);
+#if defined(_OPENMP)
+#pragma omp parallel for schedule(static)
+#endif
+      for (int ii = 0; ii < inum; ii++) {
+        const int i = ilist[ii];
+        const int *jlist = firstneigh[i];
+        int64_t e = edge_count_[ii];
+        for (int jj = 0; jj < numneigh[i]; jj++, e++) {
+          cand[e] = jlist[jj] & NEIGHMASK;   // sender
+          cand[stride + e] = i;              // receiver
+        }
+      }
+      device_cand_ = host_cand.narrow(1, 0, ncand_).to(device_, /*non_blocking=*/false);
+    }
+    double *xh = host_x64_t_.data_ptr<double>();
+#if defined(_OPENMP)
+#pragma omp parallel for schedule(static)
+#endif
+    for (int i = 0; i < nall; i++) {
+      xh[3 * i + 0] = x[i][0];
+      xh[3 * i + 1] = x[i][1];
+      xh[3 * i + 2] = x[i][2];
+    }
+    lap(1);
+    auto xd = device_x64_.narrow(0, 0, nall);
+    xd.copy_(host_x64_t_.narrow(0, 0, nall), /*non_blocking=*/true);
+    auto d = xd.index_select(0, device_cand_[0]) - xd.index_select(0, device_cand_[1]);
+    auto d0 = d.select(1, 0), d1 = d.select(1, 1), d2 = d.select(1, 2);
+    // Same expression and order as the host filter: (dx dx + dy dy) + dz dz < r_c^2, in float64.
+    auto keep = torch::nonzero((d0 * d0 + d1 * d1) + d2 * d2 < cutoff_ * cutoff_).squeeze(1);   // ordered
+    nedges = keep.size(0);
+    if (nedges > max_edges_) {
+      std::string message = "TRACE/AOT: edge count " + std::to_string(nedges) + " exceeds the compiled capacity of " +
+                            std::to_string(max_edges_) + ". Re-export with a larger --max-edges.";
+      error->one(FLERR, message.c_str());
+    }
+    if (nedges > 0) device_edges_.narrow(1, 0, nedges).copy_(device_cand_.index_select(1, keep));
+    const int64_t tail_end = topology_changed ? max_edges_ : std::max<int64_t>(nedges, cached_nedges_);
+    if (tail_end > nedges) {
+      device_edges_[0].narrow(0, nedges, tail_end - nedges).fill_(max_atoms_ - 1);
+      device_edges_[1].narrow(0, nedges, tail_end - nedges).fill_(max_atoms_ - 2);
+    }
+    if (topology_changed) device_pos_.zero_();
+    device_pos_.narrow(0, 0, nall).copy_(xd.to(torch::kFloat32));
+    device_pos_[max_atoms_ - 1][0].fill_(static_cast<float>(2.0 * cutoff_));
+  }
+  lap(1);
+  if (!device_edges_mode_) {
   // ---- build the directed edge list (neighbour -> centre), as in Eq. (4) ----
   // Two parallel passes (count, then fill at prefix-sum offsets) give exactly the serial loop's edge order.
   int *ilist = list->ilist;
@@ -353,7 +449,7 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   }
   edge_count_[0] = 0;
   for (int ii = 0; ii < inum; ii++) edge_count_[ii + 1] += edge_count_[ii];
-  const int64_t nedges = edge_count_[inum];
+  nedges = edge_count_[inum];
   if (nedges > max_edges_) {
     std::string message = "TRACE/AOT: edge count " + std::to_string(nedges) + " exceeds the compiled capacity of " +
                           std::to_string(max_edges_) + ". Re-export with a larger --max-edges.";
@@ -377,6 +473,7 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
     }
   }
 
+  }   // host edge filter
   lap(1);
   // ---- pad exactly as transformers_ace.aot.pad_lammps_inputs ----
   // Padded atoms: species 1, zero mask. The last padding atom sits at
@@ -396,6 +493,8 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
     device_z_.copy_(host_z_t_, true);
     device_mask_.copy_(host_mask_t_, true);
   }
+  if (!device_edges_mode_) {
+  int64_t *edges = host_edges_t_.data_ptr<int64_t>();
   for (int i = 0; i < nall; i++) {
     pos[3 * i + 0] = static_cast<float>(x[i][0]);
     pos[3 * i + 1] = static_cast<float>(x[i][1]);
@@ -413,17 +512,26 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
       edges[max_edges_ + e] = max_atoms_ - 2;
     }
   }
+  }   // host positions and padding edges
   cached_nedges_ = nedges;
   cached_nall_ = nall;
   cached_nlocal_ = nlocal;
   lap(2);
-  device_pos_.copy_(host_pos_t_, true);
-  device_edges_.copy_(host_edges_t_, true);
+  if (!device_edges_mode_) {
+    device_pos_.copy_(host_pos_t_, true);
+    device_edges_.copy_(host_edges_t_, true);
+  }
   auto z_t = device_z_;
   auto pos_t = device_pos_;
   auto mask_t = device_mask_;
   auto edge_t = device_edges_;
-  auto cell_t = cell_tensor().to(device_);
+  torch::Tensor cell_t;
+  if (cuda_graph_mode_) {
+    device_cell_.copy_(cell_tensor());
+    cell_t = device_cell_;
+  } else {
+    cell_t = cell_tensor().to(device_);
+  }
 
   // The compiled program already contains the derivative graph, so no autograd
   // is needed here. It returns (energy, forces, virial) with virial already in
@@ -433,7 +541,24 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   lap(3);
   std::vector<at::Tensor> outputs;
   try {
-    outputs = loader_->run(inputs);
+    if (!cuda_graph_mode_) {
+      outputs = loader_->run(inputs);
+    } else if (graph_) {
+      graph_->replay();
+      outputs = graph_outputs_;
+    } else if (graph_warmups_ < 2) {
+      // Plain calls on the graph's stream first: the first call initialises the package (constants, kernels).
+      outputs = loader_->run(inputs, graph_stream_->stream());
+      graph_warmups_++;
+    } else {
+      graph_stream_->synchronize();
+      graph_ = std::make_unique<at::cuda::CUDAGraph>();
+      graph_->capture_begin();
+      graph_outputs_ = loader_->run(inputs, graph_stream_->stream());
+      graph_->capture_end();
+      graph_->replay();               // capture records, it does not execute
+      outputs = graph_outputs_;
+    }
   } catch (const std::exception &err) {
     std::string message = std::string("TRACE/AOT model execution failed: ") + err.what();
     error->one(FLERR, message.c_str());

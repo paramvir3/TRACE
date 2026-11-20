@@ -21,8 +21,8 @@ from ase.neighborlist import neighbor_list
 Z_OF_TYPE = {1: 55, 2: 82, 3: 53}   # Cs, Pb, I: the type order of the CsPbI3 benchmark data files
 
 
-def build(data: str, replicate=(1, 1, 1), r_cut: float = 6.0, skin: float = 1.0) -> dict:
-    atoms = read_lammps_data(data, Z_of_type=Z_OF_TYPE, style="atomic").repeat(tuple(replicate))
+def build(data: str, replicate=(1, 1, 1), r_cut: float = 6.0, skin: float = 1.0, z_of_type=None) -> dict:
+    atoms = read_lammps_data(data, Z_of_type=z_of_type or Z_OF_TYPE, style="atomic").repeat(tuple(replicate))
     atoms.pbc = True
     n = len(atoms)
     cell = atoms.cell.array
@@ -58,8 +58,10 @@ def main() -> None:
     ap.add_argument("data"); ap.add_argument("out")
     ap.add_argument("--replicate", nargs=3, type=int, default=(1, 1, 1))
     ap.add_argument("--r-cut", type=float, default=6.0); ap.add_argument("--skin", type=float, default=1.0)
+    ap.add_argument("--z-of-type", nargs="*", type=int, default=None, help="atomic number of LAMMPS type 1, 2, ... (default Cs Pb I)")
     a = ap.parse_args()
-    d = build(a.data, a.replicate, a.r_cut, a.skin)
+    zmap = None if a.z_of_type is None else {t + 1: z for t, z in enumerate(a.z_of_type)}
+    d = build(a.data, a.replicate, a.r_cut, a.skin, zmap)
     torch.save(d, a.out)
     print(a.out, d["meta"])
 

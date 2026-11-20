@@ -234,8 +234,51 @@ class DenseExportableTensorProduct(nn.Module):
         # the tall-thin [N, D1 D2] @ [D1 D2, D3] above ~10k rows (RTX 5060 Ti: 2.47 vs 1.42 ms at 20,481 rows); the
         # backward [N, D3] @ [D3, D1 D2] is already the fast orientation. Same product, exact up to summation order.
         self.register_buffer("table_t", table.reshape(dims[0] * dims[1], dims[2]).t().contiguous())
+        from transformers_ace.cg_codegen import codegen_spec
+
+        self.codegen = codegen_spec(source)          # plain data for Tier 4.4b (the generated, factorised kernel)
+
+    uses_triton = False
+    generated = False
+
+    def use_generated_kernel(self, tf32x3: bool = False) -> None:
+        """Tier 4.4b: evaluate on CUDA with a generated, factorised Triton kernel (transformers_ace.cg_codegen):
+        only the non-zero Clebsch-Gordan entries, then the learned channel maps on tensor cores. ~21k instead of
+        216k multiply-adds per atom for the H100 model; never forms the outer product."""
+        from transformers_ace.cg_codegen import build
+
+        _, (wf, wa, wb), _ = build(self.codegen)
+        device = self.table_t.device
+        self.register_buffer("cg_wf", wf.to(device=device, dtype=self.table_t.dtype))
+        self.register_buffer("cg_wa", wa.to(device=device, dtype=self.table_t.dtype))
+        self.register_buffer("cg_wb", wb.to(device=device, dtype=self.table_t.dtype))
+        self.tf32x3, self.uses_triton, self.generated = bool(tf32x3), True, True
+
+    def use_fused_kernel(self, tf32x3: bool = False) -> None:
+        """Tier 4.4a: evaluate on CUDA with the fused Triton kernel (transformers_ace.fused_cg_triton), which never
+        forms the outer product. The table is stored zero-padded to powers of two, [D1, P2, P3]."""
+        import triton
+
+        d3 = self.table_t.shape[0]
+        p2, p3 = triton.next_power_of_2(max(16, self.d2)), triton.next_power_of_2(max(16, d3))
+        table = self.table_t.t().reshape(self.d1, self.d2, d3)
+        padded = torch.zeros((self.d1, p2, p3), dtype=table.dtype, device=table.device)
+        padded[:, : self.d2, :d3] = table
+        self.register_buffer("table_padded", padded.contiguous())
+        self.d3, self.tf32x3, self.uses_triton = d3, bool(tf32x3), True
 
     def forward(self, first: torch.Tensor, second: torch.Tensor, weights=None) -> torch.Tensor:
+        if self.generated and first.is_cuda:
+            from transformers_ace.cg_codegen import op_for
+
+            op = op_for(self.codegen)
+            return op(first.contiguous(), second.contiguous(), self.cg_wf.to(first.dtype), self.cg_wa.to(first.dtype),
+                      self.cg_wb.to(first.dtype), self.tf32x3)
+        if self.uses_triton and first.is_cuda:
+            from transformers_ace.fused_cg_triton import fused_cg
+
+            return fused_cg(first.contiguous(), second.contiguous(), self.table_padded.to(first.dtype),
+                            self.d2, self.d3, self.tf32x3)
         outer = (first.unsqueeze(-1) * second.unsqueeze(-2)).reshape(first.shape[0], self.d1 * self.d2)
         return (self.table_t.to(first.dtype) @ outer.t()).t()
 
@@ -438,11 +481,21 @@ class RadialSplineTable(nn.Module):
         y0, y1, d0, d1 = y[:-1], y[1:], d[:-1] * step, d[1:] * step
         return torch.stack((y0, d0, 3 * (y1 - y0) - 2 * d0 - d1, 2 * (y0 - y1) + d0 + d1), dim=1)
 
-    def forward(self, species: torch.Tensor, r: torch.Tensor) -> torch.Tensor:
+    def forward(self, species: torch.Tensor, r: torch.Tensor, first: int = 0) -> torch.Tensor:
+        """Channels first.. of the table (with first > 0 the returned columns are shifted: column j is channel
+        first + j); the fused path asks only for the attention channels."""
+        if first > 0 and r.is_cuda and getattr(self, "use_triton", False):
+            # Tier 4.10 (2026-11-20): same arithmetic in one Triton op, without gathering [E, 4, F] coefficients.
+            from transformers_ace.fused_edges_triton import spline_lookup
+
+            return spline_lookup(r.contiguous(), species.contiguous(), self.table.to(r.dtype).contiguous(), int(first),
+                                 int(self.table.shape[-1]) - int(first), int(self.knots), float(self.r_min),
+                                 float(self.step), float(self.r_max))
         u = (torch.clamp(r, max=self.r_max) - self.r_min) / self.step
         k = torch.clamp(torch.floor(u), 0, self.knots - 2)
         t = (u - k).unsqueeze(-1)
-        c = self.table.to(r.dtype)[species * (self.knots - 1) + k.to(torch.int64)]                       # [E, 4, F]
+        table = self.table if first == 0 else self.table[:, :, first:]
+        c = table.to(r.dtype)[species * (self.knots - 1) + k.to(torch.int64)]                            # [E, 4, F]
         return c[:, 0] + t * (c[:, 1] + t * (c[:, 2] + t * c[:, 3]))
 
 
@@ -450,6 +503,16 @@ def _species_folded_density_method(ace: nn.Module):
     def _density(node_attrs, edge_index, edge_vec, edge_len):
         sender, receiver = edge_index[0], edge_index[1]
         splines = getattr(ace, "radial_splines", None)
+        fusion = getattr(ace, "edge_fusion", None)
+        if fusion is not None:
+            # Tier 4.3a: the density as a fused edge-feature sum; no [E, F] feature tensor. The attention blocks reuse
+            # the edge context and take their keys and bias from the spline table (attention channels only).
+            species_e = ace.species_fold.species_index(node_attrs)[sender]
+            object.__setattr__(ace, "_edge_ctx", (edge_len, edge_vec, species_e))
+            object.__setattr__(ace, "_spline_cache", (edge_len, splines(species_e, edge_len, splines.n_out)))
+            ones = edge_vec.new_ones((edge_vec.shape[0], 1))
+            density = fusion(edge_vec, species_e, receiver, ones, node_attrs.shape[0])[:, 0]
+            return density, None, ace.cutoff(edge_len)
         if splines is not None:
             # Tier 3: every per-edge radial function from one spline lookup per edge.
             values = splines(ace.species_fold.species_index(node_attrs)[sender], edge_len)
@@ -498,8 +561,9 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
             w_k = block.k_proj.weight.view(heads, key_dim, block.edge_scalar_dim)
             folded_queries = torch.einsum("nha,had->nhd", queries, w_k.to(queries.dtype)) / math.sqrt(key_dim)
             spline = getattr(shared_basis_owner, "_spline_cache", None) if spline_slot is not None else None
+            shift = shared_basis_owner.radial_splines.n_out if getattr(shared_basis_owner, "edge_fusion", None) is not None else 0
             if spline is not None and spline[0] is edge_len:
-                edge_scalars = spline[1][:, spline_slot[0]:spline_slot[1]]
+                edge_scalars = spline[1][:, spline_slot[0] - shift:spline_slot[1] - shift]
             else:
                 edge_scalars = block.edge_scalar_norm(edge_features[:, : block.edge_scalar_dim])
             logits = (folded_queries[receiver] * edge_scalars.unsqueeze(1)).sum(dim=-1)
@@ -507,8 +571,9 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
             logits = torch.zeros((receiver.shape[0], heads), dtype=edge_features.dtype, device=edge_features.device)
         if block.radial_bias is not None:
             spline = getattr(shared_basis_owner, "_spline_cache", None) if spline_slot is not None else None
+            shift = shared_basis_owner.radial_splines.n_out if getattr(shared_basis_owner, "edge_fusion", None) is not None else 0
             if spline is not None and spline[0] is edge_len:
-                logits = logits + spline[1][:, spline_slot[1]:spline_slot[2]]
+                logits = logits + spline[1][:, spline_slot[1] - shift:spline_slot[2] - shift]
             else:
                 cached = getattr(shared_basis_owner, "_radial_cache", None) if shared_basis_owner is not None else None
                 radial = cached[1] if cached is not None and cached[0] is edge_len else block.radial_basis(edge_len)
@@ -516,9 +581,16 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
         if block.distance_log_scale is not None:
             logits = logits - F.softplus(block.distance_log_scale)[None, :] * edge_len[:, None]
         logits = logits / max(float(temperature_scale), 1e-4)
-        alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(edge_features.dtype)
-        aggregated = edge_features.new_zeros((x.shape[0], heads, edge_features.shape[1]))
-        aggregated.index_add_(0, receiver, alpha.unsqueeze(-1) * edge_features.unsqueeze(1))
+        fusion = getattr(shared_basis_owner, "edge_fusion", None) if shared_basis_owner is not None else None
+        ctx = getattr(shared_basis_owner, "_edge_ctx", None) if fusion is not None else None
+        if ctx is not None and ctx[0] is edge_len:
+            # Tier 4.3a: the aggregation as a fused, alpha-weighted edge-feature sum.
+            alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(ctx[1].dtype)
+            aggregated = fusion(ctx[1], ctx[2], receiver, alpha, x.shape[0])
+        else:
+            alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(edge_features.dtype)
+            aggregated = edge_features.new_zeros((x.shape[0], heads, edge_features.shape[1]))
+            aggregated.index_add_(0, receiver, alpha.unsqueeze(-1) * edge_features.unsqueeze(1))
         update = torch.zeros_like(x)
         for head, value_layer in enumerate(block.value_proj):
             update = update + value_layer(aggregated[:, head])
@@ -573,7 +645,9 @@ def _same_radial_basis(a: nn.Module, b: nn.Module) -> bool:
 
 def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = False,
                         share_radial_basis: bool = False, spline_knots: int | None = None,
-                        dense_node_maps: bool = False) -> nn.Module:
+                        dense_node_maps: bool = False, fuse_edges: bool = False,
+                        fused_node_kernels: bool = False, tf32x3: bool = False,
+                        generated_cg: bool = False, csr_edges: bool = False) -> nn.Module:
     """Return a frozen TRACE copy with export-safe equivariant primitives.
 
     ``species``: the atomic numbers of the deployment's type map. When given, the ACE v2 density's radial weights are
@@ -620,6 +694,18 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
                     densify(child)
 
         densify(converted)
+    if fused_node_kernels:
+        if not dense_node_maps:
+            raise ValueError("fused_node_kernels needs dense_node_maps")
+        for module in converted.modules():
+            if isinstance(module, DenseExportableTensorProduct):
+                module.use_fused_kernel(tf32x3=tf32x3)
+    if generated_cg:
+        if not dense_node_maps or fused_node_kernels:
+            raise ValueError("generated_cg needs dense_node_maps and excludes fused_node_kernels")
+        for module in converted.modules():
+            if isinstance(module, DenseExportableTensorProduct):
+                module.use_generated_kernel(tf32x3=tf32x3)
     if species is not None:
         import types
 
@@ -650,6 +736,17 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
         converted.ace.radial_splines = RadialSplineTable(converted.ace, blocks, int(spline_knots))
         for b, slot in zip(blocks, converted.ace.radial_splines.block_slices):
             object.__setattr__(b, "forward", _folded_attention_forward(b, converted.ace, slot))
+    if fuse_edges:
+        if spline_knots is None:
+            raise ValueError("fuse_edges needs spline_knots (and species, fold_attention, share_radial_basis)")
+        from transformers_ace.fused_edges import EdgeFusion
+
+        converted.ace.edge_fusion = EdgeFusion(converted.ace.species_fold, converted.ace.radial_splines)
+        converted.ace.radial_splines.use_triton = True       # Tier 4.10: attention channels by a Triton lookup
+        # Tier 4.8 (2026-11-19): receiver-major edge sums without atomics; needs edges sorted by receiver.
+        converted.ace.edge_fusion.csr = bool(csr_edges)
+    elif csr_edges:
+        raise ValueError("csr_edges needs fuse_edges")
     for parameter in converted.parameters():
         parameter.requires_grad_(False)
     return converted
@@ -759,7 +856,7 @@ def compile_aot_force_program(
     return output
 
 
-def load_aot_force_program(package: Path | str, device_index: int = -1):
+def load_aot_force_program(package: Path | str, device_index: int = -1, single_threaded: bool = False):
     """Load a ``.pt2`` produced by :func:`compile_aot_force_program`.
 
     Binds the C++ ``AOTIModelPackageLoader`` -- the same loader the LAMMPS pair
@@ -770,7 +867,7 @@ def load_aot_force_program(package: Path | str, device_index: int = -1):
     loader = torch._C._aoti.AOTIModelPackageLoader(
         str(Path(package).expanduser().resolve()),
         AOTI_MODEL_NAME,
-        False,  # run_single_threaded
+        bool(single_threaded),  # run_single_threaded: no runner locking or events; needed to capture a CUDA graph
         1,  # num_runners
         device_index,
     )

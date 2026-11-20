@@ -65,6 +65,11 @@ def compile_lammps_aot_model(
     max_local: int | None = None,
     spline_knots: int | None = None,
     dense_node_maps: bool = False,
+    fuse_edges: bool = False,
+    fused_node_kernels: bool = False,
+    tf32x3: bool = False,
+    generated_cg: bool = False,
+    csr_edges: bool = False,
 ) -> Path:
     """Create an architecture-specific AOTI shared library on the target GPU host."""
     # AOT kernels are architecture- and toolkit-specific, so a production
@@ -104,6 +109,15 @@ def compile_lammps_aot_model(
         spline_knots=spline_knots,
         # Tier 4.1 (2026-11-19): per-atom equivariant maps as dense matrix products (exact up to summation order).
         dense_node_maps=dense_node_maps,
+        # Tier 4.3a (2026-11-19): fused Triton edge-feature sums (needs --spline-knots).
+        fuse_edges=fuse_edges,
+        # Tier 4.4a (2026-11-19): fused Clebsch-Gordan kernels (needs --dense-node-maps); --tf32x3: compensated TF32.
+        fused_node_kernels=fused_node_kernels,
+        tf32x3=tf32x3,
+        # Tier 4.4b (2026-11-19): generated, factorised Clebsch-Gordan kernels (needs --dense-node-maps).
+        generated_cg=generated_cg,
+        # Tier 4.8 (2026-11-19): receiver-major edge sums (needs --fuse-edges; the pair style checks the edge order).
+        csr_edges=csr_edges,
     ).to(device).eval()
     atomic_energy_tensor = calculator.atomic_energy_tensor
     if atomic_energy_tensor is not None:
@@ -148,6 +162,7 @@ def compile_lammps_aot_model(
         _metadata(type_map, calculator.r_max, max_atoms, max_edges, architecture_version)
         + (f"max_local={int(max_local)}\n" if max_local is not None else "")
         + (f"spline_knots={int(spline_knots)}\n" if spline_knots is not None else "")
+        + ("sorted_receivers=1\n" if csr_edges else "")
     )
     return output
 
@@ -193,6 +208,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-edges", type=int, required=True, help="Maximum directed local edges per MPI rank")
     parser.add_argument("--example-structure", type=Path, default=None)
     parser.add_argument("--device", default="cuda")
+    parser.add_argument("--fused-node-kernels", action="store_true",
+                        help="Fused Triton Clebsch-Gordan products (needs --dense-node-maps).")
+    parser.add_argument("--csr-edges", action="store_true",
+                        help="Receiver-major fused edge sums without atomics (needs --fuse-edges; edges sorted by receiver).")
+    parser.add_argument("--generated-cg", action="store_true",
+                        help="Generated, factorised Triton Clebsch-Gordan kernels: only the non-zero CG entries (needs --dense-node-maps).")
+    parser.add_argument("--tf32x3", action="store_true",
+                        help="Fused kernels multiply on tensor cores in compensated TF32 (3xTF32) instead of IEEE fp32.")
+    parser.add_argument("--fuse-edges", action="store_true",
+                        help="Fused Triton edge-feature sums for the density and the attention aggregation (needs --spline-knots).")
     parser.add_argument("--dense-node-maps", action="store_true",
                         help="Per-atom equivariant maps as dense matrix products (exact up to summation order).")
     parser.add_argument("--spline-knots", type=int, default=None,
@@ -222,6 +247,11 @@ def main() -> None:
         max_local=args.max_local,
         spline_knots=args.spline_knots,
         dense_node_maps=args.dense_node_maps,
+        fuse_edges=args.fuse_edges,
+        fused_node_kernels=args.fused_node_kernels,
+        tf32x3=args.tf32x3,
+        generated_cg=args.generated_cg,
+        csr_edges=args.csr_edges,
     )
     print(f"Wrote TRACE AOTI force program: {output}")
     print(f"Wrote metadata: {output.with_suffix(output.suffix + '.metadata.txt')}")

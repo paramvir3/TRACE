@@ -64,6 +64,10 @@ class LAMMPSEnergyModel(nn.Module):
             if int(local_rows) < 1:
                 raise ValueError("local_rows must be positive")
         self.local_rows = None if local_rows is None else int(local_rows)
+        # Tier 4.5 (2026-11-19): "edge" applies the deformation once, to the edge vector, as a broadcast multiply-sum
+        # (exact by linearity; its strain derivative is one reduction over edges). "legacy": pos F, cell F, shift (cell F)
+        # as matrix products, whose derivative ran as three skinny [3, K] @ [K, 3] GEMMs far below bandwidth.
+        self.strain_form = "edge"
         self.hidden_dim = int(model.hidden_dim)
         self.emb = model.emb
         self.ace = model.ace
@@ -97,14 +101,19 @@ class LAMMPSEnergyModel(nn.Module):
         epsilon[2, 1] = strain[5]
 
         deformation = torch.eye(3, dtype=pos.dtype, device=pos.device) + epsilon
-        pos_deformed = pos @ deformation
-        cell_deformed = cell @ deformation
-
-        edge_vec = (
-            pos_deformed[edge_index[0]]
-            - pos_deformed[edge_index[1]]
-            + edge_shift.to(dtype=pos.dtype) @ cell_deformed
-        )
+        if getattr(self, "strain_form", "legacy") == "edge":
+            shift = edge_shift.to(dtype=pos.dtype)
+            periodic = (shift[:, :, None] * cell[None, :, :]).sum(1)
+            raw = pos[edge_index[0]] - pos[edge_index[1]] + periodic
+            edge_vec = (raw[:, :, None] * deformation[None, :, :]).sum(1)
+        else:
+            pos_deformed = pos @ deformation
+            cell_deformed = cell @ deformation
+            edge_vec = (
+                pos_deformed[edge_index[0]]
+                - pos_deformed[edge_index[1]]
+                + edge_shift.to(dtype=pos.dtype) @ cell_deformed
+            )
         edge_len = torch.norm(edge_vec, dim=1)
 
         if self.architecture_version == 2 and self.local_rows is not None:
@@ -204,13 +213,23 @@ class LAMMPSAOTForceModel(nn.Module):
                 local_mask,
             )
 
-        # One forward: grad_and_value returns the energy together with its gradients. Evaluating the energy
-        # separately and then calling torch.func.grad ran the whole model forward twice (inference-speed T1,
-        # 2026-11-19; tests/test_aot_single_forward.py).
-        (grad_pos, grad_strain), energy = torch.func.grad_and_value(
-            energy_from_pos_and_strain,
-            argnums=(0, 1),
-        )(pos, strain)
+        if any(getattr(m, "uses_triton", False) for m in self.energy_model.modules()):
+            # Tiers 4.3a / 4.4a: custom Triton kernels with a registered backward are rejected by torch.func transforms
+            # (measured 2026-11-19), so take the gradient with torch.autograd.grad; still one forward.
+            p = pos.detach().requires_grad_(True)
+            s = strain.detach().requires_grad_(True)
+            with torch.enable_grad():
+                energy = energy_from_pos_and_strain(p, s)
+                grad_pos, grad_strain = torch.autograd.grad(energy, (p, s))
+            energy = energy.detach()
+        else:
+            # One forward: grad_and_value returns the energy together with its gradients. Evaluating the energy
+            # separately and then calling torch.func.grad ran the whole model forward twice (inference-speed T1,
+            # 2026-11-19; tests/test_aot_single_forward.py).
+            (grad_pos, grad_strain), energy = torch.func.grad_and_value(
+                energy_from_pos_and_strain,
+                argnums=(0, 1),
+            )(pos, strain)
         virial = torch.stack(
             (
                 -grad_strain[0],

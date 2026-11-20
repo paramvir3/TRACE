@@ -12,6 +12,7 @@ For each input file from make_lammps_like_inputs.py:
 from __future__ import annotations
 
 import argparse
+import os
 import json
 import math
 import platform
@@ -30,13 +31,15 @@ KEYS = ("z", "pos", "cell", "edge_index", "edge_shift", "strain", "local_mask")
 
 
 def build_program(checkpoint: str, device: str, species=None, fold_attention=False, share_radial_basis=False,
-                  spline_knots=None, dense_node_maps=False):
+                  spline_knots=None, dense_node_maps=False, fuse_edges=False, fused_node_kernels=False, tf32x3=False, generated_cg=False, csr_edges=False):
     calc = TransformersACECalculator(model_path=checkpoint, device=device)
     model = make_aot_compatible(calc.model.eval(), species=species, fold_attention=fold_attention, share_radial_basis=share_radial_basis,
-                                spline_knots=spline_knots, dense_node_maps=dense_node_maps).to(device).eval()
+                                spline_knots=spline_knots, dense_node_maps=dense_node_maps, fuse_edges=fuse_edges,
+                                fused_node_kernels=fused_node_kernels, tf32x3=tf32x3, generated_cg=generated_cg, csr_edges=csr_edges).to(device).eval()
     aet = calc.atomic_energy_tensor
     energy = LAMMPSEnergyModel(model, atomic_energy_tensor=None if aet is None else aet.detach().to(device),
                                energy_shift_per_atom=calc.energy_shift_per_atom).to(device).eval()
+    energy.strain_form = os.environ.get("TRACE_STRAIN_FORM", energy.strain_form)      # A/B switch (Tier 4.5)
     return LAMMPSAOTForceModel(energy).to(device).eval(), calc.r_max
 
 
@@ -59,13 +62,13 @@ def timed(fn, inputs, min_calls: int = 50, min_seconds: float = 3.0, warmup: int
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("checkpoint"); ap.add_argument("out"); ap.add_argument("inputs", nargs="+")
-    ap.add_argument("--label", default="baseline"); ap.add_argument("--species", nargs="*", type=int, default=None); ap.add_argument("--workdir", default="speed_packages"); ap.add_argument("--fold-attention", action="store_true"); ap.add_argument("--share-radial-basis", action="store_true"); ap.add_argument("--local-rows", action="store_true", help="T6: local_rows = n_local rounded up to 64"); ap.add_argument("--spline-knots", type=int, default=None); ap.add_argument("--dense-node-maps", action="store_true")
+    ap.add_argument("--label", default="baseline"); ap.add_argument("--species", nargs="*", type=int, default=None); ap.add_argument("--workdir", default="speed_packages"); ap.add_argument("--fold-attention", action="store_true"); ap.add_argument("--share-radial-basis", action="store_true"); ap.add_argument("--local-rows", action="store_true", help="T6: local_rows = n_local rounded up to 64"); ap.add_argument("--spline-knots", type=int, default=None); ap.add_argument("--dense-node-maps", action="store_true"); ap.add_argument("--fuse-edges", action="store_true"); ap.add_argument("--fused-node-kernels", action="store_true"); ap.add_argument("--tf32x3", action="store_true"); ap.add_argument("--generated-cg", action="store_true"); ap.add_argument("--csr-edges", action="store_true")
     a = ap.parse_args()
     device = "cuda"
     torch.backends.cuda.matmul.allow_tf32 = False      # as deployed: TF32 off
-    program, r_max = build_program(a.checkpoint, device, a.species, a.fold_attention, a.share_radial_basis, a.spline_knots, a.dense_node_maps)
+    program, r_max = build_program(a.checkpoint, device, a.species, a.fold_attention, a.share_radial_basis, a.spline_knots, a.dense_node_maps, a.fuse_edges, a.fused_node_kernels, a.tf32x3, a.generated_cg, a.csr_edges)
     results = {"label": a.label, "gpu": torch.cuda.get_device_name(0), "torch": torch.__version__,
-               "cuda": torch.version.cuda, "host": platform.node(), "checkpoint": a.checkpoint, "species": a.species, "fold_attention": a.fold_attention, "share_radial_basis": a.share_radial_basis, "local_rows": a.local_rows, "spline_knots": a.spline_knots, "dense_node_maps": a.dense_node_maps, "runs": []}
+               "cuda": torch.version.cuda, "host": platform.node(), "checkpoint": a.checkpoint, "species": a.species, "fold_attention": a.fold_attention, "share_radial_basis": a.share_radial_basis, "local_rows": a.local_rows, "spline_knots": a.spline_knots, "dense_node_maps": a.dense_node_maps, "fuse_edges": a.fuse_edges, "fused_node_kernels": a.fused_node_kernels, "tf32x3": a.tf32x3, "generated_cg": a.generated_cg, "csr_edges": a.csr_edges, "runs": []}
     Path(a.workdir).mkdir(parents=True, exist_ok=True)
     for path in a.inputs:
         d = torch.load(path, weights_only=False)

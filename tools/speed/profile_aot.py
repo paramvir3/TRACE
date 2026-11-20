@@ -25,19 +25,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("checkpoint"); ap.add_argument("input"); ap.add_argument("out")
     ap.add_argument("--species", nargs="*", type=int, default=[55, 82, 53]); ap.add_argument("--spline-knots", type=int, default=None)
+    ap.add_argument("--dense-node-maps", action="store_true"); ap.add_argument("--fuse-edges", action="store_true")
+    ap.add_argument("--generated-cg", action="store_true"); ap.add_argument("--tf32x3", action="store_true")
     a = ap.parse_args()
     torch.backends.cuda.matmul.allow_tf32 = False
     import transformers_ace.aot as aot
-    calc_program, r_max = build_program(a.checkpoint, "cuda", a.species, True, True)
-    if a.spline_knots:                       # rebuild with splines (build_program has no spline option)
-        from transformers_ace import TransformersACECalculator
-        from transformers_ace.deploy import LAMMPSAOTForceModel, LAMMPSEnergyModel
-        calc = TransformersACECalculator(model_path=a.checkpoint, device="cuda")
-        model = aot.make_aot_compatible(calc.model.eval(), species=a.species, fold_attention=True, share_radial_basis=True,
-                                        spline_knots=a.spline_knots).to("cuda").eval()
-        aet = calc.atomic_energy_tensor
-        calc_program = LAMMPSAOTForceModel(LAMMPSEnergyModel(model, atomic_energy_tensor=None if aet is None else aet.to("cuda"),
-                                                             energy_shift_per_atom=calc.energy_shift_per_atom)).to("cuda").eval()
+    calc_program, r_max = build_program(a.checkpoint, "cuda", a.species, True, True, a.spline_knots, a.dense_node_maps,
+                                        a.fuse_edges, False, a.tf32x3, a.generated_cg)
     d = torch.load(a.input, weights_only=False)
     raw = tuple(d[k].to("cuda") for k in KEYS)
     n_local = d["meta"]["n_local"]

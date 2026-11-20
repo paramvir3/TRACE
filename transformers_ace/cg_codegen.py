@@ -1,0 +1,410 @@
+"""Generated, factorised Clebsch-Gordan kernels for the exported TRACE program (inference-speed Tier 4.4b, 2026-11-19).
+
+A shared-weight tensor product is a sum of paths p = (l1, l2 -> l3), each the product of learned channel weights and a
+fixed Clebsch-Gordan block: T_p[(u, i), (v, j), (w, k)] = W_p[u, v, w] * C_p[i, j, k] (C_p includes the path weight).
+The dense table T (Tier 4.1) ignores that: for the H100 model it is 12.6 % non-zero and costs 216k multiply-adds per atom.
+Evaluated in factorised order,
+
+    X_{p,k}[n, u, v] = sum_{(i, j): C_p[i, j, k] != 0} C_p[i, j, k] a[n, u, i] b[n, v, j]        (only the non-zeros)
+    out[n, w, k]    += X_{p,k}[n, (u v)] @ W_p[(u v), w]                                          (tensor-core GEMM)
+
+it costs ~22k (estimate). This module generates one straight-line Triton kernel per tensor product (forward and
+hand-written backward) with every non-zero C_p entry baked in as a literal, writes it to a file (Triton needs source),
+imports it, and registers it as a torch.library.triton_op with its backward. Exact up to summation order; the
+matrix products use IEEE fp32 or compensated TF32 ("tf32x3").
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import os
+import sys
+from pathlib import Path
+
+import torch
+
+_MIN_DOT = 16
+
+
+def _pow2(x: int) -> int:
+    p = 1
+    while p < x:
+        p *= 2
+    return p
+
+
+def codegen_spec(source):
+    """Everything the generator needs from an ExportableFullyConnectedTensorProduct, as plain Python data."""
+    return {"input1_blocks": tuple(source.input1_blocks), "input2_blocks": tuple(source.input2_blocks),
+            "output_blocks": tuple(source.output_blocks), "paths": path_specs(source)}
+
+
+def path_specs(source):
+    """From an ExportableFullyConnectedTensorProduct: per path the blocks, C_p (with the path weight) and W_p."""
+    specs = []
+    for index, (i1, i2, io, has_weight, path_weight, path_shape) in enumerate(source.instructions):
+        if not has_weight:
+            raise ValueError("generated CG kernels need weighted paths")
+        u, v, w = path_shape
+        start, stop = source.weight_slices[index]
+        weight = source.weight[start:stop].detach().double().reshape(u, v, w)
+        wigner = getattr(source, f"wigner_{index}").detach().double() * path_weight
+        specs.append({"i1": i1, "i2": i2, "io": io, "u": u, "v": v, "w": w, "C": wigner.cpu(), "W": weight.cpu()})
+    return specs
+
+
+def _blocks(blocks):
+    out, start = [], 0
+    for mul, _, dim in blocks:
+        out.append((start, mul, dim))
+        start += mul * dim
+    return out, start
+
+
+def _emit_bilinear(emit, kname, blocks_a, blocks_b, blocks_o, paths):
+    """One straight-line kernel out[n, (w, k)] = sum_p sum_{i,j: C!=0} C[i,j,k] (a_i outer b_j)[n, (u v)] @ W[(u v), w].
+
+    ``paths``: dicts with ia, ib, io (block indices), ma, mb, mo (multiplicities), C [da, db, do], W [ma, mb, mo].
+    Returns the packed weights (per path [ma mb, WP] with WP = max(16, pow2(mo)), zero-padded) and whether two
+    padded widths meet in one output column (then the output must be zeroed and accumulated atomically)."""
+    ba, d_a = _blocks(blocks_a)
+    bb, d_b = _blocks(blocks_b)
+    bo, d_o = _blocks(blocks_o)
+    for s in paths:
+        if _pow2(s["ma"]) != s["ma"] or _pow2(s["mb"]) != s["mb"]:
+            raise ValueError("generated CG kernels need power-of-two multiplicities")
+        if s["ma"] * s["mb"] < _MIN_DOT:
+            raise ValueError("generated CG kernels need ma * mb >= 16 (tensor-core dot)")
+    pieces, offsets, cursor = [], [], 0
+    for s in paths:
+        wp = max(_MIN_DOT, _pow2(s["mo"]))
+        w = torch.zeros(s["ma"] * s["mb"], wp, dtype=torch.float64)
+        w[:, : s["mo"]] = s["W"].reshape(s["ma"] * s["mb"], s["mo"])
+        pieces.append(w.reshape(-1))
+        offsets.append((cursor, wp))
+        cursor += w.numel()
+    # Schedule (2026-11-19, after the first tuning sweep measured 436-12,000 register spills in every configuration
+    # with all inputs preloaded): paths ordered by output block; each path loads the input columns it uses at its
+    # start (re-reads hit L1/L2), and each output component is stored as soon as its last path has contributed, so
+    # few values are live at once.
+    order = sorted(range(len(paths)), key=lambda q: (paths[q]["io"], q))
+    remaining = {}
+    for s in paths:
+        for k in range(s["C"].shape[2]):
+            if (s["C"][:, :, k] != 0).any():
+                remaining[(s["io"], k)] = remaining.get((s["io"], k), 0) + 1
+    widths = {}
+    for q, s in enumerate(paths):
+        for k in range(s["C"].shape[2]):
+            widths.setdefault((s["io"], k), set()).add(offsets[q][1])
+    multi = any(len(v) > 1 for v in widths.values())
+    for bi, (off, mul, dim) in enumerate(bo):
+        for k in range(dim):
+            if (bi, k) not in remaining:
+                raise ValueError("generated CG kernels need every output component reached by a path")
+    emit("@triton.jit")
+    emit(f"def {kname}(a, b, wf, out, n_rows, BN: tl.constexpr, PREC: tl.constexpr):")
+    emit("    rows = tl.program_id(0) * BN + tl.arange(0, BN)")
+    emit("    rm = rows < n_rows")
+    acc = {}
+    for q in order:
+        s = paths[q]
+        off_w, wp = offsets[q]
+        ma, mb = s["ma"], s["mb"]
+        da, db, do = s["C"].shape
+        (oa, mula, dima), (ob, mulb, dimb) = ba[s["ia"]], bb[s["ib"]]
+        need_a = sorted({i for i in range(da) for j in range(db) for k in range(do) if s["C"][i, j, k] != 0})
+        need_b = sorted({j for i in range(da) for j in range(db) for k in range(do) if s["C"][i, j, k] != 0})
+        for i in need_a:
+            emit(f"    pa{i} = tl.load(a + rows[:, None] * {d_a} + {oa} + tl.arange(0, {mula})[None, :] * {dima} + {i}, "
+                 f"mask=rm[:, None], other=0.0)")
+        for j in need_b:
+            emit(f"    pb{j} = tl.load(b + rows[:, None] * {d_b} + {ob} + tl.arange(0, {mulb})[None, :] * {dimb} + {j}, "
+                 f"mask=rm[:, None], other=0.0)")
+        emit(f"    w = tl.load(wf + {off_w} + tl.arange(0, {ma * mb})[:, None] * {wp} + tl.arange(0, {wp})[None, :])")
+        for k in range(do):
+            terms = [(i, j, float(s["C"][i, j, k])) for i in range(da) for j in range(db) if s["C"][i, j, k] != 0]
+            if not terms:
+                continue
+            expr = " + ".join(f"({c!r}) * (pa{i}[:, :, None] * pb{j}[:, None, :])" for i, j, c in terms)
+            emit(f"    x = {expr}")
+            key = (s["io"], k, wp)
+            dot = f"tl.dot(tl.reshape(x, (BN, {ma * mb})), w, input_precision=PREC)"
+            if key in acc:
+                emit(f"    {acc[key]} += {dot}")
+            else:
+                acc[key] = f"o{s['io']}_{k}_{wp}"
+                emit(f"    {acc[key]} = {dot}")
+            remaining[(s["io"], k)] -= 1
+            if remaining[(s["io"], k)] == 0:
+                off, mul, dim = bo[s["io"]]
+                fn = "tl.atomic_add" if multi else "tl.store"
+                for width in sorted(widths[(s["io"], k)]):
+                    emit(f"    {fn}(out + rows[:, None] * {d_o} + {off} + tl.arange(0, {width})[None, :] * {dim} + {k}, "
+                         f"{acc[(s['io'], k, width)]}, mask=rm[:, None] & (tl.arange(0, {width}) < {mul})[None, :])")
+    emit("")
+    return torch.cat(pieces), multi
+
+
+def _transposed_paths(spec: dict):
+    """The two backward products as forward products (exact: the CG product is bilinear).
+
+    out[n,(w,k)] = sum C[i,j,k] W[u,v,w] a[n,(u,i)] b[n,(v,j)] gives, for the gradient g of out,
+      grad_a[n,(u,i)] = sum C[i,j,k] W[u,v,w] g[n,(w,k)] b[n,(v,j)]   (product of g and b: C -> C[k,j,i], W -> W[w,v,u])
+      grad_b[n,(v,j)] = sum C[i,j,k] W[u,v,w] a[n,(u,i)] g[n,(w,k)]   (product of a and g: C -> C[i,k,j], W -> W[u,w,v])
+    """
+    fwd, ga, gb = [], [], []
+    for s in spec["paths"]:
+        C, W = s["C"], s["W"]
+        fwd.append({"ia": s["i1"], "ib": s["i2"], "io": s["io"], "ma": s["u"], "mb": s["v"], "mo": s["w"], "C": C, "W": W})
+        ga.append({"ia": s["io"], "ib": s["i2"], "io": s["i1"], "ma": s["w"], "mb": s["v"], "mo": s["u"],
+                   "C": C.permute(2, 1, 0).contiguous(), "W": W.permute(2, 1, 0).contiguous()})
+        gb.append({"ia": s["i1"], "ib": s["io"], "io": s["i2"], "ma": s["u"], "mb": s["w"], "mo": s["v"],
+                   "C": C.permute(0, 2, 1).contiguous(), "W": W.permute(0, 2, 1).contiguous()})
+    return fwd, ga, gb
+
+
+def generate_source(spec: dict, name: str):
+    """Triton source of three kernels (forward, grad_a, grad_b; each a generated bilinear product), their packed
+    weight buffers (float64; cast at use), and shape metadata."""
+    i1, i2, o = spec["input1_blocks"], spec["input2_blocks"], spec["output_blocks"]
+    fwd, ga, gb = _transposed_paths(spec)
+    L = []
+    emit = L.append
+    emit("import triton\nimport triton.language as tl\n\n")
+    w_f, m_f = _emit_bilinear(emit, f"{name}_fwd", i1, i2, o, fwd)
+    w_a, m_a = _emit_bilinear(emit, f"{name}_ga", o, i2, i1, ga)
+    w_b, m_b = _emit_bilinear(emit, f"{name}_gb", i1, o, i2, gb)
+    meta = {"d_a": _blocks(i1)[1], "d_b": _blocks(i2)[1], "d_o": _blocks(o)[1], "zero": (m_f, m_a, m_b)}
+    return "\n".join(L) + "\n", [w_f, w_a, w_b], meta
+
+
+def legacy_reduction_backward_source(spec: dict, name: str):
+    """LEGACY (2026-11-19, superseded the same day by the transposed products in generate_source; kept for the
+    record): the first backward, one reduction per non-zero C entry. 1.11 ms per call at 10,241 rows on pc10, 4x its
+    forward."""
+    b1, d_a = _blocks(spec["input1_blocks"])
+    b2, d_b = _blocks(spec["input2_blocks"])
+    bo, d_o = _blocks(spec["output_blocks"])
+    specs = spec["paths"]
+    for s in specs:
+        for key in ("u", "v"):
+            if _pow2(s[key]) != s[key]:
+                raise ValueError("generated CG kernels need power-of-two multiplicities")
+        if s["u"] * s["v"] < _MIN_DOT:
+            raise ValueError("generated CG kernels need u * v >= 16 (tensor-core dot)")
+    # packed weights: forward [u v, WP] and backward [WP, u v] per path, WP = max(16, pow2(w))
+    pieces_f, pieces_b, offsets = [], [], []
+    cursor = 0
+    for s in specs:
+        wp = max(_MIN_DOT, _pow2(s["w"]))
+        wf = torch.zeros(s["u"] * s["v"], wp, dtype=torch.float64)
+        wf[:, : s["w"]] = s["W"].reshape(s["u"] * s["v"], s["w"])
+        pieces_f.append(wf.reshape(-1))
+        pieces_b.append(wf.t().contiguous().reshape(-1))
+        offsets.append((cursor, wp))
+        cursor += wf.numel()
+    L = []
+    emit = L.append
+    emit("import triton\nimport triton.language as tl\n\n")
+    # ---------------- forward ----------------
+    emit("@triton.jit")
+    emit(f"def {name}_fwd(a, b, wf, out, n_rows, BN: tl.constexpr, PREC: tl.constexpr):")
+    emit("    rows = tl.program_id(0) * BN + tl.arange(0, BN)")
+    emit("    rm = rows < n_rows")
+    def load_cols(prefix, ptr, blocks, width, used):
+        for bi, (off, mul, dim) in enumerate(blocks):
+            for i in range(dim):
+                if (bi, i) in used:
+                    emit(f"    {prefix}{bi}_{i} = tl.load({ptr} + rows[:, None] * {width} + {off} + "
+                         f"tl.arange(0, {mul})[None, :] * {dim} + {i}, mask=rm[:, None], other=0.0)")
+    used_a = {(s["i1"], i) for s in specs for i in range(s["C"].shape[0])}
+    used_b = {(s["i2"], j) for s in specs for j in range(s["C"].shape[1])}
+    load_cols("a", "a", b1, d_a, used_a)
+    load_cols("b", "b", b2, d_b, used_b)
+    acc = {}
+    for p, s in enumerate(specs):
+        off_w, wp = offsets[p]
+        u, v = s["u"], s["v"]
+        d1, d2, d3 = s["C"].shape
+        emit(f"    w{p} = tl.load(wf + {off_w} + tl.arange(0, {u * v})[:, None] * {wp} + tl.arange(0, {wp})[None, :])")
+        for k in range(d3):
+            terms = [(i, j, float(s["C"][i, j, k])) for i in range(d1) for j in range(d2) if s["C"][i, j, k] != 0]
+            if not terms:
+                continue
+            expr = " + ".join(f"({c!r}) * (a{s['i1']}_{i}[:, :, None] * b{s['i2']}_{j}[:, None, :])" for i, j, c in terms)
+            emit(f"    x = {expr}")
+            key = (s["io"], k, wp)
+            dot = f"tl.dot(tl.reshape(x, (BN, {u * v})), w{p}, input_precision=PREC)"
+            if key in acc:
+                emit(f"    {acc[key]} += {dot}")
+            else:
+                acc[key] = f"o{s['io']}_{k}_{wp}"
+                emit(f"    {acc[key]} = {dot}")
+    # store (outputs with several WP widths for the same (io, k) are summed into one store)
+    stores = {}
+    for (io, k, wp), var in acc.items():
+        stores.setdefault((io, k), []).append((wp, var))
+    for (io, k), items in stores.items():
+        off, mul, dim = bo[io]
+        for wp, var in items:
+            emit(f"    tl.atomic_add(out + rows[:, None] * {d_o} + {off} + tl.arange(0, {wp})[None, :] * {dim} + {k}, {var}, "
+                 f"mask=rm[:, None] & (tl.arange(0, {wp}) < {mul})[None, :])" if len(items) > 1 else
+                 f"    tl.store(out + rows[:, None] * {d_o} + {off} + tl.arange(0, {wp})[None, :] * {dim} + {k}, {var}, "
+                 f"mask=rm[:, None] & (tl.arange(0, {wp}) < {mul})[None, :])")
+    emit("")
+    # ---------------- backward ----------------
+    emit("@triton.jit")
+    emit(f"def {name}_bwd(a, b, wb, g, grad_a, grad_b, n_rows, BN: tl.constexpr, PREC: tl.constexpr):")
+    emit("    rows = tl.program_id(0) * BN + tl.arange(0, BN)")
+    emit("    rm = rows < n_rows")
+    load_cols("a", "a", b1, d_a, used_a)
+    load_cols("b", "b", b2, d_b, used_b)
+    g_needed = sorted({(s["io"], k, offsets[p][1]) for p, s in enumerate(specs) for k in range(s["C"].shape[2])})
+    for io, k, wp in g_needed:
+        off, mul, dim = bo[io]
+        emit(f"    g{io}_{k}_{wp} = tl.load(g + rows[:, None] * {d_o} + {off} + tl.arange(0, {wp})[None, :] * {dim} + {k}, "
+             f"mask=rm[:, None] & (tl.arange(0, {wp}) < {mul})[None, :], other=0.0)")
+    ga, gb = set(), set()
+    for p, s in enumerate(specs):
+        off_w, wp = offsets[p]
+        u, v = s["u"], s["v"]
+        d1, d2, d3 = s["C"].shape
+        emit(f"    wt{p} = tl.load(wb + {off_w} + tl.arange(0, {wp})[:, None] * {u * v} + tl.arange(0, {u * v})[None, :])")
+        for k in range(d3):
+            terms = [(i, j, float(s["C"][i, j, k])) for i in range(d1) for j in range(d2) if s["C"][i, j, k] != 0]
+            if not terms:
+                continue
+            emit(f"    gx = tl.reshape(tl.dot(g{s['io']}_{k}_{wp}, wt{p}, input_precision=PREC), (BN, {u}, {v}))")
+            for i, j, c in terms:
+                va, vb = f"ga{s['i1']}_{i}", f"gb{s['i2']}_{j}"
+                ea = f"({c!r}) * tl.sum(gx * b{s['i2']}_{j}[:, None, :], axis=2)"
+                eb = f"({c!r}) * tl.sum(gx * a{s['i1']}_{i}[:, :, None], axis=1)"
+                emit(f"    {va} = {va} + {ea}" if va in ga else f"    {va} = {ea}")
+                emit(f"    {vb} = {vb} + {eb}" if vb in gb else f"    {vb} = {eb}")
+                ga.add(va)
+                gb.add(vb)
+    for bi, (off, mul, dim) in enumerate(b1):
+        for i in range(dim):
+            val = f"ga{bi}_{i}" if f"ga{bi}_{i}" in ga else f"tl.zeros((BN, {mul}), dtype=tl.float32)"
+            emit(f"    tl.store(grad_a + rows[:, None] * {d_a} + {off} + tl.arange(0, {mul})[None, :] * {dim} + {i}, {val}, mask=rm[:, None])")
+    for bi, (off, mul, dim) in enumerate(b2):
+        for j in range(dim):
+            val = f"gb{bi}_{j}" if f"gb{bi}_{j}" in gb else f"tl.zeros((BN, {mul}), dtype=tl.float32)"
+            emit(f"    tl.store(grad_b + rows[:, None] * {d_b} + {off} + tl.arange(0, {mul})[None, :] * {dim} + {j}, {val}, mask=rm[:, None])")
+    weights = [torch.cat(pieces_f), torch.cat(pieces_b)]
+    meta = {"d_a": d_a, "d_b": d_b, "d_o": d_o, "multi_store": any(len(v) > 1 for v in stores.values())}
+    return "\n".join(L) + "\n", weights, meta
+
+
+def reference_forward(spec: dict, a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+    """The generated kernel's algorithm in plain PyTorch (same non-zero terms, same factorised order); for tests."""
+    b1, _ = _blocks(spec["input1_blocks"])
+    b2, _ = _blocks(spec["input2_blocks"])
+    bo, d_o = _blocks(spec["output_blocks"])
+    n = a.shape[0]
+    out = a.new_zeros((n, d_o))
+    for s in spec["paths"]:
+        (o1, m1, n1), (o2, m2, n2), (oo, mo, no) = b1[s["i1"]], b2[s["i2"]], bo[s["io"]]
+        blk_a = a[:, o1:o1 + m1 * n1].reshape(n, m1, n1)
+        blk_b = b[:, o2:o2 + m2 * n2].reshape(n, m2, n2)
+        weight = s["W"].to(a).reshape(s["u"] * s["v"], s["w"])
+        d1, d2, d3 = s["C"].shape
+        for k in range(d3):
+            x = a.new_zeros((n, s["u"], s["v"]))
+            for i in range(d1):
+                for j in range(d2):
+                    c = float(s["C"][i, j, k])
+                    if c != 0:
+                        x = x + c * blk_a[:, :, i, None] * blk_b[:, None, :, j]
+            out[:, oo + k: oo + mo * no: no] += x.reshape(n, -1) @ weight
+    return out
+
+
+def reference_bilinear(blocks_a, blocks_b, blocks_o, paths, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+    """_emit_bilinear's algorithm in plain PyTorch, for any of the three generated products; for tests."""
+    return reference_forward({"input1_blocks": blocks_a, "input2_blocks": blocks_b, "output_blocks": blocks_o,
+                              "paths": [{"i1": s["ia"], "i2": s["ib"], "io": s["io"], "u": s["ma"], "v": s["mb"],
+                                         "w": s["mo"], "C": s["C"], "W": s["W"]} for s in paths]}, x, y)
+
+
+_REGISTERED: dict = {}
+
+
+def kernel_name(spec: dict) -> str:
+    digest = hashlib.sha256(repr((spec["input1_blocks"], spec["input2_blocks"], spec["output_blocks"],
+                                  [(s["i1"], s["i2"], s["io"], s["u"], s["v"], s["w"], s["C"].tolist())
+                                   for s in spec["paths"]])).encode()).hexdigest()[:16]
+    return f"trace_cg_{digest}"
+
+
+def op_for(spec: dict):
+    """The registered op for this spec (built on first use in this process)."""
+    name = spec.get("_name") or kernel_name(spec)
+    spec["_name"] = name
+    if name not in _REGISTERED:
+        build(spec)
+    return _REGISTERED[name][0]
+
+
+def build(spec: dict, cache_dir: str | None = None):
+    """Generate, import and register the kernels for one tensor product. Returns (op, [wf, wa, wb] float64, meta).
+
+    The kernel depends only on the blocks and the C_p (the digest); the learned W_p are buffers passed at run time,
+    so contractions with the same paths share one kernel."""
+    import triton
+    from torch.library import triton_op, wrap_triton
+
+    name = kernel_name(spec)
+    code, weights, meta = generate_source(spec, name)
+    if name in _REGISTERED:
+        return _REGISTERED[name][0], weights, meta
+    directory = Path(cache_dir or os.environ.get("TRACE_CG_CACHE", os.path.join(
+        os.environ.get("TORCHINDUCTOR_CACHE_DIR", os.path.expanduser("~/.cache")), "trace_cg")))
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{name}.py"
+    path.write_text(code)
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    kf, ka, kb = (getattr(module, f"{name}_{k}") for k in ("fwd", "ga", "gb"))
+    # Per-kernel (rows per program, warps), measured on pc10 (RTX 5060 Ti) at 10,241 rows, 2026-11-19
+    # (profiles/tune_cg2.log): forward 0.280 ms, grad_a 0.282 ms, grad_b 0.203 ms. TRACE_CG_BLOCK / _WARPS override.
+    configs = {kf: (16, 4), ka: (16, 4), kb: (16, 2)}
+    if "TRACE_CG_BLOCK" in os.environ:
+        configs = {k: (int(os.environ["TRACE_CG_BLOCK"]), int(os.environ.get("TRACE_CG_WARPS", 4))) for k in configs}
+    zero_f, zero_a, zero_b = meta["zero"]
+    d_a, d_b, d_o = meta["d_a"], meta["d_b"], meta["d_o"]
+
+    def launch(kernel, x, y, w, width, zero, tf32x3):
+        n = x.shape[0]
+        out = x.new_zeros((n, width)) if zero else x.new_empty((n, width))
+        block, warps = configs[kernel]
+        wrap_triton(kernel)[(triton.cdiv(n, block),)](x, y, w, out, n, BN=block, PREC="tf32x3" if tf32x3 else "ieee",
+                                                      num_warps=warps)
+        return out
+
+    @triton_op(f"trace_aot::{name}", mutates_args={})
+    def cg(a: torch.Tensor, b: torch.Tensor, wf: torch.Tensor, wa: torch.Tensor, wb: torch.Tensor,
+           tf32x3: bool) -> torch.Tensor:
+        return launch(kf, a, b, wf, d_o, zero_f, tf32x3)
+
+    @triton_op(f"trace_aot::{name}_backward", mutates_args={})
+    def cg_backward(a: torch.Tensor, b: torch.Tensor, wa: torch.Tensor, wb: torch.Tensor, g: torch.Tensor,
+                    tf32x3: bool) -> tuple[torch.Tensor, torch.Tensor]:
+        return launch(ka, g, b, wa, d_a, zero_a, tf32x3), launch(kb, a, g, wb, d_b, zero_b, tf32x3)
+
+    def setup(ctx, inputs, output):
+        a, b, wf, wa, wb, tf32x3 = inputs
+        ctx.save_for_backward(a, b, wa, wb)
+        ctx.tf32x3 = tf32x3
+
+    def backward(ctx, grad):
+        a, b, wa, wb = ctx.saved_tensors
+        grad_a, grad_b = cg_backward(a, b, wa, wb, grad.contiguous(), ctx.tf32x3)
+        return grad_a, grad_b, None, None, None, None
+
+    cg.register_autograd(backward, setup_context=setup)
+    _REGISTERED[name] = (cg, path)
+    return cg, weights, meta
