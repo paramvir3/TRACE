@@ -51,3 +51,17 @@ by construction. Not yet explained (hypothesis: host-side jitter with 4 threads 
 
 CsPbI3 10k, 3.86 ms: edge forward 0.65, CG 1.02, small node GEMMs (22 cuBLAS calls) 0.80, edge backward 0.30.
 Water, 9.83 ms: edge forward 2.47, edge backward 1.55, CG 1.19, node GEMMs 0.85.
+
+## 4.14 Inductor GEMM templates (opt-in; small gain)
+
+`compile_aot_force_program(..., gemm_templates=True)` or `TRACE_AOT_GEMM_TEMPLATES=1`: Inductor autotunes its Triton
+matrix-product templates against cuBLAS for every GEMM (its `is_big_gpu` check, >= 68 SMs, is lifted for the export
+only; the RTX 5060 Ti has 36). IEEE float32 enforced; pointwise autotuning stays off. pc38 (`logs/gemm.log`), model call
+with LAMMPS padding, two repeats: CsPbI3 10k 3.788 / 3.786 -> 3.725 / 3.726 ms (-1.6 %), water 9.518 / 9.568 ->
+9.369 / 9.371 ms (-1.8 %); export 174 s instead of ~60 s. Outputs against the default package: energy equal, forces
+2.8e-7 / 5.0e-7, virial 3.6e-9 / 7.5e-8 relative. Kept opt-in.
+
+The 22 GEMMs (`magma_sgemmEx` x16, cutlass x6; 0.80 ms at 10k) are the per-atom chain: the dense maps 60 -> 240 and
+240 -> 60 around the CG kernels, the FFN (112 -> 128 -> 64), attention query and key fold, and their backward products.
+Each moves ~5-10 MB at 10k atoms, so each is bounded by memory traffic; tuning them one by one gains little. A larger
+gain needs fusion of the per-atom chain so the [N, 240] intermediates never reach memory.

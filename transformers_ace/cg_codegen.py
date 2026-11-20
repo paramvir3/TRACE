@@ -369,9 +369,11 @@ def build(spec: dict, cache_dir: str | None = None):
     sys.modules[name] = module
     spec.loader.exec_module(module)
     kf, ka, kb = (getattr(module, f"{name}_{k}") for k in ("fwd", "ga", "gb"))
-    # Per-kernel (rows per program, warps), measured on pc10 (RTX 5060 Ti) at 10,241 rows, 2026-11-19
-    # (profiles/tune_cg2.log): forward 0.280 ms, grad_a 0.282 ms, grad_b 0.203 ms. TRACE_CG_BLOCK / _WARPS override.
-    configs = {kf: (16, 4), ka: (16, 4), kb: (16, 2)}
+    # Per-kernel (rows per program, warps), first measured on pc10 at 10,241 rows, 2026-11-19 (profiles/tune_cg2.log).
+    # Re-swept on pc38 (GPU idle) 2026-11-20 with tf32x3 alongside: forward 0.142, grad_a 0.144, grad_b 0.142 ms at
+    # (16, 4) in IEEE (grad_b was 0.191 ms at (16, 2)); tf32x3's best is 0.138-0.141 ms, no gain, so IEEE stays.
+    # TRACE_CG_BLOCK / _WARPS override.
+    configs = {kf: (16, 4), ka: (16, 4), kb: (16, 4)}
     if "TRACE_CG_BLOCK" in os.environ:
         configs = {k: (int(os.environ["TRACE_CG_BLOCK"]), int(os.environ.get("TRACE_CG_WARPS", 4))) for k in configs}
     zero_f, zero_a, zero_b = meta["zero"]

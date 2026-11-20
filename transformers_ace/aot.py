@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import math
+import os
 from pathlib import Path
 
 import torch
@@ -281,6 +282,59 @@ class DenseExportableTensorProduct(nn.Module):
                             self.d2, self.d3, self.tf32x3)
         outer = (first.unsqueeze(-1) * second.unsqueeze(-2)).reshape(first.shape[0], self.d1 * self.d2)
         return (self.table_t.to(first.dtype) @ outer.t()).t()
+
+
+class FusedNodeChain(nn.Module):
+    """The ACE node chain with one order-mix product (option 1, step 1; 2026-11-20).
+
+    ``ACEV2Descriptor._node_output`` computes ``center + sum_k X_k M_k`` with ``X_0 = D`` and
+    ``X_{k+1} = CG_k(X_k, D)``, one ``[N, d_k] @ [d_k, D_out]`` product per body order. Here the dense order-mix
+    matrices are stacked once, ``[M_0; M_1; ...]``, and the sum is one product of ``[X_0 | X_1 | ...]``. Its backward is
+    one product too. Exact up to summation order. Needs dense_node_maps (DenseExportableLinear order-mix maps).
+    """
+
+    def __init__(self, ace: nn.Module) -> None:
+        super().__init__()
+        maps = list(ace.order_mix)
+        if not all(isinstance(m, DenseExportableLinear) for m in maps):
+            raise ValueError("fused_node_chain needs dense_node_maps")
+        self.register_buffer("stacked", torch.cat([m.dense for m in maps], dim=0).contiguous())
+        self.n_orders = len(maps)
+        self.generated = False
+
+    uses_triton = False
+
+    def use_generated_kernel(self, contractions, tf32x3: bool = False) -> None:
+        """Step 2 (2026-11-20): X = [D | C1 | ...] from one generated Triton kernel (transformers_ace.chain_codegen),
+        with its backward in one kernel too. Needs the contractions' generated specs (generated_cg)."""
+        from transformers_ace.chain_codegen import build_chain, chain_name, chain_spec
+
+        self.chain_specs = chain_spec(contractions)
+        self.chain_name = chain_name(self.chain_specs)       # computed once: forward must not touch the specs' tensors
+        _, (wf, wa, wb), _ = build_chain(self.chain_specs)
+        dtype, device = self.stacked.dtype, self.stacked.device
+        self.register_buffer("chain_wf", wf.to(device=device, dtype=dtype))
+        self.register_buffer("chain_wa", wa.to(device=device, dtype=dtype))
+        self.register_buffer("chain_wb", wb.to(device=device, dtype=dtype))
+        self.tf32x3, self.generated, self.uses_triton = bool(tf32x3), True, True
+
+    def forward(self, ace: nn.Module, node_attrs: torch.Tensor, density: torch.Tensor) -> torch.Tensor:
+        non_scalar_dim = ace.irreps_out_dim - ace.hidden_dim
+        center = torch.cat((ace.center_proj(node_attrs),
+                            node_attrs.new_zeros((node_attrs.shape[0], non_scalar_dim))), dim=-1)
+        if self.generated and density.is_cuda:
+            from transformers_ace.chain_codegen import op_for_chain
+
+            op = op_for_chain(self.chain_name, self.chain_specs)
+            stacked_input = op(density.contiguous(), self.chain_wf.to(density.dtype), self.chain_wa.to(density.dtype),
+                               self.chain_wb.to(density.dtype), self.tf32x3)
+            return center + stacked_input @ self.stacked.to(density.dtype)
+        terms = [density]
+        correlation = density
+        for k in range(self.n_orders - 1):
+            correlation = ace.contractions[k](correlation, density)
+            terms.append(correlation)
+        return center + torch.cat(terms, dim=-1) @ self.stacked.to(density.dtype)
 
 
 class ExportableSquaredNorm(nn.Module):
@@ -649,7 +703,8 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
                         share_radial_basis: bool = False, spline_knots: int | None = None,
                         dense_node_maps: bool = False, fuse_edges: bool = False,
                         fused_node_kernels: bool = False, tf32x3: bool = False,
-                        generated_cg: bool = False, csr_edges: bool = False) -> nn.Module:
+                        generated_cg: bool = False, csr_edges: bool = False,
+                        fused_node_chain: bool = False, generated_chain: bool = False) -> nn.Module:
     """Return a frozen TRACE copy with export-safe equivariant primitives.
 
     ``species``: the atomic numbers of the deployment's type map. When given, the ACE v2 density's radial weights are
@@ -708,6 +763,20 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
         for module in converted.modules():
             if isinstance(module, DenseExportableTensorProduct):
                 module.use_generated_kernel(tf32x3=tf32x3)
+    if generated_chain and not fused_node_chain:
+        raise ValueError("generated_chain needs fused_node_chain")
+    if fused_node_chain:
+        # Option 1, step 1 (2026-11-20): one stacked order-mix product (exact up to summation order).
+        chain = FusedNodeChain(converted.ace)
+        converted.ace.node_chain = chain
+        if generated_chain:
+            # Step 2: one generated kernel for the whole chain. MEASURED LOSS, opt-in (pc38, 2026-11-20, model call with
+            # LAMMPS padding, CsPbI3 10k, 3 interleaved runs): 3.86 ms vs 3.72 ms for step 1 and 3.79 ms without.
+            if not generated_cg:
+                raise ValueError("generated_chain needs generated_cg")
+            chain.use_generated_kernel(converted.ace.contractions, tf32x3=tf32x3)
+        object.__setattr__(converted.ace, "_node_output",
+                           lambda node_attrs, density, _ace=converted.ace: _ace.node_chain(_ace, node_attrs, density))
     if species is not None:
         import types
 
@@ -800,8 +869,14 @@ def compile_aot_force_program(
     inputs: tuple[torch.Tensor, ...],
     output: Path,
     max_autotune: bool = False,
+    gemm_templates: bool | None = None,
 ) -> Path:
     """Compile a fixed-shape energy/force/virial program into an AOTI package.
+
+    ``gemm_templates`` (Tier 4.14, 2026-11-20; default from TRACE_AOT_GEMM_TEMPLATES=1): let Inductor autotune its own
+    Triton matrix-product templates (fused with neighbouring element-wise work) against cuBLAS for every GEMM.
+    Inductor allows that only on GPUs with >= 68 SMs (``is_big_gpu``); the check is lifted for this export only.
+    IEEE float32 is enforced (no TF32) and only GEMM autotuning is enabled, not pointwise autotuning.
 
     ``make_fx`` materializes the functional derivative graph before invoking
     Inductor.  This avoids the current ``torch.export`` limitation for
@@ -840,7 +915,23 @@ def compile_aot_force_program(
     # shared library. Without it the archive carries only a ``.so`` and the
     # loader fails with "File not found: _metadata.json".
     options = {"max_autotune": bool(max_autotune), "aot_inductor.package": True}
-    artifacts = aot_compile(graph, inputs, options=options)
+    if gemm_templates is None:
+        gemm_templates = os.environ.get("TRACE_AOT_GEMM_TEMPLATES", "0") == "1"
+    if gemm_templates:
+        import torch._inductor.utils as inductor_utils
+
+        if torch.backends.cuda.matmul.allow_tf32 or torch.get_float32_matmul_precision() != "highest":
+            raise RuntimeError("gemm_templates needs IEEE float32 matmuls (allow_tf32 False, precision 'highest')")
+        options.update({"max_autotune_gemm": True, "max_autotune_gemm_backends": "TRITON,ATEN",
+                        "max_autotune_pointwise": False})
+        original = inductor_utils.is_big_gpu
+        inductor_utils.is_big_gpu = lambda *args, **kwargs: True
+        try:
+            artifacts = aot_compile(graph, inputs, options=options)
+        finally:
+            inductor_utils.is_big_gpu = original
+    else:
+        artifacts = aot_compile(graph, inputs, options=options)
     if isinstance(artifacts, (str, Path)):
         artifacts = [str(artifacts)]
     # Package under an explicit model name, which must match the one the LAMMPS

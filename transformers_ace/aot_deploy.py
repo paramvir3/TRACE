@@ -70,6 +70,7 @@ def compile_lammps_aot_model(
     tf32x3: bool = False,
     generated_cg: bool = False,
     csr_edges: bool = False,
+    fused_node_chain: bool = False,
 ) -> Path:
     """Create an architecture-specific AOTI shared library on the target GPU host."""
     # AOT kernels are architecture- and toolkit-specific, so a production
@@ -118,6 +119,8 @@ def compile_lammps_aot_model(
         generated_cg=generated_cg,
         # Tier 4.8 (2026-11-19): receiver-major edge sums (needs --fuse-edges; the pair style checks the edge order).
         csr_edges=csr_edges,
+        # Option 1 (2026-11-20): the ACE node chain with one stacked order-mix product (needs --dense-node-maps).
+        fused_node_chain=fused_node_chain,
     ).to(device).eval()
     atomic_energy_tensor = calculator.atomic_energy_tensor
     if atomic_energy_tensor is not None:
@@ -210,6 +213,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--fused-node-kernels", action="store_true",
                         help="Fused Triton Clebsch-Gordan products (needs --dense-node-maps).")
+    parser.add_argument("--fused-node-chain", action="store_true",
+                        help="ACE node chain with one stacked order-mix product (exact; needs --dense-node-maps).")
     parser.add_argument("--csr-edges", action="store_true",
                         help="Receiver-major fused edge sums without atomics (needs --fuse-edges; edges sorted by receiver).")
     parser.add_argument("--generated-cg", action="store_true",
@@ -252,6 +257,7 @@ def main() -> None:
         tf32x3=args.tf32x3,
         generated_cg=args.generated_cg,
         csr_edges=args.csr_edges,
+        fused_node_chain=args.fused_node_chain,
     )
     print(f"Wrote TRACE AOTI force program: {output}")
     print(f"Wrote metadata: {output.with_suffix(output.suffix + '.metadata.txt')}")

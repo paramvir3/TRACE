@@ -38,9 +38,9 @@ def main():
     jobs = {"fwd": (a, b, ws[0], meta["d_o"]), "ga": (g, b, ws[1], meta["d_a"]), "gb": (a, g, ws[2], meta["d_b"])}
     for kname, (x, y, w, width) in jobs.items():
         kernel = getattr(module, f"{kernel_name(tp.codegen)}_{kname}")
-        for prec in ("ieee",):
-            for bn in (16, 32, 64):
-                for warps in (2, 4):
+        for prec in ("ieee", "tf32x3"):
+            for bn in (16, 32):
+                for warps in (2, 4, 8):
                     out = torch.empty(n, width, device="cuda")
                     try:
                         compiled = kernel[(triton.cdiv(n, bn),)](x, y, w, out, n, BN=bn, PREC=prec, num_warps=warps)
