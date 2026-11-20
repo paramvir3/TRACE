@@ -16,6 +16,7 @@ PairStyle(transformers_ace/aot, PairTransformersACEAOT);
 #include <c10/cuda/CUDAStream.h>
 #include <optional>
 
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -78,6 +79,9 @@ class PairTransformersACEAOT : public Pair {
   bool profile_ = std::getenv("TRACE_AOT_PROFILE") != nullptr;
   double profile_ms_[7] = {0, 0, 0, 0, 0, 0, 0};
   long profile_calls_ = 0;
+  long profile_skip_ = std::getenv("TRACE_AOT_PROFILE_SKIP") ? std::atol(std::getenv("TRACE_AOT_PROFILE_SKIP")) : 32;
+  double profile_total_ms_ = 0.0, profile_between_ms_ = 0.0;
+  std::chrono::steady_clock::time_point profile_last_end_{};
 
   std::vector<int64_t> lammps_type_to_z_;
   std::vector<std::string> model_type_symbols_;
@@ -94,10 +98,11 @@ class PairTransformersACEAOT : public Pair {
   int cached_nall_ = -1, cached_nlocal_ = -1;
   int64_t cached_nedges_ = 0;
   // Tier 2b (2026-11-19): edges filtered on the device. The candidate pairs of LAMMPS's neighbour list (cutoff + skin)
-  // are uploaded once per rebuild; each step uploads only the float64 coordinates, and the cutoff test (float64) and
-  // order-preserving compaction run on the GPU. TRACE_AOT_HOST_EDGES=1 restores the Tier 2 host filter.
+  // are uploaded once per rebuild; each step uploads only the coordinates, and the cutoff test and order-preserving
+  // compaction run on the GPU (since Tier 4.13 in float32 on the model's own coordinates, with a 1e-4 A margin; it
+  // was float64). TRACE_AOT_HOST_EDGES=1 restores the Tier 2 host filter.
   bool device_edges_mode_ = std::getenv("TRACE_AOT_HOST_EDGES") == nullptr;
-  torch::Tensor host_x64_t_, device_x64_, device_cand_;
+  torch::Tensor host_x64_t_, device_x64_, device_cand_;   // x64: unused since Tier 4.13 (float32 filter), kept
   int64_t ncand_ = -1;
   // Tier 4.7 (2026-11-19): the model call captured once as a CUDA graph and replayed every step (TRACE_AOT_CUDA_GRAPH=1;
   // opt-in until measured). Every model input lives in a persistent device buffer (the cell too), so one capture

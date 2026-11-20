@@ -120,12 +120,18 @@ class LAMMPSEnergyModel(nn.Module):
             rows = self.local_rows + 1
             receiver = edge_index[1].clamp_max(self.local_rows)
             node_attrs = self.emb(z)
-            density, edge_features, cutoff = self.ace._density(
-                node_attrs, torch.stack((edge_index[0], receiver)), edge_vec, edge_len
-            )
-            h = self.ace._node_output(node_attrs[:rows], density[:rows])
-            for layer in self.layers:
-                h = layer(h, edge_features, receiver, edge_len, cutoff, temperature_scale=1.0)
+            # Tier 4.12 (2026-11-20): row local_rows is the sink (padding edges, receivers beyond it); its energy is
+            # masked, so fused edge kernels may skip its edges exactly. Set for this call only.
+            object.__setattr__(self.ace, "_skip_row", self.local_rows)
+            try:
+                density, edge_features, cutoff = self.ace._density(
+                    node_attrs, torch.stack((edge_index[0], receiver)), edge_vec, edge_len
+                )
+                h = self.ace._node_output(node_attrs[:rows], density[:rows])
+                for layer in self.layers:
+                    h = layer(h, edge_features, receiver, edge_len, cutoff, temperature_scale=1.0)
+            finally:
+                object.__setattr__(self.ace, "_skip_row", -1)
             atomic_energy = self.readout(h[:, : self.hidden_dim]).view(-1)
             z = z[:rows]
             local_mask = local_mask[:rows]

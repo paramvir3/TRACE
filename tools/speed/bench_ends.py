@@ -26,7 +26,7 @@ consts = k._params(vec, 0.5, 5.5 / 1023, 6.0, s0, s1, s2)
 for W in (1, 2):
     weights = torch.rand(n_edges, W, device=dev)
     def go(block, warps, ends, out):
-        k._fwd[(triton.cdiv(n_edges, block),)](vec, species, recv, weights, table, out, n_edges, f_total, knots, consts,
+        k._fwd[(triton.cdiv(n_edges, block),)](vec, species, recv, weights, table, out, n_edges, -1, f_total, knots, consts,
             M0=m0, M1=m1, M2=m2, P0=p0, P1=p1, P2=p2, W=W, C=C, BLOCK=block, SEGMENTED=False, ENDS=ends, num_warps=warps)
     ref = torch.zeros(n_rows, W, C, device=dev); go(16, 2, False, ref)
     print(f"W={W} base 16/2: {timed(lambda: go(16, 2, False, torch.zeros(n_rows, W, C, device=dev))):.3f} ms (incl. zeroing)", flush=True)

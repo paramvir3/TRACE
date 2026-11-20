@@ -511,7 +511,8 @@ def _species_folded_density_method(ace: nn.Module):
             object.__setattr__(ace, "_edge_ctx", (edge_len, edge_vec, species_e))
             object.__setattr__(ace, "_spline_cache", (edge_len, splines(species_e, edge_len, splines.n_out)))
             ones = edge_vec.new_ones((edge_vec.shape[0], 1))
-            density = fusion(edge_vec, species_e, receiver, ones, node_attrs.shape[0])[:, 0]
+            density = fusion(edge_vec, species_e, receiver, ones, node_attrs.shape[0],
+                             int(getattr(ace, "_skip_row", -1)))[:, 0]
             return density, None, ace.cutoff(edge_len)
         if splines is not None:
             # Tier 3: every per-edge radial function from one spline lookup per edge.
@@ -586,7 +587,8 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
         if ctx is not None and ctx[0] is edge_len:
             # Tier 4.3a: the aggregation as a fused, alpha-weighted edge-feature sum.
             alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(ctx[1].dtype)
-            aggregated = fusion(ctx[1], ctx[2], receiver, alpha, x.shape[0])
+            aggregated = fusion(ctx[1], ctx[2], receiver, alpha, x.shape[0],
+                                int(getattr(shared_basis_owner, "_skip_row", -1)))
         else:
             alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(edge_features.dtype)
             aggregated = edge_features.new_zeros((x.shape[0], heads, edge_features.shape[1]))

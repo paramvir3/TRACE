@@ -7,7 +7,7 @@ Loads a package exported by bench_aot.py, pads its input exactly as bench_aot do
    replay after changing the static positions in place follows the new positions;
 3. times replays.
 
-    python tools/speed/bench_cudagraph.py PACKAGE.pt2 INPUT.pt R_MAX
+    python tools/speed/bench_cudagraph.py PACKAGE.pt2 INPUT.pt R_MAX [MAX_ATOMS MAX_EDGES]
 """
 import math
 import sys
@@ -50,8 +50,8 @@ def main():
     pkg, inp, r_max = sys.argv[1], sys.argv[2], float(sys.argv[3])
     d = torch.load(inp, weights_only=False)
     raw = tuple(d[k].to("cuda") for k in KEYS)
-    max_atoms = int(math.ceil((raw[0].shape[0] + 2) / 64) * 64)
-    max_edges = int(math.ceil(raw[3].shape[1] / 1024) * 1024)
+    max_atoms = int(sys.argv[4]) if len(sys.argv) > 4 else int(math.ceil((raw[0].shape[0] + 2) / 64) * 64)
+    max_edges = int(sys.argv[5]) if len(sys.argv) > 5 else int(math.ceil(raw[3].shape[1] / 1024) * 1024)
     static = [t.clone() for t in pad_lammps_inputs(raw, max_atoms=max_atoms, max_edges=max_edges, r_max=r_max)]
     loader = load_aot_force_program(Path(pkg), device_index=0, single_threaded=True).loader
     stream = torch.cuda.Stream()

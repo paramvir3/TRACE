@@ -185,7 +185,9 @@ class EdgeFusion(torch.nn.Module):
         spec.table = self._splines.table
         return spec
 
-    def forward(self, vec, species, recv, weights, n_rows: int):
+    def forward(self, vec, species, recv, weights, n_rows: int, skip_row: int = -1):
+        """``skip_row``: an output row whose sums are discarded (the local-rows sink); its edges are skipped on CUDA
+        (Tier 4.12) and that row is left at zero. -1: none."""
         if vec.is_cuda and getattr(self, "csr", False):
             # Tier 4.8: receiver-major kernel, no atomics. Needs edges sorted by receiver (LAMMPS's order; the pair
             # style refuses packages marked sorted_receivers when its list is not).
@@ -207,5 +209,5 @@ class EdgeFusion(torch.nn.Module):
             m0, m1, m2, s0, s1, s2 = self.blocks
             return edge_feature_sum(vec.contiguous(), species.contiguous(), recv.contiguous(), weights.contiguous(),
                                     table.contiguous(), int(n_rows), int(self.knots), float(self.r_min),
-                                    float(self.step), float(self.r_max), m0, m1, m2, s0, s1, s2)
+                                    float(self.step), float(self.r_max), m0, m1, m2, s0, s1, s2, int(skip_row))
         return edge_feature_sum_reference(self._spec(), vec, species, recv, weights, n_rows)

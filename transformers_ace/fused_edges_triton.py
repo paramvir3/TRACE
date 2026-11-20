@@ -32,6 +32,10 @@ LAUNCH_BWD = {1: (32, 2), 2: (16, 1)}
 import os as _os
 
 ENDS_MIN_DEGREE = int(_os.environ.get("TRACE_EDGE_ENDS_MIN_DEGREE", "32"))
+# Tier 4.12: skip sink-row edges in the forward only in the plain kernel (the block-end kernel already sums a block's
+# padding edges into one atomic; there the skip measured 0.35 ms slower on water). Backward skip: off by default
+# (pc38, model call with LAMMPS padding: CsPbI3 10k 3.85 vs 3.84 ms, water 9.91 vs 9.52 ms); TRACE_EDGE_SKIP_BWD=1.
+SKIP_BWD = _os.environ.get("TRACE_EDGE_SKIP_BWD", "0") == "1"
 
 # Tier 4.6: one atomic per run of equal receivers via a segmented scan. MEASURED LOSS (pc38, 2026-11-19, ab38 C vs B):
 # CsPbI3 10k 4.44 -> 5.06 ms, water 11.7k 15.19 -> 17.05 ms; the in-block scan costs more than the atomics it saves.
@@ -110,10 +114,10 @@ def _sum_add(out, sel, row, v0, v1, v2, w0, w1, w2, h, W: tl.constexpr, C: tl.co
 
 
 @triton.jit
-def _fwd(vec, species, recv, weights, table, out, n_edges, F_TOTAL, knots, consts,
+def _fwd(vec, species, recv, weights, table, out, n_edges, skip_row, F_TOTAL, knots, consts,
          M0: tl.constexpr, M1: tl.constexpr, M2: tl.constexpr, P0: tl.constexpr, P1: tl.constexpr,
          P2: tl.constexpr, W: tl.constexpr, C: tl.constexpr, BLOCK: tl.constexpr, SEGMENTED: tl.constexpr = True,
-         ENDS: tl.constexpr = False):
+         ENDS: tl.constexpr = False, SKIP: tl.constexpr = False):
     # The six float constants come as one float32 tensor: AOTInductor types Python float arguments as fp64, which on
     # this GPU runs at ~1/64 of the fp32 rate and promoted the whole kernel (measured 2026-11-19: backward 2.7 ms in
     # the package vs 0.15 ms eager).
@@ -121,6 +125,10 @@ def _fwd(vec, species, recv, weights, table, out, n_edges, F_TOTAL, knots, const
     s0, s1, s2 = tl.load(consts + 3), tl.load(consts + 4), tl.load(consts + 5)
     e = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
     em = e < n_edges
+    # Tier 4.12 (2026-11-20): edges into the discarded sink row (padding, receivers beyond local_rows) are skipped:
+    # their sums are never used, and as padding they all target one row, where their atomics serialised.
+    if SKIP:
+        em = em & (tl.load(recv + e, mask=em, other=0) != skip_row)
     ux, uy, uz, r, rinv, t, row = _geometry(vec, species, e, em, knots, r_min, step, r_max)
     g0, d0, w0, k0 = _spline(table, row, em, t, r, r_max, step, F_TOTAL, 0, M0, P0)
     g1, d1, w1, k1 = _spline(table, row, em, t, r, r_max, step, F_TOTAL, M0, M1, P1)
@@ -242,16 +250,21 @@ def _pick(h, m, k):
 
 
 @triton.jit
-def _bwd(vec, species, recv, weights, table, grad_out, grad_vec, grad_w, n_edges, F_TOTAL, knots, consts,
+def _bwd(vec, species, recv, weights, table, grad_out, grad_vec, grad_w, n_edges, skip_row, F_TOTAL, knots, consts,
          M0: tl.constexpr, M1: tl.constexpr, M2: tl.constexpr, P0: tl.constexpr, P1: tl.constexpr,
-         P2: tl.constexpr, W: tl.constexpr, C: tl.constexpr, BLOCK: tl.constexpr):
+         P2: tl.constexpr, W: tl.constexpr, C: tl.constexpr, BLOCK: tl.constexpr, SKIP: tl.constexpr = False):
     # The six float constants come as one float32 tensor: AOTInductor types Python float arguments as fp64, which on
     # this GPU runs at ~1/64 of the fp32 rate and promoted the whole kernel (measured 2026-11-19: backward 2.7 ms in
     # the package vs 0.15 ms eager).
     r_min, step, r_max = tl.load(consts + 0), tl.load(consts + 1), tl.load(consts + 2)
     s0, s1, s2 = tl.load(consts + 3), tl.load(consts + 4), tl.load(consts + 5)
     e = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
-    em = e < n_edges
+    valid = e < n_edges
+    # Tier 4.12: sink-row edges get exact zero gradients (the sink row's energy is masked, so its gradient is zero).
+    if SKIP:
+        em = valid & (tl.load(recv + e, mask=valid, other=0) != skip_row)
+    else:
+        em = valid
     ux, uy, uz, r, rinv, t, row = _geometry(vec, species, e, em, knots, r_min, step, r_max)
     g0, d0, w0, k0 = _spline(table, row, em, t, r, r_max, step, F_TOTAL, 0, M0, P0)
     g1, d1, w1, k1 = _spline(table, row, em, t, r, r_max, step, F_TOTAL, M0, M1, P1)
@@ -278,7 +291,7 @@ def _bwd(vec, species, recv, weights, table, grad_out, grad_vec, grad_w, n_edges
         G1 += o1 * wt[:, None, None]
         G2 += o2 * wt[:, None, None]
         gw = tl.sum(o0 * f0, axis=1) + tl.sum(tl.sum(o1 * f1, axis=2), axis=1) + tl.sum(tl.sum(o2 * f2, axis=2), axis=1)
-        tl.store(grad_w + e * W + h, gw, mask=em)
+        tl.store(grad_w + e * W + h, tl.where(em, gw, 0.0), mask=valid)
     # A = sum H'_l[m] Y_l[m] (Y_0 = 1);  H_l[m] for B = sum H_l[m] dY_l/du
     a = tl.sum(G0 * (s0 * d0), axis=1)
     hp1 = tl.sum(G1 * (s1 * d1)[:, :, None], axis=1)                 # [BLOCK, 4]
@@ -294,9 +307,9 @@ def _bwd(vec, species, recv, weights, table, grad_out, grad_vec, grad_w, n_edges
     by = S3 * h11 + S15 * h21 * ux + 2.0 * S5 * h22 * uy + S15 * h23 * uz
     bz = S3 * h12 + S15 * h20 * ux - S5 * h22 * uz + S15 * h23 * uy + S15 * h24 * uz
     udotb = ux * bx + uy * by + uz * bz
-    tl.store(grad_vec + 3 * e + 0, a * ux + (bx - ux * udotb) * rinv, mask=em)
-    tl.store(grad_vec + 3 * e + 1, a * uy + (by - uy * udotb) * rinv, mask=em)
-    tl.store(grad_vec + 3 * e + 2, a * uz + (bz - uz * udotb) * rinv, mask=em)
+    tl.store(grad_vec + 3 * e + 0, tl.where(em, a * ux + (bx - ux * udotb) * rinv, 0.0), mask=valid)
+    tl.store(grad_vec + 3 * e + 1, tl.where(em, a * uy + (by - uy * udotb) * rinv, 0.0), mask=valid)
+    tl.store(grad_vec + 3 * e + 2, tl.where(em, a * uz + (bz - uz * udotb) * rinv, 0.0), mask=valid)
 
 
 def _params(like, *values):
@@ -310,7 +323,7 @@ def _pads(m0, m1, m2):
 @triton_op("trace_aot::edge_feature_sum", mutates_args={})
 def edge_feature_sum(vec: torch.Tensor, species: torch.Tensor, recv: torch.Tensor, weights: torch.Tensor,
                      table: torch.Tensor, n_rows: int, knots: int, r_min: float, step: float, r_max: float,
-                     m0: int, m1: int, m2: int, s0: float, s1: float, s2: float) -> torch.Tensor:
+                     m0: int, m1: int, m2: int, s0: float, s1: float, s2: float, skip_row: int = -1) -> torch.Tensor:
     n_edges, n_w, n_c = vec.shape[0], weights.shape[1], m0 + 3 * m1 + 5 * m2
     out = vec.new_zeros((n_rows, n_w, n_c))
     p0, p1, p2 = _pads(m0, m1, m2)
@@ -321,9 +334,9 @@ def edge_feature_sum(vec: torch.Tensor, species: torch.Tensor, recv: torch.Tenso
     ends = (not SEGMENTED) and n_edges >= ENDS_MIN_DEGREE * n_rows
     block, warps = (32, 1) if ends else LAUNCH_FWD.get(n_w, (BLOCK_E, 4))
     wrap_triton(_fwd)[(triton.cdiv(n_edges, block),)](
-        vec, species, recv, weights, table, out, n_edges, table.shape[-1], knots,
+        vec, species, recv, weights, table, out, n_edges, skip_row, table.shape[-1], knots,
         _params(vec, r_min, step, r_max, s0, s1, s2), M0=m0, M1=m1, M2=m2, P0=p0, P1=p1, P2=p2, W=n_w, C=n_c, BLOCK=block,
-        SEGMENTED=SEGMENTED, ENDS=ends, num_warps=warps)
+        SEGMENTED=SEGMENTED, ENDS=ends, SKIP=(skip_row >= 0 and not ends), num_warps=warps)
     return out
 
 
@@ -331,15 +344,15 @@ def edge_feature_sum(vec: torch.Tensor, species: torch.Tensor, recv: torch.Tenso
 def edge_feature_sum_backward(vec: torch.Tensor, species: torch.Tensor, recv: torch.Tensor, weights: torch.Tensor,
                               table: torch.Tensor, grad_out: torch.Tensor, knots: int, r_min: float, step: float,
                               r_max: float, m0: int, m1: int, m2: int, s0: float, s1: float,
-                              s2: float) -> tuple[torch.Tensor, torch.Tensor]:
+                              s2: float, skip_row: int = -1) -> tuple[torch.Tensor, torch.Tensor]:
     n_edges, n_w, n_c = vec.shape[0], weights.shape[1], m0 + 3 * m1 + 5 * m2
     grad_vec, grad_w = torch.empty_like(vec), torch.empty_like(weights)
     p0, p1, p2 = _pads(m0, m1, m2)
     block, warps = LAUNCH_BWD.get(n_w, (BLOCK_E, 4))
     wrap_triton(_bwd)[(triton.cdiv(n_edges, block),)](
-        vec, species, recv, weights, table, grad_out, grad_vec, grad_w, n_edges, table.shape[-1], knots,
+        vec, species, recv, weights, table, grad_out, grad_vec, grad_w, n_edges, skip_row, table.shape[-1], knots,
         _params(vec, r_min, step, r_max, s0, s1, s2), M0=m0, M1=m1, M2=m2, P0=p0, P1=p1, P2=p2, W=n_w, C=n_c, BLOCK=block,
-        num_warps=warps)
+        SKIP=(skip_row >= 0 and SKIP_BWD), num_warps=warps)
     return grad_vec, grad_w
 
 
@@ -383,7 +396,7 @@ def _setup(ctx, inputs, output):
 def _backward(ctx, grad):
     vec, species, recv, weights, table = ctx.saved_tensors
     grad_vec, grad_w = edge_feature_sum_backward(vec, species, recv, weights, table, grad.contiguous(), *ctx.consts)
-    return (grad_vec, None, None, grad_w) + (None,) * 12
+    return (grad_vec, None, None, grad_w) + (None,) * 13
 
 
 edge_feature_sum.register_autograd(_backward, setup_context=_setup)

@@ -184,3 +184,33 @@ def test_block_end_sums_match_the_reference(order, monkeypatch):
     out_t = fusion(vec, species, recv, weights, n_rows)
     out_r = edge_feature_sum_reference(fusion._spec(), vec, species, recv, weights, n_rows)
     assert float((out_t - out_r).abs().max()) <= 1e-5 * float(out_r.abs().max())
+
+
+@pytest.mark.parametrize("dense", [False, True])
+def test_sink_row_edges_are_skipped(dense, monkeypatch):
+    """Tier 4.12: edges into ``skip_row`` are skipped in the plain forward (that row stays zero) and in the backward
+    (zero gradients); every other row equals the reference in both the plain and the block-end kernels."""
+    BASE, _inputs, _model, _program = _setup()
+    import transformers_ace.fused_edges_triton as kernels
+    from transformers_ace.aot import make_aot_compatible
+    from transformers_ace.fused_edges import edge_feature_sum_reference
+
+    monkeypatch.setattr(kernels, "ENDS_MIN_DEGREE", 1 if dense else 10**9)     # force the kernel under test
+    monkeypatch.setattr(kernels, "SKIP_BWD", True)
+    converted = make_aot_compatible(_model().float(), fuse_edges=True, **BASE).cuda().eval()
+    fusion = converted.ace.edge_fusion
+    vec, species, recv, weights, n_rows = _random_edges("cuda", n_edges=6000, n_rows=90)
+    sink = n_rows - 1
+    recv = torch.sort(recv).values
+    recv[-700:] = sink                                            # a padding tail, all into the sink row
+    vec_a = vec.clone().requires_grad_(True)
+    w_a = weights.clone().requires_grad_(True)
+    out = fusion(vec_a, species, recv, w_a, n_rows, sink)
+    ref = edge_feature_sum_reference(fusion._spec(), vec, species, recv, weights, n_rows)
+    if not dense:      # the plain kernel skips sink-row edges; the block-end kernel sums them (either is exact)
+        assert float(out[sink].abs().max()) == 0.0
+    assert float((out[:sink] - ref[:sink]).abs().max()) <= 1e-5 * float(ref[:sink].abs().max())
+    gv, gw = torch.autograd.grad((out * torch.randn_like(out)).sum(), (vec_a, w_a))
+    into_sink = recv == sink
+    assert float(gv[into_sink].abs().max()) == 0.0 and float(gw[into_sink].abs().max()) == 0.0
+    assert float(gv[~into_sink].abs().max()) > 0.0

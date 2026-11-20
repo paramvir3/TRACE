@@ -49,10 +49,10 @@ def main():
             for warps in (1, 2, 4, 8):
                 grid = (triton.cdiv(n_edges, block),)
                 consts = k._params(vec, 0.5, 5.5 / 1023, 6.0, s0, s1, s2)
-                fwd = lambda: k._fwd[grid](vec, species, recv, weights, table, out, n_edges, f_total, knots, consts,
+                fwd = lambda: k._fwd[grid](vec, species, recv, weights, table, out, n_edges, -1, f_total, knots, consts,
                                            M0=m0, M1=m1, M2=m2, P0=p0, P1=p1, P2=p2,
                                            W=W, C=C, BLOCK=block, num_warps=warps, **extra)
-                bwd = lambda: k._bwd[grid](vec, species, recv, weights, table, grad_out, gv, gw, n_edges, f_total,
+                bwd = lambda: k._bwd[grid](vec, species, recv, weights, table, grad_out, gv, gw, n_edges, -1, f_total,
                                            knots, consts, M0=m0, M1=m1, M2=m2, P0=p0,
                                            P1=p1, P2=p2, W=W, C=C, BLOCK=block, num_warps=warps)
                 print(f"W={W} BLOCK={block:3d} warps={warps}  fwd {timed(fwd):7.3f} ms  bwd {timed(bwd):7.3f} ms", flush=True)

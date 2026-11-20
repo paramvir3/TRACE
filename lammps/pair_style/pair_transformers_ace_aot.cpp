@@ -36,11 +36,13 @@ PairTransformersACEAOT::PairTransformersACEAOT(LAMMPS *lmp) : Pair(lmp)
 PairTransformersACEAOT::~PairTransformersACEAOT()
 {
   if (copymode) return;
-  if (profile_ && profile_calls_ > 0 && comm->me == 0) {
+  if (profile_ && profile_calls_ > profile_skip_ && comm->me == 0) {
     static const char *names[7] = {"tag map", "edge filter", "host fill", "H2D", "model run", "D2H", "fold"};
-    std::cout << "TRACE/AOT profile over " << profile_calls_ << " calls (ms per call):";
-    for (int k = 0; k < 7; k++) std::cout << "  " << names[k] << " " << profile_ms_[k] / profile_calls_;
-    std::cout << "\n";
+    const long n = profile_calls_ - profile_skip_;
+    std::cout << "TRACE/AOT profile over " << n << " calls after " << profile_skip_ << " untimed (ms per call):";
+    for (int k = 0; k < 7; k++) std::cout << "  " << names[k] << " " << profile_ms_[k] / n;
+    std::cout << "  | compute total " << profile_total_ms_ / n << "  between calls " << profile_between_ms_ / std::max(n - 1, 1L)
+              << "\n";
   }
   if (allocated) {
     memory->destroy(setflag);
@@ -265,10 +267,6 @@ void PairTransformersACEAOT::allocate_static_inputs()
   cached_nall_ = cached_nlocal_ = -1;
   cached_nedges_ = 0;
   device_edges_mode_ = device_edges_mode_ && device_.is_cuda();
-  if (device_edges_mode_) {
-    host_x64_t_ = torch::zeros({max_atoms_, 3}, torch::TensorOptions().dtype(torch::kFloat64).pinned_memory(pin));
-    device_x64_ = torch::zeros({max_atoms_, 3}, torch::TensorOptions().dtype(torch::kFloat64).device(device_));
-  }
   ncand_ = -1;
   if (cuda_graph_mode_)
     // Tier 4.7, measured 2026-11-19 on pc10 (tools/speed/bench_cudagraph.py): replay no faster than plain calls
@@ -291,14 +289,32 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   // Optional section timers (TRACE_AOT_PROFILE=1), printed at destruction; no effect on results.
   using clk = std::chrono::steady_clock;
   auto mark = clk::now();
+  // Steady state only: the first TRACE_AOT_PROFILE_SKIP calls (default 32: package load, warm-up) are not timed.
+  const bool timing = profile_ && profile_calls_ >= profile_skip_;
   auto lap = [&](int k) {
-    if (!profile_) return;
+    if (!timing) return;
     if (device_.is_cuda()) torch::cuda::synchronize();
     const auto now = clk::now();
     profile_ms_[k] += std::chrono::duration<double, std::milli>(now - mark).count();
     mark = now;
   };
   if (profile_) profile_calls_++;
+  // Whole compute() (from here to return, synchronised at the end) and the host time between calls (LAMMPS's own work).
+  struct TotalTimer {
+    bool on;
+    double *total, *between;
+    std::chrono::steady_clock::time_point *last_end;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    ~TotalTimer() {
+      if (!on) return;
+      torch::cuda::synchronize();
+      const auto end = std::chrono::steady_clock::now();
+      *total += std::chrono::duration<double, std::milli>(end - start).count();
+      if (last_end->time_since_epoch().count() != 0)
+        *between += std::chrono::duration<double, std::milli>(start - *last_end).count();
+      *last_end = end;
+    }
+  } total_timer{timing && device_.is_cuda(), &profile_total_ms_, &profile_between_ms_, &profile_last_end_};
   std::optional<c10::cuda::CUDAStreamGuard> stream_guard;
   if (cuda_graph_mode_) stream_guard.emplace(*graph_stream_);
 
@@ -391,22 +407,28 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
       }
       device_cand_ = host_cand.narrow(1, 0, ncand_).to(device_, /*non_blocking=*/false);
     }
-    double *xh = host_x64_t_.data_ptr<double>();
+    // Tier 4.13 (2026-11-20): positions go up once, as the model's own float32 coordinates, and the cutoff test runs
+    // on them with a margin. Edges beyond the cutoff contribute exactly zero (compact envelope, clamped splines), so
+    // any superset of the model's in-cutoff edges gives the same energy, forces and virial; the 1e-4 A margin is ~20x
+    // the float32 rounding of a 6 A distance, so no edge the model sees inside r_c can be dropped.
+    float *pos = host_pos_t_.data_ptr<float>();
+    if (topology_changed) std::fill(pos, pos + 3 * max_atoms_, 0.0f);
 #if defined(_OPENMP)
 #pragma omp parallel for schedule(static)
 #endif
     for (int i = 0; i < nall; i++) {
-      xh[3 * i + 0] = x[i][0];
-      xh[3 * i + 1] = x[i][1];
-      xh[3 * i + 2] = x[i][2];
+      pos[3 * i + 0] = static_cast<float>(x[i][0]);
+      pos[3 * i + 1] = static_cast<float>(x[i][1]);
+      pos[3 * i + 2] = static_cast<float>(x[i][2]);
     }
+    pos[3 * (max_atoms_ - 1) + 0] = static_cast<float>(2.0 * cutoff_);
     lap(1);
-    auto xd = device_x64_.narrow(0, 0, nall);
-    xd.copy_(host_x64_t_.narrow(0, 0, nall), /*non_blocking=*/true);
+    device_pos_.copy_(host_pos_t_, /*non_blocking=*/true);
+    auto xd = device_pos_.narrow(0, 0, nall);
     auto d = xd.index_select(0, device_cand_[0]) - xd.index_select(0, device_cand_[1]);
     auto d0 = d.select(1, 0), d1 = d.select(1, 1), d2 = d.select(1, 2);
-    // Same expression and order as the host filter: (dx dx + dy dy) + dz dz < r_c^2, in float64.
-    auto keep = torch::nonzero((d0 * d0 + d1 * d1) + d2 * d2 < cutoff_ * cutoff_).squeeze(1);   // ordered
+    const double margin = cutoff_ + 1.0e-4;
+    auto keep = torch::nonzero((d0 * d0 + d1 * d1) + d2 * d2 < static_cast<float>(margin * margin)).squeeze(1);
     nedges = keep.size(0);
     if (nedges > max_edges_) {
       std::string message = "TRACE/AOT: edge count " + std::to_string(nedges) + " exceeds the compiled capacity of " +
@@ -419,9 +441,6 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
       device_edges_[0].narrow(0, nedges, tail_end - nedges).fill_(max_atoms_ - 1);
       device_edges_[1].narrow(0, nedges, tail_end - nedges).fill_(max_atoms_ - 2);
     }
-    if (topology_changed) device_pos_.zero_();
-    device_pos_.narrow(0, 0, nall).copy_(xd.to(torch::kFloat32));
-    device_pos_[max_atoms_ - 1][0].fill_(static_cast<float>(2.0 * cutoff_));
   }
   lap(1);
   if (!device_edges_mode_) {
@@ -489,7 +508,7 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
     // Only owned atoms contribute to the extensive energy; ghosts are their
     // periodic images and would double count.
     for (int i = 0; i < nlocal; i++) mask[i] = 1.0f;
-    std::fill(pos, pos + 3 * max_atoms_, 0.0f);
+    if (!device_edges_mode_) std::fill(pos, pos + 3 * max_atoms_, 0.0f);   // device mode fills pos itself, above
     device_z_.copy_(host_z_t_, true);
     device_mask_.copy_(host_mask_t_, true);
   }
@@ -567,7 +586,8 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   lap(4);
 
   const auto energy = outputs[0].detach().to(torch::kCPU);
-  const auto forces = outputs[1].detach().to(torch::kCPU);
+  // Only the nall real rows (local + ghost) are read below; padding rows are not copied back.
+  const auto forces = outputs[1].detach().narrow(0, 0, nall).to(torch::kCPU);
   const auto virial_t = outputs[2].detach().to(torch::kCPU);
 
   lap(5);
