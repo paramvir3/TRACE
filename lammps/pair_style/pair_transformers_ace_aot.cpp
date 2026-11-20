@@ -278,6 +278,11 @@ void PairTransformersACEAOT::allocate_static_inputs()
     graph_stream_ = c10::cuda::getStreamFromPool(/*isHighPriority=*/false, device_.index());
     device_cell_ = torch::zeros({3, 3}, options);
   }
+  if (device_edges_mode_) {
+    device_edges_scratch_ = torch::empty({2, max_edges_ + 1}, torch::TensorOptions().dtype(torch::kInt64).device(device_));
+    host_count_ = torch::zeros({1}, torch::TensorOptions().dtype(torch::kInt64).pinned_memory(pin));
+  }
+  pending_count_check_ = false;
   graph_.reset();
   graph_outputs_.clear();
   graph_warmups_ = 0;
@@ -428,18 +433,39 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
     auto d = xd.index_select(0, device_cand_[0]) - xd.index_select(0, device_cand_[1]);
     auto d0 = d.select(1, 0), d1 = d.select(1, 1), d2 = d.select(1, 2);
     const double margin = cutoff_ + 1.0e-4;
-    auto keep = torch::nonzero((d0 * d0 + d1 * d1) + d2 * d2 < static_cast<float>(margin * margin)).squeeze(1);
-    nedges = keep.size(0);
-    if (nedges > max_edges_) {
-      std::string message = "TRACE/AOT: edge count " + std::to_string(nedges) + " exceeds the compiled capacity of " +
-                            std::to_string(max_edges_) + ". Re-export with a larger --max-edges.";
-      error->one(FLERR, message.c_str());
-    }
-    if (nedges > 0) device_edges_.narrow(1, 0, nedges).copy_(device_cand_.index_select(1, keep));
-    const int64_t tail_end = topology_changed ? max_edges_ : std::max<int64_t>(nedges, cached_nedges_);
-    if (tail_end > nedges) {
-      device_edges_[0].narrow(0, nedges, tail_end - nedges).fill_(max_atoms_ - 1);
-      device_edges_[1].narrow(0, nedges, tail_end - nedges).fill_(max_atoms_ - 2);
+    auto keep = (d0 * d0 + d1 * d1) + d2 * d2 < static_cast<float>(margin * margin);
+    if (sync_free_filter_) {
+      // Tier 4.15 (2026-11-20): order-preserving compaction without a host round trip. Kept edge e goes to slot
+      // cumsum(keep)[e] - 1 of a scratch [2, max_edges + 1] pre-filled with the padding pattern; dropped edges and any
+      // beyond the capacity go to the dump column max_edges. The count is copied to pinned host memory asynchronously
+      // and checked after the force copy (which synchronises), before any force is applied.
+      auto pos = torch::cumsum(keep.to(torch::kInt64), 0);
+      auto dest = torch::where(keep & (pos <= max_edges_), pos - 1, torch::full_like(pos, max_edges_));
+      device_edges_scratch_[0].fill_(max_atoms_ - 1);
+      device_edges_scratch_[1].fill_(max_atoms_ - 2);
+      if (ncand_ > 0) {
+        device_edges_scratch_.index_copy_(1, dest, device_cand_);
+        host_count_.copy_(pos.narrow(0, ncand_ - 1, 1), /*non_blocking=*/true);
+      } else {
+        host_count_.zero_();
+      }
+      device_edges_.copy_(device_edges_scratch_.narrow(1, 0, max_edges_));
+      nedges = -1;                                       // known after the force copy (pending_count_check_)
+      pending_count_check_ = true;
+    } else {
+      auto kept = torch::nonzero(keep).squeeze(1);
+      nedges = kept.size(0);
+      if (nedges > max_edges_) {
+        std::string message = "TRACE/AOT: edge count " + std::to_string(nedges) + " exceeds the compiled capacity of " +
+                              std::to_string(max_edges_) + ". Re-export with a larger --max-edges.";
+        error->one(FLERR, message.c_str());
+      }
+      if (nedges > 0) device_edges_.narrow(1, 0, nedges).copy_(device_cand_.index_select(1, kept));
+      const int64_t tail_end = topology_changed ? max_edges_ : std::max<int64_t>(nedges, cached_nedges_);
+      if (tail_end > nedges) {
+        device_edges_[0].narrow(0, nedges, tail_end - nedges).fill_(max_atoms_ - 1);
+        device_edges_[1].narrow(0, nedges, tail_end - nedges).fill_(max_atoms_ - 2);
+      }
     }
   }
   lap(1);
@@ -532,7 +558,7 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
     }
   }
   }   // host positions and padding edges
-  cached_nedges_ = nedges;
+  if (nedges >= 0) cached_nedges_ = nedges;
   cached_nall_ = nall;
   cached_nlocal_ = nlocal;
   lap(2);
@@ -588,6 +614,15 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   const auto energy = outputs[0].detach().to(torch::kCPU);
   // Only the nall real rows (local + ghost) are read below; padding rows are not copied back.
   const auto forces = outputs[1].detach().narrow(0, 0, nall).to(torch::kCPU);
+  if (pending_count_check_) {                  // the asynchronous count copy completed with the synchronising copy above
+    pending_count_check_ = false;
+    const int64_t counted = host_count_.data_ptr<int64_t>()[0];
+    if (counted > max_edges_) {
+      std::string message = "TRACE/AOT: edge count " + std::to_string(counted) + " exceeds the compiled capacity of " +
+                            std::to_string(max_edges_) + ". Re-export with a larger --max-edges.";
+      error->one(FLERR, message.c_str());
+    }
+  }
   const auto virial_t = outputs[2].detach().to(torch::kCPU);
 
   lap(5);

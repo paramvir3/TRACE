@@ -53,3 +53,13 @@ competed with LAMMPS's main thread and the CUDA driver's threads. At 3 and 2 thr
 one mild outlier (4.9 ms) each; the steady state is the same at every thread count, since the pair style's host work is
 now small. Use OMP_NUM_THREADS=2 on a 4-core host. Steady-state split per step (2 threads): model 3.64, edge filter
 0.25, D2H 0.11, rest of the pair style ~0.1, LAMMPS between calls 0.44 ms.
+
+## 4.15 Edge compaction without a host round trip — measured loss (opt-in)
+
+The pair style's `nonzero()` makes the CPU wait for the GPU once per step. The alternative (cumsum of the keep mask,
+`index_copy` into a padding-filled `[2, max_edges + 1]` scratch with a dump column, the count copied to pinned memory
+asynchronously and checked after the force copy, before any force is applied) builds the identical edge list (thermo
+equal to the printed precision except last-digit round-off, `logs/sf.log`) but is slower (2 threads, 3 interleaved
+runs): CsPbI3 10k 4.50 -> 4.55 ms, water 10.28 -> 10.59 ms per step. Filling, scattering and copying the 1.1 M-slot edge
+buffer (~54 MB per water step) costs more than the CPU wait it removes; the GPU was busy during that wait anyway.
+Opt-in: `TRACE_AOT_SYNC_FREE_FILTER=1`.

@@ -54,7 +54,8 @@ class PairTransformersACEAOT : public Pair {
  protected:
   void allocate();
 
- private:
+  // protected (not private) since 2026-11-20 so the Kokkos variant (pair_transformers_ace_aot_kokkos) reuses the
+  // loader, metadata and persistent device buffers.
   std::map<std::string, std::string> parse_metadata(const std::string &) const;
   std::vector<std::string> split_words(const std::string &) const;
   torch::Tensor cell_tensor() const;
@@ -104,6 +105,12 @@ class PairTransformersACEAOT : public Pair {
   bool device_edges_mode_ = std::getenv("TRACE_AOT_HOST_EDGES") == nullptr;
   torch::Tensor host_x64_t_, device_x64_, device_cand_;   // x64: unused since Tier 4.13 (float32 filter), kept
   int64_t ncand_ = -1;
+  // Tier 4.15: compaction without a host round trip. MEASURED LOSS (pc38, 2026-11-20, 3 interleaved runs, 2 threads:
+  // CsPbI3 10k 4.50 -> 4.55, water 10.28 -> 10.59 ms per step: filling, scattering and copying the edge buffer cost
+  // more than the CPU wait it removes). Opt-in with TRACE_AOT_SYNC_FREE_FILTER=1; nonzero() is the default.
+  bool sync_free_filter_ = std::getenv("TRACE_AOT_SYNC_FREE_FILTER") != nullptr;
+  torch::Tensor device_edges_scratch_, host_count_;
+  bool pending_count_check_ = false;
   // Tier 4.7 (2026-11-19): the model call captured once as a CUDA graph and replayed every step (TRACE_AOT_CUDA_GRAPH=1;
   // opt-in until measured). Every model input lives in a persistent device buffer (the cell too), so one capture
   // stays valid for the whole run; the whole compute() runs on one dedicated stream.
