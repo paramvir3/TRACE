@@ -65,3 +65,41 @@ with the user's GRACE jobs paused (`run2.sh`). C2-C5 are scored on CsPbI3 only.
 
 A float64 TRACE reference (small cell) needs a float64 export path that does not exist yet; it is a separate,
 test-driven step, decided after these results.
+
+### Step 2 scored (2026-11-21 ~11:40 GMT): PASSED, C1-C5
+
+All seven CsPbI3 runs (10240 atoms, 400 K start, 50 ps; logs in `logs/`, scorer `analyse_nve.py`, output
+`analyse_nve.out`) completed with 0 dangerous neighbour builds and no lost atoms. Pre-registered measures (first
+1 ps discarded); drift and its block-averaged SE in **micro**-eV/atom/ns, fluctuation in micro-eV/atom:
+
+| run | drift | SE | fluctuation | <T> (K) |
+|---|---:|---:|---:|---:|
+| TRACE Kokkos 2 fs | -0.025 | 0.394 | 0.114 | 404.0 |
+| TRACE Kokkos 1 fs | -0.139 | 0.203 | 0.030 | 404.0 |
+| TRACE CPU style 2 fs | +0.134 | 0.377 | 0.112 | 403.7 |
+| Symmetrix float32 2 fs | -0.374 | 0.201 | 0.062 | 383.2 |
+| Symmetrix float32 1 fs | -0.035 | 0.052 | 0.016 | 383.2 |
+| Symmetrix float32-mixed 2 fs | -0.306 | 0.197 | 0.062 | 383.2 |
+| Symmetrix float32-mixed 1 fs | +0.010 | 0.057 | 0.016 | 383.2 |
+
+- C1 stability: PASS (7/7 complete, 0 dangerous builds, no lost atoms).
+- C2 |drift TRACE| <= |drift Symmetrix float32| + 2 SE at 2 fs: PASS (0.025 <= 0.374 + 0.88).
+- C3 fluctuation(2 fs)/fluctuation(1 fs) = 3.79, in [2, 8]: PASS (Symmetrix: 3.97 float32, 3.84 mixed). The
+  fluctuation is the integrator's dt^2 shadow-energy error, not round-off.
+- C4 |drift(1 fs)| <= |drift(2 fs)| + 2 SE: PASS (0.139 <= 0.025 + 0.88).
+- C5 Kokkos vs CPU style at 2 fs: PASS (difference 0.16, 2 SE = 1.09).
+
+What this does and does not show:
+- No drift is resolved in any run: every slope is within 2 SE of zero, so the measurement bounds the drift at about
+  1 micro-eV/atom/ns for TRACE (2 SE at 2 fs, 0.8; about 10 meV/ns for the whole 10240-atom cell), and the bound,
+  not a difference between the codes, is what C2 tests. 50 ps cannot separate the codes at this level.
+- Artifact check (checked after scoring; criteria unchanged): the TRACE 2 fs total energy is 27 meV (whole cell)
+  away from its t = 1 ps value at one point, 23 times the fluctuation. It is the end of the initial transient
+  (1.0-1.6 ps; the jumps are -27, +14, +7, -6 meV, then nothing larger than 1 meV), not a jump in the run: discarding
+  2 ps or 5 ps (`analyse_nve_discard_sensitivity.out`) leaves every drift within 2.1 SE of zero, and lowers the
+  TRACE 2 fs fluctuation to 0.070 (C3 ratio 3.46, still a pass). The largest drift in that check is TRACE CPU style
+  with 5 ps discarded, +0.57 +- 0.27 (2.1 SE), the same sign and size as the Kokkos run's within its SE.
+- The fluctuations of TRACE and Symmetrix are not a like-for-like comparison: different models (TRACE trained on
+  CsPbI3 only; MACE-MP-0b3-medium, a foundation model), so different trajectories (mean T 404 K vs 383 K) and
+  different force-field stiffness. The comparison is of each code against its own dt scaling (C3, C4).
+- The loop times printed in the logs were measured on a GPU shared with other jobs and are not timing results.

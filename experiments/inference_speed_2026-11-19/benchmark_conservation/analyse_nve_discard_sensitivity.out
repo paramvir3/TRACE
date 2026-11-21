@@ -1,0 +1,25 @@
+drift +- SE in ueV/atom/ns; fluct in ueV/atom, by discarded initial time
+-- discard 1.0 ps
+  trace_kk 2.0 fs   -0.025 +- 0.394   fluct 0.1139
+  trace_kk 1.0 fs   -0.139 +- 0.203   fluct 0.0301
+  trace_cpu 2.0 fs   0.134 +- 0.377   fluct 0.1124
+  sym32 2.0 fs      -0.374 +- 0.201   fluct 0.0623
+  sym32 1.0 fs      -0.035 +- 0.052   fluct 0.0157
+  symmix 2.0 fs     -0.306 +- 0.197   fluct 0.0615
+  symmix 1.0 fs      0.010 +- 0.057   fluct 0.0160
+-- discard 2.0 ps
+  trace_kk 2.0 fs    0.140 +- 0.393   fluct 0.0696
+  trace_kk 1.0 fs   -0.124 +- 0.205   fluct 0.0201
+  trace_cpu 2.0 fs   0.354 +- 0.309   fluct 0.0663
+  sym32 2.0 fs      -0.228 +- 0.195   fluct 0.0583
+  sym32 1.0 fs       0.001 +- 0.048   fluct 0.0147
+  symmix 2.0 fs     -0.156 +- 0.189   fluct 0.0575
+  symmix 1.0 fs      0.053 +- 0.051   fluct 0.0150
+-- discard 5.0 ps
+  trace_kk 2.0 fs    0.188 +- 0.426   fluct 0.0692
+  trace_kk 1.0 fs   -0.209 +- 0.224   fluct 0.0198
+  trace_cpu 2.0 fs   0.569 +- 0.273   fluct 0.0655
+  sym32 2.0 fs      -0.266 +- 0.213   fluct 0.0578
+  sym32 1.0 fs      -0.007 +- 0.056   fluct 0.0146
+  symmix 2.0 fs     -0.179 +- 0.206   fluct 0.0569
+  symmix 1.0 fs      0.060 +- 0.063   fluct 0.0149
