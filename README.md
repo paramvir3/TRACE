@@ -188,6 +188,34 @@ larger card, should lift the ceiling without touching the model.
 
 Full logs and method: [`tests/run_lammps/benchmark_aot/results_h100`](tests/run_lammps/benchmark_aot/results_h100).
 
+### Kokkos pair style: speed, energy conservation, multi-GPU
+
+`pair_style transformers_ace/aot/kk` keeps the neighbour list, the cutoff filter and the force accumulation on the
+GPU; only the energy and the virial return to the host. Run it with
+`-k on g 1 -sf kk -pk kokkos newton on neigh half`. The deployed model sums the total energy in float64; forces and
+virial are float32.
+
+Measured on one idle NVIDIA RTX 5060 Ti (16 GB), LAMMPS with Kokkos 5.2.1, libtorch 2.11. Same CsPbI3 checkpoint
+as above. Median of 3 repeats of 100 MD steps:
+
+| atoms | `transformers_ace/aot/kk` | `transformers_ace/aot` | us/atom/step (kk) | ns/day at 2 fs (kk) |
+|---:|---:|---:|---:|---:|
+| 10,240 | 4.03 ms/step | 4.49 ms/step | 0.39 | 42.9 |
+| 20,480 | 7.85 ms/step | 8.96 ms/step | 0.38 | 22.0 |
+
+- **Forces.** The Kokkos and CPU-side styles agree to float32 round-off: max |dF| 4.2e-7 eV/Å for a largest force
+  of 1.68 eV/Å.
+- **Energy conservation.** NVE, 10,240 atoms from 400 K, 50 ps at 2 fs and at 1 fs. No drift is resolved: every
+  slope is within 2 standard errors of zero, which bounds the drift below about 1 micro-eV/atom/ns. Halving the
+  timestep cuts the energy fluctuation 3.8x, the dt^2 error of the integrator, so float32 round-off does not limit
+  conservation.
+- **Two GPUs.** One MPI rank on each of two machines: energies agree with one GPU to 8e-6 eV for the whole cell,
+  and forces to 7.1e-7 eV/Å.
+
+The two tables differ in both GPU and code version (the H100 numbers predate the Kokkos style and the later
+optimisations of the AOT package), so dividing one by the other measures no single change. Method, logs and pass
+criteria: [`experiments/inference_speed_2026-11-19/BENCHMARKS.md`](experiments/inference_speed_2026-11-19/BENCHMARKS.md).
+
 ### Building the AOT pair style
 
 ```bash
