@@ -1,0 +1,37 @@
+rep1 cs10k trace_cpu 0.484859 apps:[] load:7.87
+rep1 cs10k trace_kk 0.423892 apps:[] load:7.87
+rep1 cs10k sym_float32 1.21655 apps:[] load:7.90
+rep1 cs10k sym_float32-mixed 1.06782 apps:[] load:7.92
+rep1 cs20k trace_cpu 0.941273 apps:[] load:8.08
+rep1 cs20k trace_kk 0.822189 apps:[] load:8.08
+rep1 cs20k sym_float32 2.36794 apps:[] load:8.22
+rep1 cs20k sym_float32-mixed 2.12859 apps:[] load:8.25
+rep1 water trace_cpu 1.05654 apps:[] load:8.25
+rep1 water trace_kk 1.03723 apps:[] load:8.22
+rep1 water sym_float32 3.36953 apps:[] load:8.19
+rep1 water sym_float32-mixed 2.86979 apps:[] load:8.16
+rep2 cs10k trace_cpu 0.498676 apps:[] load:8.16
+rep2 cs10k trace_kk 0.436119 apps:[] load:8.15
+rep2 cs10k sym_float32 1.22064 apps:[] load:8.20
+rep2 cs10k sym_float32-mixed 1.06803 apps:[] load:8.37
+rep2 cs20k trace_cpu 0.951959 apps:[] load:8.37
+rep2 cs20k trace_kk 0.819348 apps:[370257 ] load:8.42
+rep2 cs20k sym_float32 2.37409 apps:[370257 ] load:8.47
+rep2 cs20k sym_float32-mixed 2.13295 apps:[370257 ] load:8.48
+rep2 water trace_cpu 1.054 apps:[370257 ] load:8.52
+rep2 water trace_kk 1.03619 apps:[370257 ] load:8.48
+rep2 water sym_float32 3.37594 apps:[370257 ] load:8.56
+rep2 water sym_float32-mixed 3.59217 apps:[370257 ] load:8.55
+rep3 cs10k trace_cpu 0.978147 apps:[370257 ] load:8.50
+rep3 cs10k trace_kk 0.629108 apps:[370257 ] load:8.46
+rep3 cs10k sym_float32 1.64168 apps:[370257 ] load:8.55
+rep3 cs10k sym_float32-mixed 2.27446 apps:[370257 ] load:8.58
+rep3 cs20k trace_cpu 2.11765 apps:[370257 ] load:8.64
+rep3 cs20k trace_kk 2.49559 apps:[370257 ] load:8.70
+rep3 cs20k sym_float32 4.3652 apps:[370257 ] load:8.69
+rep3 cs20k sym_float32-mixed 2.82055 apps:[370257 ] load:8.50
+rep3 water trace_cpu 1.9991 apps:[370257 ] load:8.45
+rep3 water trace_kk 2.69902 apps:[370257 ] load:8.42
+rep3 water sym_float32 5.9929 apps:[370257 ] load:8.48
+rep3 water sym_float32-mixed 5.53262 apps:[370257 ] load:8.80
+ALLDONE
