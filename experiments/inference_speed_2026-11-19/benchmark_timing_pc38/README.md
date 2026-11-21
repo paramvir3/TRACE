@@ -20,7 +20,8 @@ ms per MD step, median of 3 (range in brackets):
 
 - TRACE Kokkos at 2 fs: 42.9 ns/day (10240 atoms), 22.0 ns/day (20480 atoms).
 - Reproducibility: the Symmetrix float32 numbers repeat its earlier pc38 measurement (12.14 / 23.64 / 33.77 ms)
-  to within 1%; the TRACE repeats spread by at most 0.3%.
+  to within 1%; the TRACE Kokkos repeats spread by at most 0.3%
+  (the CPU style by up to 3.3%, on water).
 - pc10 (GPU shared with another user's job, `../kokkos_pair_style/README.md`) gave 4.30 / 8.22 / 10.37 ms for
   TRACE Kokkos; the idle pc38 is 4-6% faster for TRACE and the same for Symmetrix.
 - Water is a cost test only: the TRACE checkpoint is CsPbI3-only (H and O untrained), so the cost is real but the
