@@ -77,7 +77,9 @@ class LAMMPSEnergyModel(nn.Module):
         if atomic_energy_tensor is None:
             self.register_buffer("atomic_energy_tensor", torch.empty(0))
         else:
-            self.register_buffer("atomic_energy_tensor", atomic_energy_tensor.detach().float())
+            # float64 (benchmark step 1, 2026-11-21): reference energies of 1e2-1e4 eV per atom lose up to 5e-4 eV each
+            # in float32; they enter the float64 total below.
+            self.register_buffer("atomic_energy_tensor", atomic_energy_tensor.detach().double())
 
     def forward(
         self,
@@ -169,11 +171,15 @@ class LAMMPSEnergyModel(nn.Module):
                     temperature_scale=1.0,
                 )
             atomic_energy = self.readout(h).view(-1)
-        mask = local_mask.to(dtype=atomic_energy.dtype)
-        energy = torch.sum(atomic_energy * mask)
+        # The total is accumulated in float64 (benchmark step 1, 2026-11-21; tests/test_deploy_energy_precision.py):
+        # a float32 sum of N per-atom energies plus reference energies errs by ~ulp(|E|) per addition (0.03 eV at
+        # 3.3e5 eV) and depends on the summation order. In float64 the total carries only the per-atom float32 errors.
+        # Forces and virial stay in the model's dtype (the derivative of the cast is the identity).
+        mask = local_mask.to(dtype=torch.float64)
+        energy = torch.sum(atomic_energy.to(torch.float64) * mask)
 
         if self.atomic_energy_tensor.numel() > 0:
-            baseline = self.atomic_energy_tensor[z].to(dtype=atomic_energy.dtype)
+            baseline = self.atomic_energy_tensor[z].to(dtype=torch.float64)
             energy = energy + torch.sum(baseline * mask)
         else:
             energy = energy + self.energy_shift_per_atom * torch.sum(mask)
