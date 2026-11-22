@@ -1,0 +1,27 @@
+discard 1.0 ps; drift +- SE in micro-eV/atom/ns, fluctuation in micro-eV/atom
+  kk 0.50 fs: drift  186.633 +- 135.840  fluct 2.8016  <T> 265.6 K  g 1.5  t_end 10.0 ps  stable True
+  kk 0.25 fs: drift   61.085 +- 26.267  fluct 0.6061  <T> 266.7 K  g 1.2  t_end 10.0 ps  stable True
+  cpu 0.50 fs: drift  408.951 +- 128.970  fluct 3.0528  <T> 265.2 K  g 1.1  t_end 10.0 ps  stable True
+  PASS  W1 stability
+  PASS  W3 fluct(0.5)/fluct(0.25) = 4.62 in [2, 8]
+  PASS  W4 |drift(0.25)| <= |drift(0.5)| + 2SE
+  PASS  W5 |drift kk - drift cpu| <= 2SE (0.5 fs)
+
+discard 2.0 ps; drift +- SE in micro-eV/atom/ns, fluctuation in micro-eV/atom
+  kk 0.50 fs: drift  259.071 +- 186.903  fluct 2.8094  <T> 265.6 K  g 2.0  t_end 10.0 ps  stable True
+  kk 0.25 fs: drift   57.421 +- 27.662  fluct 0.5821  <T> 266.7 K  g 1.0  t_end 10.0 ps  stable True
+  cpu 0.50 fs: drift  436.456 +- 195.066  fluct 3.1365  <T> 265.2 K  g 1.7  t_end 10.0 ps  stable True
+  PASS  W1 stability
+  PASS  W3 fluct(0.5)/fluct(0.25) = 4.83 in [2, 8]
+  PASS  W4 |drift(0.25)| <= |drift(0.5)| + 2SE
+  PASS  W5 |drift kk - drift cpu| <= 2SE (0.5 fs)
+
+discard 5.0 ps; drift +- SE in micro-eV/atom/ns, fluctuation in micro-eV/atom
+  kk 0.50 fs: drift  206.280 +- 249.101  fluct 2.6185  <T> 265.6 K  g 1.0  t_end 10.0 ps  stable True
+  kk 0.25 fs: drift  -35.949 +- 58.410  fluct 0.6140  <T> 266.7 K  g 1.0  t_end 10.0 ps  stable True
+  cpu 0.50 fs: drift  331.403 +- 240.144  fluct 2.5244  <T> 265.2 K  g 1.0  t_end 10.0 ps  stable True
+  PASS  W1 stability
+  PASS  W3 fluct(0.5)/fluct(0.25) = 4.26 in [2, 8]
+  PASS  W4 |drift(0.25)| <= |drift(0.5)| + 2SE
+  PASS  W5 |drift kk - drift cpu| <= 2SE (0.5 fs)
+
