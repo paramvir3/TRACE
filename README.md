@@ -195,26 +195,38 @@ GPU; only the energy and the virial return to the host. Run it with
 `-k on g 1 -sf kk -pk kokkos newton on neigh half`. The deployed model sums the total energy in float64; forces and
 virial are float32.
 
-Measured on one idle NVIDIA RTX 5060 Ti (16 GB), LAMMPS with Kokkos 5.2.1, libtorch 2.11. Same CsPbI3 checkpoint
-as above. Median of 3 repeats of 100 MD steps:
+Measured on one idle NVIDIA RTX 5060 Ti (16 GB), LAMMPS with Kokkos 5.2.1, libtorch 2.11. CsPbI3 uses the checkpoint
+above. Water uses the v2 water model trained on `training_examples/water_ccsd`, which has the same architecture
+(1 layer, 64 channels, r_max 6 Å). Its attention layer scale was projected onto the equivariant per-irrep layout,
+which leaves its accuracy unchanged. Median of 3 repeats of 100 MD steps:
 
-| atoms | `transformers_ace/aot/kk` | `transformers_ace/aot` | us/atom/step (kk) | ns/day at 2 fs (kk) |
-|---:|---:|---:|---:|---:|
-| 10,240 | 4.03 ms/step | 4.49 ms/step | 0.39 | 42.9 |
-| 20,480 | 7.85 ms/step | 8.96 ms/step | 0.38 | 22.0 |
+| system | atoms | `transformers_ace/aot/kk` | `transformers_ace/aot` | us/atom/step (kk) | ns/day (kk) |
+|---|---:|---:|---:|---:|---:|
+| CsPbI3 | 10,240 | 4.03 ms/step | 4.49 ms/step | 0.39 | 42.9 at 2 fs |
+| CsPbI3 | 20,480 | 7.85 ms/step | 8.96 ms/step | 0.38 | 22.0 at 2 fs |
+| liquid water | 11,664 | 10.27 ms/step | 10.48 ms/step | 0.88 | 4.2 at 0.5 fs |
+
+At the same 6 Å cutoff, water costs 2.3x more per atom than CsPbI3. It also has 5.2x more neighbours per atom
+within the 7 Å list (cutoff plus 1 Å skin): 148.6 against 28.6, from the LAMMPS logs. So the cost per atom grows much
+less than the neighbour count.
 
 - **Forces.** The Kokkos and CPU-side styles agree to float32 round-off: max |dF| 4.2e-7 eV/Å for a largest force
-  of 1.68 eV/Å.
-- **Energy conservation.** NVE, 10,240 atoms from 400 K, 50 ps at 2 fs and at 1 fs. No drift is resolved: every
-  slope is within 2 standard errors of zero, which bounds the drift below about 1 micro-eV/atom/ns. Halving the
-  timestep cuts the energy fluctuation 3.8x, the dt^2 error of the integrator, so float32 round-off does not limit
-  conservation.
-- **Two GPUs.** One MPI rank on each of two machines: energies agree with one GPU to 8e-6 eV for the whole cell,
-  and forces to 7.1e-7 eV/Å.
+  of 1.68 eV/Å on CsPbI3, and 1.9e-6 eV/Å for 3.20 eV/Å on water.
+- **Energy conservation, CsPbI3.** NVE, 10,240 atoms from 400 K, 50 ps at 2 fs and at 1 fs. No drift is resolved:
+  every slope is within 2 standard errors of zero, which bounds the drift below about 1 micro-eV/atom/ns. Halving
+  the timestep cuts the energy fluctuation 3.8x, the dt^2 error of the integrator, so float32 round-off does not
+  limit conservation.
+- **Energy conservation, water.** NVE, 11,664 atoms from 300 K, 10 ps at 0.5 fs and at 0.25 fs. Halving the
+  timestep cuts the energy fluctuation 4.6x (2.80 to 0.61 micro-eV/atom). The small drift at 0.5 fs, about
+  0.2 meV/atom/ns, falls about 3x at 0.25 fs (to 0.06 meV/atom/ns), so it is the integrator's timestep error on the
+  O-H stretch, not round-off. The Kokkos and CPU-side styles agree within their standard errors.
+- **Two GPUs (CsPbI3).** One MPI rank on each of two machines: energies agree with one GPU to 8e-6 eV for the
+  whole cell, and forces to 7.1e-7 eV/Å.
 
 The two tables differ in both GPU and code version (the H100 numbers predate the Kokkos style and the later
 optimisations of the AOT package), so dividing one by the other measures no single change. Method, logs and pass
-criteria: [`experiments/inference_speed_2026-11-19/BENCHMARKS.md`](experiments/inference_speed_2026-11-19/BENCHMARKS.md).
+criteria: [`experiments/inference_speed_2026-11-19/BENCHMARKS.md`](experiments/inference_speed_2026-11-19/BENCHMARKS.md)
+and, for water, [`benchmark_water/README.md`](experiments/inference_speed_2026-11-19/benchmark_water/README.md).
 
 ### Building the AOT pair style
 
