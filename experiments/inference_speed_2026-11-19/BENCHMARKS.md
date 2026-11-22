@@ -1,6 +1,7 @@
-# TRACE in LAMMPS: precision, energy conservation and speed (2026-11-21/22)
+# TRACE in LAMMPS: precision, energy conservation and speed (2026-11-21/23)
 
-One write-up of the four benchmark steps agreed on 2026-11-21. Every number below is measured; each section names the
+One write-up of the four benchmark steps agreed on 2026-11-21, for CsPbI3 and (2026-11-23) liquid water. Every number
+below is measured; each section names the
 directory that holds its logs, scripts and pass criteria, which were written down before the runs.
 
 ## Summary
@@ -8,10 +9,11 @@ directory that holds its logs, scripts and pass criteria, which were written dow
 | what | result |
 |---|---|
 | Total energy | summed in float64; error of a 6.5e5 eV total 2.7e-9 eV (was 6.1e-3 eV in float32) |
-| Forces, Kokkos vs CPU style | max abs difference 4.2e-7 eV/Å on CsPbI3 (max force 1.68 eV/Å): float32 round-off |
+| Forces, Kokkos vs CPU style | max abs difference 4.2e-7 eV/Å on CsPbI3 (max force 1.68 eV/Å), 1.9e-6 eV/Å on water (3.20 eV/Å): float32 round-off |
 | NVE, CsPbI3 10240 atoms, 50 ps | no drift resolved (bound about 1 micro-eV/atom/ns); fluctuation scales as dt^2 (ratio 3.79 for halving dt) |
-| Speed, one idle RTX 5060 Ti | TRACE Kokkos 4.03 ms/step at 10240 atoms (42.9 ns/day at 2 fs), 7.85 ms/step at 20480 |
-| Two GPUs on two machines | energies and forces match one GPU to float32 round-off (max abs dF 7.1e-7 eV/Å) |
+| NVE, water 11664 atoms, 10 ps | fluctuation ratio 4.62 for halving dt; drift of about 0.2 meV/atom/ns at 0.5 fs, falling about 3x at 0.25 fs (integrator, not round-off) |
+| Speed, one idle RTX 5060 Ti | TRACE Kokkos 4.03 ms/step at 10240 atoms of CsPbI3 (42.9 ns/day at 2 fs), 7.85 ms/step at 20480; 10.27 ms/step for 11664 atoms of water (4.2 ns/day at 0.5 fs) |
+| Two GPUs on two machines (CsPbI3) | energies and forces match one GPU to float32 round-off (max abs dF 7.1e-7 eV/Å) |
 
 ## Setup
 
@@ -25,9 +27,15 @@ directory that holds its logs, scripts and pass criteria, which were written dow
 - TRACE:
   - pair styles `transformers_ace/aot` (CPU-side driver) and `transformers_ace/aot/kk` (Kokkos; neighbour list,
     cutoff filter and force accumulation on the GPU; source in `lammps/pair_style/KOKKOS/`);
-  - AOTInductor packages `d416_*` with float32 weights, forces and virial, and a float64 energy sum.
+  - AOTInductor packages `d416_*` (CsPbI3) and `w1_water` (water), same export flags: float32 weights, forces and
+    virial, and a float64 energy sum.
 - Kokkos flags: `-k on g 1 -sf kk -pk kokkos newton on neigh half`.
-- Model: TRACE `model_h100.pt`, trained on CsPbI3 only; 1 layer, 64 channels, 131,877 parameters.
+- Models, both TRACE v2 with 1 layer, 64 channels, r_max 6 Å, l_max 2:
+  - CsPbI3: `model_h100.pt`, trained on CsPbI3 only, 131,877 parameters.
+  - Water: the model trained on `training_examples/water_ccsd` (epoch 77 of a July 2026 run). It predates the
+    equivariant attention layer scale (commit `781a701`), so that one tensor was projected onto the per-irrep
+    layout. That restored rotation invariance (energy change under rotation of a 768-atom frame: 3.7e-2 eV ->
+    7.6e-6 eV) and left the bulk force RMSE on its data unchanged at 0.127 eV/Å (`benchmark_water/README.md`).
 
 ## 1. Energy precision (`benchmark_conservation/README.md`, step 1)
 
@@ -43,9 +51,11 @@ rebuilt the neighbour list. The sum is now float64 (`transformers_ace/deploy.py`
 - What remains is the per-atom float32 error summed in an order that varies between runs (GPU atomic adds). Only a
   float64 model would remove it.
 
-## 2. NVE energy conservation (`benchmark_conservation/`)
+## 2. NVE energy conservation
 
-CsPbI3, 10240 atoms, velocities from 400 K, 50 ps at dt = 2 fs and 1 fs, the first 1 ps discarded. Drift is the
+### CsPbI3 (`benchmark_conservation/`)
+
+10240 atoms, velocities from 400 K, 50 ps at dt = 2 fs and 1 fs, the first 1 ps discarded. Drift is the
 least-squares slope of the total energy, with a block-averaged standard error. Fluctuation is the standard deviation
 about that line.
 
@@ -67,7 +77,30 @@ Reading the numbers:
   about 10 meV per ns for the whole cell.
 - Discarding 2 ps or 5 ps instead of 1 ps leaves every drift within 2.1 SE of zero.
 
-## 3a. Speed on one idle GPU (`benchmark_timing_pc38/`)
+### Water (`benchmark_water/`)
+
+11664 atoms, velocities from 300 K, 10 ps at dt = 0.5 fs and 0.25 fs, the first 1 ps discarded; same measures.
+
+| run | drift (micro-eV/atom/ns) | fluctuation (micro-eV/atom) |
+|---|---:|---:|
+| TRACE Kokkos 0.5 fs | +187 +- 136 | 2.80 |
+| TRACE Kokkos 0.25 fs | +61 +- 26 | 0.61 |
+| TRACE CPU style 0.5 fs | +409 +- 129 | 3.05 |
+
+The pre-registered criteria pass:
+- stability: every run completed, with 0 dangerous builds and no lost atoms;
+- the fluctuation ratio is 4.62 (4.83 and 4.26 with 2 ps or 5 ps discarded);
+- the drift does not grow at the smaller dt;
+- the Kokkos and CPU styles agree within 2 SE.
+
+Reading the numbers:
+- Unlike CsPbI3, water shows a positive drift at 0.5 fs: 0.2-0.4 meV/atom/ns, resolved at 3.2 SE for the CPU
+  style and at 1.4 SE for Kokkos.
+- The drift falls about 3x when dt is halved, along with the 4.6x drop in fluctuation, so it is the integrator's
+  error on the O-H stretch (period about 9 fs), not round-off.
+- With 10 ps the SEs are 30-75% of the drifts, so the drift's dt scaling is indicative only.
+
+## 3a. Speed on one idle GPU (`benchmark_timing_pc38/`, `benchmark_water/`)
 
 pc38, with no other process on the GPU in any of the 36 runs. Each run: 30 warm-up steps, then 100 timed MD steps.
 The table gives ms per step, the median of 3 interleaved repeats; the spread between repeats is at most 0.3% for
@@ -77,12 +110,17 @@ TRACE Kokkos and 3.3% for the CPU style (water).
 |---|---:|---:|---:|---:|---:|
 | CsPbI3 | 10240 | 4.49 | **4.03** | 42.9 | 0.39 |
 | CsPbI3 | 20480 | 8.96 | **7.85** | 22.0 | 0.38 |
-| water (cost only) | 11664 | 10.38 | **10.10** | - | 0.87 |
+| water, untrained H/O (cost test, 2026-11-22) | 11664 | 10.38 | **10.10** | - | 0.87 |
+| water, water-trained model (2026-11-23) | 11664 | 10.48 | **10.27** | 4.2 at 0.5 fs | 0.88 |
 
 - The cost per atom is the same at both CsPbI3 sizes: the step time scales linearly with the number of atoms.
 - The Kokkos style is 1.11-1.14x faster than the CPU-side driver on CsPbI3 and 1.03x on water.
-- Water measures cost only. The TRACE checkpoint has never seen H or O: the cost is real, but the forces are not
-  physical.
+- The water-trained package was timed against the untrained one in the same interleaved run (2026-11-23): both
+  gave 10.27 ms with Kokkos. The cost does not depend on the weights, so the untrained cost test stands.
+- The same untrained package measured 10.10 ms on 2026-11-22 and 10.27 ms on 2026-11-23 (1.7% apart). CPU load
+  was higher on the second day (2.0-2.4 against 0.85-2.25); that is a possible cause, not a checked one.
+- Water costs 2.3x more per atom than CsPbI3 at the same 6 Å cutoff. It has 5.2x more neighbours per atom in the
+  7 Å list (148.6 against 28.6, from the LAMMPS logs), so the cost grows much less than the neighbour count.
 
 ## 3b. Two GPUs, two machines (`benchmark_multigpu/`)
 
@@ -106,9 +144,9 @@ Everything is compared with 1 rank on 1 GPU, at step 0.
 - **Model.** The timings are for one 131,877-parameter model; cost grows with layers, channels and l_max. This
   write-up makes no accuracy claim against DFT.
 - **Precision.** Forces, virial and per-atom energies are float32; the total energy is summed in float64.
-- **Water.** It enters only as a cost test, because the benchmark checkpoint is CsPbI3-only. A water NVE test
-  needs a TRACE model trained on water. That run was attempted, diagnosed and dropped before any CsPbI3 result was
-  analysed (`benchmark_conservation/README.md`, amendment).
+- **Water.** It has a water-trained model only since 2026-11-23, as described above. A first water NVE run with the
+  CsPbI3-only checkpoint, which was never trained on H or O, blew up. It was diagnosed and dropped
+  (`benchmark_conservation/README.md`, amendment). The two-GPU check has not been run for water.
 - **Two-GPU speed is not measured.** pc10's GPU was running another user's job, so only the correctness half is
   done. Kokkos did not detect GPU-aware MPI there, so ghost-atom data goes through host memory over TCP. Expect a
   communication cost that one-machine numbers do not show.
@@ -118,6 +156,6 @@ Everything is compared with 1 rank on 1 GPU, at step 0.
 ## Reproduce
 
 Run the inputs and run scripts in each directory's `logs/` folder from a LAMMPS build that has both pair styles. The
-scorers for the NVE and two-GPU checks are `benchmark_conservation/analyse_nve.py` and
-`benchmark_multigpu/score_multigpu.py`. The precision test runs in the normal suite:
+scorers for the NVE and two-GPU checks are `benchmark_conservation/analyse_nve.py`,
+`benchmark_water/analyse_water_nve.py` and `benchmark_multigpu/score_multigpu.py`. The precision test runs in the normal suite:
 `python -m pytest tests/test_deploy_energy_precision.py`.
