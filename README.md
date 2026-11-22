@@ -220,8 +220,11 @@ less than the neighbour count.
   timestep cuts the energy fluctuation 4.6x (2.80 to 0.61 micro-eV/atom). The small drift at 0.5 fs, about
   0.2 meV/atom/ns, falls about 3x at 0.25 fs (to 0.06 meV/atom/ns), so it is the integrator's timestep error on the
   O-H stretch, not round-off. The Kokkos and CPU-side styles agree within their standard errors.
-- **Two GPUs (CsPbI3).** One MPI rank on each of two machines: energies agree with one GPU to 8e-6 eV for the
-  whole cell, and forces to 7.1e-7 eV/Å.
+- **Two GPUs.** One MPI rank on each of two machines, compared with one GPU, gives:
+  - CsPbI3: energies agree to 8e-6 eV for the whole cell, and forces to 7.1e-7 eV/Å;
+  - water: energies agree to 2.6e-5 eV, and forces to 1.9e-6 eV/Å.
+
+  Both are float32 round-off, the same size as the gap between the Kokkos and CPU-side styles on one GPU.
 
 The two tables differ in both GPU and code version (the H100 numbers predate the Kokkos style and the later
 optimisations of the AOT package), so dividing one by the other measures no single change. Method, logs and pass
