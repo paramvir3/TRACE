@@ -1,0 +1,4 @@
+13:40 A exit=0 63.7% CPU use with 1 MPI tasks x 1 OpenMP threads |          0  -1656.55130243 -4818.13905231
+13:40 B exit=0 99.4% CPU use with 2 MPI tasks x 1 OpenMP threads |          0  -1656.55129612 -4818.13850744
+13:40 C exit=0 74.8% CPU use with 2 MPI tasks x 1 OpenMP threads |          0  -1656.55127612 -4818.13941556
+ALLDONE

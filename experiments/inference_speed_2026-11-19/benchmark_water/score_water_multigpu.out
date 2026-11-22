@@ -1,0 +1,3 @@
+2 ranks, one GPU: |dE| 6.3e-06 eV  max|dF| 1.8e-06 eV/A (max|F| 3.20)  |dP|/|P| 1.1e-07  PASS
+pc10 + pc38: |dE| 2.6e-05 eV  max|dF| 1.9e-06 eV/A (max|F| 3.20)  |dP|/|P| 7.5e-08  PASS
+ALL PASS

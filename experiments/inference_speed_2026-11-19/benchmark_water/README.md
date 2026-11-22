@@ -106,6 +106,19 @@ Reading the numbers:
 - The temperature settles at about 266 K from a 300 K start: kinetic energy moves into the potential energy of
   a structure that starts near a minimum. The value is the same in all three runs.
 
-### 4. Two GPUs: not run
+### 4. Two GPUs: PASS (2026-11-23 13:40 GMT)
 
-pc10's GPU was running another user's job (rz391), and the correctness run waits for the user's word.
+The user asked for it on 2026-11-23 ("run the 2-GPU water correctness check now"). pc10's GPU was shared with
+another user's job, so no timing was taken. Step 0, 11664 atoms, `w1_water`, Kokkos; `score_water_multigpu.py`
+on `logs/mg/` (output `score_water_multigpu.out`), against 1 rank on 1 GPU (pc38):
+
+| run | |dE| (eV, whole cell) | max |dF| (eV/Å) | |dP|/|P| |
+|---|---:|---:|---:|
+| 2 ranks, one GPU (pc38) | 6.3e-6 | 1.8e-6 | 1.1e-7 |
+| pc10 + pc38, one rank each | 2.6e-5 | 1.9e-6 | 7.5e-8 |
+
+- Both meet the bars, 1e-4 eV and 1e-5 eV/Å. The force differences are the size of the Kokkos-vs-CPU round-off
+  on one GPU (1.9e-6 eV/Å, section 1).
+- Rank placement (`logs/mg/where.C`): rank 0 on phy-tcm-pc10 and rank 1 on phy-tcm-pc38.
+- The work was split: the ranks owned 5823 and 5841 atoms, with about 9460 ghost atoms each. That is within the
+  package capacity of 28672 atoms.
