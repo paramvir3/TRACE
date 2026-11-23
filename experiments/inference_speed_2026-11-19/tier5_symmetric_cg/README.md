@@ -290,3 +290,53 @@ first version (logs `log.nve_*`; drift +- SE in micro-eV/atom/ns, fluctuation in
   gradient.
 - This also corrects `../benchmark_water/README.md`. Its +187 is the low end of the old binary's own spread, so its
   reading that the drift falls about 3x at 0.25 fs rests on one low run.
+
+## E. Tier 5.7: attention value maps, output map and layer scale as one matrix (2026-11-24)
+
+The user asked for the small per-atom matrix products next ("yes, start on the small matrix products").
+
+What the measurement and the code showed first:
+- The per-atom chain at CsPbI3 10k spends about 0.75-0.8 ms per step in about 22 cuBLAS calls (5.0 profile). In
+  FLOPs, the largest single product is the attention's out_proj, [N, 240] @ [240, 240], forward and backward.
+- In the folded attention forward, update = out_proj(sum_h V_h(a_h) / heads) * s. V_h and out_proj are bias-free
+  linear maps (DenseExportableLinear) and s is the frozen layer scale. Nothing nonlinear lies between them.
+
+The rewrite (exact up to summation order; NEW-TO-TRACE in this export, plain linear algebra):
+- M = [V_0; V_1] @ W_out @ diag(s) / heads is built once at export, in float64.
+- update = [a_0 | a_1] @ M: one [N, 120] @ [120, 240] product replaces two [N, 60] @ [60, 240] and one
+  [N, 240] @ [240, 240].
+- That removes about 2.4 of the roughly 6.8 GFLOP of per-atom matrix work per step at 10k (estimate from shapes).
+- Opt-in: `--merged-value-out` / `make_aot_compatible(merged_value_out=True)`. It needs dense_node_maps and
+  fold_attention.
+
+Tests, written first and red (`tests/test_aot_merged_value_out.py`, 4 tests):
+- energy, forces and virial equal the program without the merge to 1e-12 relative in float64, alone and with every
+  other rewrite, with a non-uniform layer scale;
+- the matrix has shape [heads * D_in, D_out];
+- the option refuses to run without its prerequisites.
+
+Two deliberate mutations are caught: a dropped layer scale (relative error 7.6e-2) and swapped head blocks (1.3e-1).
+Mac suite: 207 passed, 36 skipped.
+
+On pc38 (idle GPU in every run; `logs/t57/`):
+- Exports pass their verification.
+- Against the s51 packages: forces 2.8e-7 (CsPbI3 10k) and 5.0e-7 (water) relative; energy 2.7e-11 and 6.7e-9.
+- Against the exact float64 model (check B, same bars): all 8 pass. Worst max abs dF 1.66e-6 eV/A (CsPbI3) and
+  6.5e-6 eV/A (water), the same as s51.
+
+LAMMPS MD, ms per step, median of 3 interleaved repeats. The s51 package is 5.1 alone; s57 adds 5.7. Both use the
+fixed binaries of section D.
+
+| system | style | s51 | s57 | change |
+|---|---|---:|---:|---:|
+| CsPbI3 10240 | Kokkos | 3.958 | **3.629** | -8.3% (-0.33 ms) |
+| CsPbI3 10240 | CPU style | 4.611 | 4.190 | -9.1% |
+| CsPbI3 20480 | Kokkos | 7.686 | **6.979** | -9.2% (-0.71 ms) |
+| CsPbI3 20480 | CPU style | 8.929 | 8.179 | -8.4% |
+| water 11664 | Kokkos | 10.069 | **9.691** | -3.7% (-0.38 ms) |
+| water 11664 | CPU style | 10.419 | 10.165 | -2.4% |
+
+- The gain at 10k (0.33 ms) matches the 0.2-0.3 ms estimated from the FLOPs; at 20k it is about twice that.
+- Cumulative for TRACE Kokkos on idle pc38, from the timings of `../benchmark_timing_pc38/` and `../benchmark_water/`:
+  CsPbI3 10k 4.03 -> 3.63 ms, CsPbI3 20k 7.85 -> 6.98, water 10.27 -> 9.69. This includes the +0.7% of the
+  edge-vector fix. These are measurements on different days, compared with each other.

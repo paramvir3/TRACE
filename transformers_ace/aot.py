@@ -647,13 +647,7 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
             alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(ctx0[1].dtype)
             aggregated = fusion0(ctx0[1], ctx0[2], receiver, alpha, x.shape[0],
                                  int(getattr(shared_basis_owner, "_skip_row", -1)))
-            update = torch.zeros_like(x)
-            for head, value_layer in enumerate(block.value_proj):
-                update = update + value_layer(aggregated[:, head])
-            update = block.out_proj(update / heads)
-            if block.layer_scale_attn is not None:
-                update = update * block._attention_layer_scale()
-            return block._apply_scalar_ffn(x + update)
+            return block._apply_scalar_ffn(x + _value_out(aggregated, x))
         if block._uses_query_key:
             x_norm = block.node_norm(x)
             queries = block.q_proj(x_norm[:, : block.hidden_dim]).view(-1, heads, key_dim)
@@ -691,13 +685,20 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
             alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(edge_features.dtype)
             aggregated = edge_features.new_zeros((x.shape[0], heads, edge_features.shape[1]))
             aggregated.index_add_(0, receiver, alpha.unsqueeze(-1) * edge_features.unsqueeze(1))
+        return block._apply_scalar_ffn(x + _value_out(aggregated, x))
+
+    def _value_out(aggregated, x):
+        merged = getattr(block, "merged_value_out", None)
+        if merged is not None:
+            # Tier 5.7 (2026-11-24): value maps, output map and layer scale as one export-time matrix (exact).
+            return aggregated.reshape(aggregated.shape[0], -1) @ merged.to(aggregated.dtype)
         update = torch.zeros_like(x)
         for head, value_layer in enumerate(block.value_proj):
             update = update + value_layer(aggregated[:, head])
         update = block.out_proj(update / heads)
         if block.layer_scale_attn is not None:
             update = update * block._attention_layer_scale()
-        return block._apply_scalar_ffn(x + update)
+        return update
 
     return forward
 
@@ -749,7 +750,8 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
                         fused_node_kernels: bool = False, tf32x3: bool = False,
                         generated_cg: bool = False, csr_edges: bool = False,
                         fused_node_chain: bool = False, generated_chain: bool = False,
-                        fused_attention: bool = False, symmetric_cg: bool = False) -> nn.Module:
+                        fused_attention: bool = False, symmetric_cg: bool = False,
+                        merged_value_out: bool = False) -> nn.Module:
     """Return a frozen TRACE copy with export-safe equivariant primitives.
 
     ``species``: the atomic numbers of the deployment's type map. When given, the ACE v2 density's radial weights are
@@ -846,6 +848,8 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
         raise ValueError("share_radial_basis needs the species fold and fold_attention (T2 and T3)")
     if spline_knots is not None and not share_radial_basis:
         raise ValueError("spline_knots needs species, fold_attention and share_radial_basis (T2, T3, T5)")
+    if merged_value_out and not (dense_node_maps and fold_attention):
+        raise ValueError("merged_value_out needs dense_node_maps and fold_attention")
     if fold_attention:
         from flashace.model import StrictLocalEquivariantAttentionBlock
 
@@ -889,6 +893,25 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
             raise ValueError("csr_edges needs fuse_edges")
         if fused_attention:
             raise ValueError("fused_attention needs fuse_edges")
+    if merged_value_out:
+        # Tier 5.7 (2026-11-24): update = [a_0 | a_1 | ...] @ M with M = [V_0; V_1; ...] @ W_out @ diag(s) / heads, built in
+        # float64 (exact up to summation order; the folded forward uses it when present).
+        from flashace.model import StrictLocalEquivariantAttentionBlock
+
+        for block in converted.modules():
+            if not isinstance(block, StrictLocalEquivariantAttentionBlock):
+                continue
+            values, out = list(block.value_proj), block.out_proj
+            if not (all(isinstance(v, DenseExportableLinear) for v in values) and isinstance(out, DenseExportableLinear)):
+                raise ValueError("merged_value_out needs dense value and output maps")
+            stacked = torch.cat([v.dense.double() for v in values], dim=0)
+            merged = stacked @ out.dense.double() / len(values)
+            if block.layer_scale_attn is not None:
+                scale = block._attention_layer_scale().double().reshape(-1)
+                if scale.numel() != merged.shape[1]:
+                    raise ValueError("merged_value_out: layer scale does not match the output width")
+                merged = merged * scale[None, :]
+            block.register_buffer("merged_value_out", merged.to(out.dense.dtype).contiguous())
     for parameter in converted.parameters():
         parameter.requires_grad_(False)
     return converted
