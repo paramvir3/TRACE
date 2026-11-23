@@ -1,0 +1,148 @@
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+[phy-tcm-pc10:2957293] Warning: could not find environment variable "LD_LIBRARY_PATH"
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Kokkos::OpenMP::initialize WARNING: OMP_PROC_BIND environment variable not set
+  In general, for best performance with OpenMP 4.0 or better set OMP_PROC_BIND=spread and OMP_PLACES=threads
+  For best performance with OpenMP 3.1 set OMP_PROC_BIND=true
+  For unit testing set OMP_PROC_BIND=false
+
+MPI detected: For OpenMP binding to work as intended, MPI ranks must be bound to exclusive CPU sets.
+
+LAMMPS (30 Sep 2026 - Update 1)
+KOKKOS mode with Kokkos version 5.2.1 is enabled
+  using double precision
+  using view layout = legacy
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:334)
+Kokkos::OpenMP::initialize WARNING: OMP_PROC_BIND environment variable not set
+  In general, for best performance with OpenMP 4.0 or better set OMP_PROC_BIND=spread and OMP_PLACES=threads
+  For best performance with OpenMP 3.1 set OMP_PROC_BIND=true
+  For unit testing set OMP_PROC_BIND=false
+
+MPI detected: For OpenMP binding to work as intended, MPI ranks must be bound to exclusive CPU sets.
+
+WARNING: Turning off GPU-aware MPI since it is not detected, use '-pk kokkos gpu/aware on' to override (src/KOKKOS/kokkos.cpp:427)
+  using 1 OpenMP thread(s) per MPI task
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  2 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.065 seconds
+Replication is creating a 1x1x1 = 1 times larger system...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  2 by 1 by 1 MPI processor grid
+  10240 atoms
+  replicate CPU = 0.010 seconds
+TRACE/AOT: /home/bp443/pa483/trace-speed/lammps_bench/pkg/d416_10k.pt2 on cuda:0  r_c=6  capacity: 18432 atoms, 217088 edges
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Your simulation uses code contributions which should be cited:
+- KOKKOS package: https://doi.org/10.1145/3731599.3767498
+The log file lists these citations in BibTeX format.
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 7, bins = 12 11 11
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace/aot/kk, perpetual
+      attributes: full, newton on, kokkos_device
+      pair build: full/bin/kk/device
+      stencil: full/bin/3d
+      bin: kk/device
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Per MPI rank memory allocation (min/avg/max) = 3.439 | 3.439 | 3.439 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0   400           -326446.84      529.39785     -325917.44      6004.8287    
+        30   379.07313     -326419.13      501.70126     -325917.43      6827.0466    
+Loop time of 0.296351 on 2 procs for 30 steps with 10240 atoms
+
+Performance: 17.493 ns/day, 1.372 hours/ns, 101.231 timesteps/s, 1.037 Matom-step/s
+99.1% CPU use with 2 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.26985    | 0.2699     | 0.26996    |   0.0 | 91.08
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.013998   | 0.014043   | 0.014087   |   0.0 |  4.74
+Output  | 0.00054768 | 0.0006263  | 0.00070492 |   0.0 |  0.21
+Modify  | 0.007144   | 0.007557   | 0.0079701  |   0.5 |  2.55
+Other   |            | 0.00422    |            |       |  1.42
+
+Nlocal:           5120 ave        5121 max        5119 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Nghost:         4606.5 ave        4615 max        4598 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Neighs:              0 ave           0 max           0 min
+Histogram: 2 0 0 0 0 0 0 0 0 0
+FullNghs:       146356 ave      146450 max      146262 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+
+Total # of neighbors = 292712
+Ave neighs/atom = 28.585156
+Neighbor list builds = 0
+Dangerous builds = 0
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Per MPI rank memory allocation (min/avg/max) = 3.439 | 3.439 | 3.439 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0   379.07313     -326419.13      501.70126     -325917.43      6827.0466    
+        50   402.27969     -326449.86      532.41501     -325917.44      7867.1454    
+       100   400.10385     -326446.98      529.5353      -325917.44      6402.3031    
+Loop time of 0.965051 on 2 procs for 100 steps with 10240 atoms
+
+Performance: 17.906 ns/day, 1.340 hours/ns, 103.621 timesteps/s, 1.061 Matom-step/s
+98.4% CPU use with 2 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.88294    | 0.8839     | 0.88487    |   0.1 | 91.59
+Neigh   | 0.0013628  | 0.0018597  | 0.0023566  |   1.2 |  0.19
+Comm    | 0.048602   | 0.049715   | 0.050829   |   0.5 |  5.15
+Output  | 0.0010981  | 0.0012037  | 0.0013092  |   0.3 |  0.12
+Modify  | 0.013084   | 0.015204   | 0.017323   |   1.7 |  1.58
+Other   |            | 0.01316    |            |       |  1.36
+
+Nlocal:           5120 ave        5121 max        5119 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Nghost:           4580 ave        4592 max        4568 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Neighs:              0 ave           0 max           0 min
+Histogram: 2 0 0 0 0 0 0 0 0 0
+FullNghs:       146042 ave      146058 max      146026 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+
+Total # of neighbors = 292084
+Ave neighs/atom = 28.523828
+Neighbor list builds = 2
+Dangerous builds = 0
+Total wall time: 0:00:02

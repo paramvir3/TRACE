@@ -1,0 +1,7 @@
+0
+r1 pkg10k loop=0.41142 apps:[] E0=-326446.84
+r1 pkg20k loop=0.825997 apps:[] E0=-326446.84
+r2 pkg10k loop=0.403766 apps:[] E0=-326446.84
+r2 pkg20k loop=0.827223 apps:[] E0=-326446.84
+r3 pkg10k loop=0.40564 apps:[] E0=-326446.84
+r3 pkg20k loop=0.826977 apps:[] E0=-326446.84
