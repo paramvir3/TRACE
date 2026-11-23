@@ -53,6 +53,42 @@ def path_specs(source):
     return specs
 
 
+def merge_self_product(spec: dict, tol: float = 1e-12) -> dict:
+    """Tier 5.1 (2026-11-24): the spec of B(A, A) with every mirror path pair merged (exact for equal inputs).
+
+    For identical inputs, path q = (i2, i1 -> io) builds the outer products of path p = (i1, i2 -> io) with the two
+    factors exchanged: sum C_q[j,i,k] W_q[v,u,w] A[u,i] A[v,j]... with C_q.permute(1, 0, 2) = r C_p (r is fixed by the
+    path weights and the 3j symmetry, (-1)^(l1+l2+l3) up to normalisation). So q is dropped and p's weights become
+    W_p + r W_q.permute(1, 0, 2). Paths with i1 == i2 stay. Only valid when the op is called with a is b; the caller
+    must enforce that (DenseExportableTensorProduct.mark_self_product)."""
+    if tuple(spec["input1_blocks"]) != tuple(spec["input2_blocks"]):
+        raise ValueError("merge_self_product needs a product whose two inputs have the same blocks")
+    by_key = {(s["i1"], s["i2"], s["io"]): s for s in spec["paths"]}
+    merged = []
+    for s in spec["paths"]:
+        i1, i2, io = s["i1"], s["i2"], s["io"]
+        if i1 > i2:
+            if (i2, i1, io) not in by_key:
+                raise ValueError("merge_self_product: a path has no mirror")
+            continue
+        if i1 == i2:
+            merged.append(dict(s))
+            continue
+        q = by_key.get((i2, i1, io))
+        if q is None:
+            raise ValueError("merge_self_product: a path has no mirror")
+        cp, cq = s["C"], q["C"].permute(1, 0, 2)
+        k = int(cp.abs().argmax())
+        r = float(cq.reshape(-1)[k] / cp.reshape(-1)[k])
+        if float((cq - r * cp).abs().max()) > tol * float(cp.abs().max()):
+            raise ValueError("merge_self_product: mirror Clebsch-Gordan blocks are not proportional")
+        out = dict(s)
+        out["W"] = s["W"] + r * q["W"].permute(1, 0, 2)
+        merged.append(out)
+    return {"input1_blocks": tuple(spec["input1_blocks"]), "input2_blocks": tuple(spec["input2_blocks"]),
+            "output_blocks": tuple(spec["output_blocks"]), "paths": merged}
+
+
 def _blocks(blocks):
     out, start = [], 0
     for mul, _, dim in blocks:

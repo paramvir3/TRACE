@@ -90,3 +90,48 @@ def test_generated_kernels_in_the_program_and_its_package(tmp_path):
     compiled = load_aot_force_program(package, device_index=0)(*inputs)
     for name, p, e in zip(("energy", "forces", "virial"), compiled, produced):
         assert float((p - e).abs().max()) <= 1e-5 * max(1.0, float(e.abs().max())), name
+
+
+def test_symmetric_self_product_kernel_matches_the_generated_kernel():
+    """Tier 5.1 (2026-11-24), pre-registered: the merged kernel on B(A, A) equals the unmerged generated kernel to
+    float32 round-off (1e-6 relative output, 1e-5 gradient), and the whole force program and its package match."""
+    from transformers_ace.aot import make_aot_compatible
+
+    def first(sym):
+        return make_aot_compatible(_model().float().cuda(), dense_node_maps=True, generated_cg=True,
+                                   symmetric_cg=sym).eval().ace.contractions[0]
+
+    plain, sym = first(False), first(True)
+    assert sym.self_product and not plain.self_product
+    torch.manual_seed(7)
+    a = torch.randn(5003, plain.d1, device="cuda", requires_grad=True)
+    grad = torch.randn(a.shape[0], plain.table_t.shape[0], device="cuda")
+    o1 = plain(a, a)
+    (g1,) = torch.autograd.grad((o1 * grad).sum(), (a,))
+    o2 = sym(a, a)
+    (g2,) = torch.autograd.grad((o2 * grad).sum(), (a,))
+    print("symmetric vs generated (out, grad):", _rel(o2, o1), _rel(g2, g1))
+    assert _rel(o2, o1) <= 1e-6 and _rel(g2, g1) <= 1e-5
+
+
+def test_symmetric_cg_in_the_program_and_its_package(tmp_path):
+    from test_aot_fused_edges import BASE, _inputs
+    from transformers_ace.aot import compile_aot_force_program, load_aot_force_program, make_aot_compatible
+    from transformers_ace.deploy import LAMMPSAOTForceModel, LAMMPSEnergyModel
+
+    model = _model().float().cuda()
+    inputs = tuple(t.float().cuda() if t.is_floating_point() else t.cuda() for t in _inputs())
+
+    def program(**kw):
+        return LAMMPSAOTForceModel(LAMMPSEnergyModel(make_aot_compatible(model, dense_node_maps=True, generated_cg=True,
+                                                                         **BASE, **kw).eval(),
+                                                     local_rows=6).cuda().eval())
+
+    sym, plain = program(symmetric_cg=True, fused_node_chain=True), program(fused_node_chain=True)
+    expected, produced = plain(*inputs), sym(*inputs)
+    for name, p, e in zip(("energy", "forces", "virial"), produced, expected):
+        assert float((p - e).abs().max()) <= 1e-5 * max(1.0, float(e.abs().max())), name
+    package = compile_aot_force_program(sym, inputs, tmp_path / "sym.pt2")
+    compiled = load_aot_force_program(package, device_index=0)(*inputs)
+    for name, p, e in zip(("energy", "forces", "virial"), compiled, produced):
+        assert float((p - e).abs().max()) <= 1e-5 * max(1.0, float(e.abs().max())), name

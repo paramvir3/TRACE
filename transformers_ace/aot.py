@@ -241,6 +241,18 @@ class DenseExportableTensorProduct(nn.Module):
 
     uses_triton = False
     generated = False
+    self_product = False
+
+    def mark_self_product(self) -> None:
+        """Tier 5.1 (2026-11-24): this product is only ever called as B(A, A). The generated kernel then uses the
+        merged spec (cg_codegen.merge_self_product: mirror paths folded, 11 -> 8 paths for 16x0e+8x1o+4x2e), and
+        forward refuses two different tensors, the case where the merge would be wrong. Exact for equal inputs."""
+        from transformers_ace.cg_codegen import merge_self_product
+
+        if self.d1 != self.d2:
+            raise ValueError("mark_self_product needs equal input dimensions")
+        self.codegen = merge_self_product(self.codegen)
+        self.self_product = True
 
     def use_generated_kernel(self, tf32x3: bool = False) -> None:
         """Tier 4.4b: evaluate on CUDA with a generated, factorised Triton kernel (transformers_ace.cg_codegen):
@@ -269,6 +281,8 @@ class DenseExportableTensorProduct(nn.Module):
         self.d3, self.tf32x3, self.uses_triton = d3, bool(tf32x3), True
 
     def forward(self, first: torch.Tensor, second: torch.Tensor, weights=None) -> torch.Tensor:
+        if self.self_product and first is not second:
+            raise ValueError("this product is marked as a self-product B(A, A); it was called with two different tensors")
         if self.generated and first.is_cuda:
             from transformers_ace.cg_codegen import op_for
 
@@ -735,7 +749,7 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
                         fused_node_kernels: bool = False, tf32x3: bool = False,
                         generated_cg: bool = False, csr_edges: bool = False,
                         fused_node_chain: bool = False, generated_chain: bool = False,
-                        fused_attention: bool = False) -> nn.Module:
+                        fused_attention: bool = False, symmetric_cg: bool = False) -> nn.Module:
     """Return a frozen TRACE copy with export-safe equivariant primitives.
 
     ``species``: the atomic numbers of the deployment's type map. When given, the ACE v2 density's radial weights are
@@ -788,6 +802,20 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
         for module in converted.modules():
             if isinstance(module, DenseExportableTensorProduct):
                 module.use_fused_kernel(tf32x3=tf32x3)
+    if symmetric_cg:
+        # Tier 5.1 (2026-11-24): the first contraction of the v2/v3 descriptor is B(A, A) (ACEV2Descriptor._node_output:
+        # contractions[0](density, density)); merge its mirror paths. Exact; the module refuses unequal inputs.
+        from flashace.physics import ACEV2Descriptor, ACEV3TokenDescriptor
+
+        if not dense_node_maps or fused_node_kernels or generated_chain:
+            raise ValueError("symmetric_cg needs dense_node_maps and excludes fused_node_kernels and generated_chain")
+        if type(getattr(converted, "ace", None)) not in (ACEV2Descriptor, ACEV3TokenDescriptor):
+            raise ValueError("symmetric_cg is implemented for the ACEV2Descriptor / ACEV3TokenDescriptor only")
+        if len(converted.ace.contractions):
+            first = converted.ace.contractions[0]
+            if not isinstance(first, DenseExportableTensorProduct):
+                raise ValueError("symmetric_cg: the first contraction is not a dense shared-weight product")
+            first.mark_self_product()
     if generated_cg:
         if not dense_node_maps or fused_node_kernels:
             raise ValueError("generated_cg needs dense_node_maps and excludes fused_node_kernels")
