@@ -1,0 +1,41 @@
+08:30:47 GPU empty, start
+08:34:02 exports done
+  verify energy  max |delta| = 0.000e+00 eV   [ok]
+  verify forces  max |delta| = 2.384e-07 eV/A   [ok]
+  verify virial  max |delta| = 4.768e-07 eV   [ok]
+  verify energy  max |delta| = 5.960e-08 eV   [ok]
+  verify forces  max |delta| = 4.470e-08 eV/A   [ok]
+  verify virial  max |delta| = 1.490e-07 eV   [ok]
+08:34:16 prof50 cs10k loop=0.436137 apps:[]
+08:34:29 prof50 water loop=1.02756 apps:[]
+rep1 cs10k cur 0.403631 E0=-326446.84 apps:[] load:1.62
+FAIL s51 cs10k
+rep1 cs10k s51  E0= apps:[] load:1.62
+rep1 cs20k cur 0.787068 E0=-652893.68 apps:[] load:1.57
+FAIL s51 cs20k
+rep1 cs20k s51  E0= apps:[] load:1.57
+rep1 water cur 1.03081 E0=-4818.1392 apps:[] load:1.53
+rep1 water s51 0.99778 E0=-4818.1387 apps:[] load:1.57
+rep2 cs10k cur 0.403848 E0=-326446.84 apps:[] load:1.57
+FAIL s51 cs10k
+rep2 cs10k s51  E0= apps:[] load:1.52
+rep2 cs20k cur 0.786887 E0=-652893.68 apps:[] load:1.52
+FAIL s51 cs20k
+rep2 cs20k s51  E0= apps:[] load:1.48
+rep2 water cur 1.01151 E0=-4818.1387 apps:[] load:1.48
+rep2 water s51 0.998399 E0=-4818.1391 apps:[] load:1.44
+rep3 cs10k cur 0.403428 E0=-326446.84 apps:[] load:1.40
+FAIL s51 cs10k
+rep3 cs10k s51  E0= apps:[] load:1.40
+rep3 cs20k cur 0.787068 E0=-652893.68 apps:[] load:1.45
+FAIL s51 cs20k
+rep3 cs20k s51  E0= apps:[] load:1.45
+rep3 water cur 1.01179 E0=-4818.1387 apps:[] load:1.50
+rep3 water s51 0.998659 E0=-4818.139 apps:[] load:1.46
+energy  relative max |A - B| = 1.32e-11
+forces  relative max |A - B| = 2.84e-07
+virial  relative max |A - B| = 2.42e-09
+energy  relative max |A - B| = 3.34e-09
+forces  relative max |A - B| = 5.67e-07
+virial  relative max |A - B| = 1.34e-07
+ALLDONE

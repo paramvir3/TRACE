@@ -1,0 +1,11 @@
+Loading Transformers-ACE from /private/tmp/claude-501/-Users-paramvir-Documents-Claude-TRACE/6796c997-a341-4400-9b8a-34045e7ec99f/scratchpad/acc/model_h100.pt on cpu...
+checkpoint /private/tmp/claude-501/-Users-paramvir-Documents-Claude-TRACE/6796c997-a341-4400-9b8a-34045e7ec99f/scratchpad/acc/model_h100.pt  r_max 6.0  species [55, 82, 53]  knots [1024, 2048]
+cspbi3_640: 640 local atoms, 12288 edges, min pair 3.043 A
+   knots  1024: |dE| 3.94e-11 eV/atom   max |dF| 9.29e-08 eV/A (max |F| 0.36)   virial 7.31e-07 rel   PASS
+   knots  2048: |dE| 2.43e-12 eV/atom   max |dF| 1.21e-08 eV/A (max |F| 0.36)   virial 5.13e-08 rel   PASS
+   force error ratio 1024 -> 2048 knots: 7.7 (h^4 expects 16.0)
+cspbi3_10240: 10240 local atoms, 195310 edges, min pair 2.802 A
+   knots  1024: |dE| 8.25e-12 eV/atom   max |dF| 2.30e-07 eV/A (max |F| 1.68)   virial 7.44e-09 rel   PASS
+   knots  2048: |dE| 5.29e-13 eV/atom   max |dF| 2.55e-08 eV/A (max |F| 1.68)   virial 1.06e-09 rel   PASS
+   force error ratio 1024 -> 2048 knots: 9.0 (h^4 expects 16.0)
+ALL PASS

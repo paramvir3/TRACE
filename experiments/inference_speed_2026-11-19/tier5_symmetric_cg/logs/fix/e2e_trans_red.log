@@ -1,0 +1,7 @@
+== kk_s51
+  frame0_12at: |dE| 2.46e-06 eV/atom  max |dF| 4.42e-04 eV/A (max |F| 1.92)  pressure 2.36e-04 rel (opposite sign would give 2.0e+00)  FAIL
+  frame1_3at: |dE| 7.58e-06 eV/atom  max |dF| 1.41e-04 eV/A (max |F| 4.82)  pressure 1.35e-05 rel (opposite sign would give 2.0e+00)  FAIL
+== cpu_s51
+  frame0_12at: |dE| 2.46e-06 eV/atom  max |dF| 4.42e-04 eV/A (max |F| 1.92)  pressure 2.36e-04 rel (opposite sign would give 2.0e+00)  FAIL
+  frame1_3at: |dE| 7.58e-06 eV/atom  max |dF| 1.41e-04 eV/A (max |F| 4.82)  pressure 1.35e-05 rel (opposite sign would give 2.0e+00)  FAIL
+SOME FAILED

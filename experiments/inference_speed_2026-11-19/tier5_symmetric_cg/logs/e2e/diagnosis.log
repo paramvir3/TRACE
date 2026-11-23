@@ -1,0 +1,16 @@
+# Output of tier5_symmetric_cg/model_vs_export.py (frame393_768at), copied from the terminal (2026-11-24):
+knots None: |dE| 1.77e-09 eV/atom  max |dF| 1.89e-05 eV/A at atom 408 (Z=8, |F|=0.53)  rms dF 1.4e-06
+knots 1024: |dE| 1.14e-09 eV/atom  max |dF| 2.00e-05 eV/A at atom 408 (Z=8, |F|=0.53)  rms dF 1.5e-06
+# Output of tier5_symmetric_cg/lammps_like_f32.py against LAMMPS's kk_cur dumps, copied from the terminal:
+== frame393_768at
+exact model on LAMMPS-like float32 inputs vs LAMMPS dump:  max |dF| 7.04e-06 eV/A
+exact model on LAMMPS-like float32 inputs vs calculator:   max |dF| 1.22e-04 eV/A
+LAMMPS dump vs calculator:                                 max |dF| 1.23e-04 eV/A
+== frame55_768at
+exact model on LAMMPS-like float32 inputs vs LAMMPS dump:  max |dF| 4.29e-06 eV/A
+exact model on LAMMPS-like float32 inputs vs calculator:   max |dF| 8.64e-05 eV/A
+LAMMPS dump vs calculator:                                 max |dF| 8.64e-05 eV/A
+== frame266_12at
+exact model on LAMMPS-like float32 inputs vs LAMMPS dump:  max |dF| 2.71e-06 eV/A
+exact model on LAMMPS-like float32 inputs vs calculator:   max |dF| 7.16e-05 eV/A
+LAMMPS dump vs calculator:                                 max |dF| 7.35e-05 eV/A

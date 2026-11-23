@@ -67,11 +67,17 @@ to contract first, whichever is cheaper. This is a re-association: exact up to s
 
 ### 5.3 Close the host-side gaps in the MD step (exact) - only if 5.0 shows them
 
+**Outcome (2026-11-24): dropped. 5.0 measured about 0.05 ms per step between model calls.**
+
 If 5.0 shows the GPU idle between model calls, move the remaining host work onto the device or overlap it. That
 work is the edge filter's `nonzero()` synchronisation, the host-side neighbour check and the D2H copies. The upper
 bound on the gain is the idle time measured in 5.0.
 
 ### 5.4 Pair-symmetric edge evaluation (exact) - NEW-TO-TRACE, mainly for water
+
+**Outcome (2026-11-24): prototyped and dropped. The paired forward was 1.69x slower on water and 1.16-1.19x on
+CsPbI3, because of the second end's per-edge atomics (`tier5_symmetric_cg/README.md`). The text below is the
+plan as written.**
 
 Edge j -> i and edge i -> j share |r|, the radial-spline knot interval and Y_l up to the sign (-1)^l
 (ESTABLISHED: parity of the real spherical harmonics). The density edge feature depends only on the sender's species

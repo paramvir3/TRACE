@@ -1,0 +1,46 @@
+edges 195310, local-sender 178350, pairs 89175, mirrors found 89175, max |v1 + v2| 0.00e+00
+mixed-species pairs 0.572; single (ghost-sender) edges 16960
+W=1  current kernel (package launch): 0.279 ms  ['0.304', '0.298', '0.279', '0.278', '0.278']
+W=1  pair ENDS=0 BLOCK=16 warps=1: 0.530 ms  (ratio 1.901, max rel diff 2.8e-07)
+W=1  pair ENDS=0 BLOCK=16 warps=2: 0.364 ms  (ratio 1.307, max rel diff 2.8e-07)
+W=1  pair ENDS=0 BLOCK=16 warps=4: 0.333 ms  (ratio 1.194, max rel diff 2.8e-07)
+W=1  pair ENDS=0 BLOCK=32 warps=1: 0.672 ms  (ratio 2.410, max rel diff 2.1e-07)
+W=1  pair ENDS=0 BLOCK=32 warps=2: 0.531 ms  (ratio 1.904, max rel diff 2.8e-07)
+W=1  pair ENDS=0 BLOCK=32 warps=4: 0.370 ms  (ratio 1.325, max rel diff 2.8e-07)
+W=1  pair ENDS=0 BLOCK=64 warps=1: 0.722 ms  (ratio 2.589, max rel diff 2.8e-07)
+W=1  pair ENDS=0 BLOCK=64 warps=2: 0.664 ms  (ratio 2.380, max rel diff 2.8e-07)
+W=1  pair ENDS=0 BLOCK=64 warps=4: 0.531 ms  (ratio 1.902, max rel diff 2.8e-07)
+W=1  pair ENDS=1 BLOCK=16 warps=1: 0.711 ms  (ratio 2.549, max rel diff 2.1e-07)
+W=1  pair ENDS=1 BLOCK=16 warps=2: 0.549 ms  (ratio 1.969, max rel diff 2.1e-07)
+W=1  pair ENDS=1 BLOCK=16 warps=4: 0.518 ms  (ratio 1.858, max rel diff 2.1e-07)
+W=1  pair ENDS=1 BLOCK=32 warps=1: 0.675 ms  (ratio 2.421, max rel diff 2.1e-07)
+W=1  pair ENDS=1 BLOCK=32 warps=2: 0.746 ms  (ratio 2.676, max rel diff 2.8e-07)
+W=1  pair ENDS=1 BLOCK=32 warps=4: 0.598 ms  (ratio 2.143, max rel diff 2.8e-07)
+W=1  pair ENDS=1 BLOCK=64 warps=1: 1.606 ms  (ratio 5.760, max rel diff 2.8e-07)
+W=1  pair ENDS=1 BLOCK=64 warps=2: 0.706 ms  (ratio 2.531, max rel diff 2.8e-07)
+W=1  pair ENDS=1 BLOCK=64 warps=4: 0.739 ms  (ratio 2.649, max rel diff 2.8e-07)
+W=1  DIAG pair kernel alone (BLOCK 16, warps 4): correct 0.204 ms, j-end to grouped row i 0.205 ms
+W=1  DIAG pair kernel alone (BLOCK 16, warps 4): correct 0.204 ms, no j-end 0.113 ms
+W=1  BEST pair 0.333 ms (ENDS=0, BLOCK=16, warps=4) vs current 0.279 ms: ratio 1.194  (pre-registered: <= 0.85 to build)
+W=2  current kernel (package launch): 0.457 ms  ['0.457', '0.457', '0.457', '0.457', '0.456']
+W=2  pair ENDS=0 BLOCK=16 warps=1: 1.190 ms  (ratio 2.605, max rel diff 2.0e-07)
+W=2  pair ENDS=0 BLOCK=16 warps=2: 0.687 ms  (ratio 1.505, max rel diff 2.0e-07)
+W=2  pair ENDS=0 BLOCK=16 warps=4: 0.531 ms  (ratio 1.162, max rel diff 2.0e-07)
+W=2  pair ENDS=0 BLOCK=32 warps=1: 1.182 ms  (ratio 2.588, max rel diff 2.0e-07)
+W=2  pair ENDS=0 BLOCK=32 warps=2: 1.173 ms  (ratio 2.568, max rel diff 2.0e-07)
+W=2  pair ENDS=0 BLOCK=32 warps=4: 0.694 ms  (ratio 1.520, max rel diff 2.0e-07)
+W=2  pair ENDS=0 BLOCK=64 warps=1: 1.811 ms  (ratio 3.965, max rel diff 2.0e-07)
+W=2  pair ENDS=0 BLOCK=64 warps=2: 1.164 ms  (ratio 2.549, max rel diff 2.0e-07)
+W=2  pair ENDS=0 BLOCK=64 warps=4: 1.120 ms  (ratio 2.453, max rel diff 2.0e-07)
+W=2  pair ENDS=1 BLOCK=16 warps=1: 1.122 ms  (ratio 2.458, max rel diff 2.0e-07)
+W=2  pair ENDS=1 BLOCK=16 warps=2: 1.125 ms  (ratio 2.465, max rel diff 2.0e-07)
+W=2  pair ENDS=1 BLOCK=16 warps=4: 0.817 ms  (ratio 1.790, max rel diff 2.0e-07)
+W=2  pair ENDS=1 BLOCK=32 warps=1: 1.232 ms  (ratio 2.697, max rel diff 2.0e-07)
+W=2  pair ENDS=1 BLOCK=32 warps=2: 1.243 ms  (ratio 2.722, max rel diff 2.0e-07)
+W=2  pair ENDS=1 BLOCK=32 warps=4: 1.268 ms  (ratio 2.777, max rel diff 2.0e-07)
+W=2  pair ENDS=1 BLOCK=64 warps=1: 2.908 ms  (ratio 6.368, max rel diff 2.0e-07)
+W=2  pair ENDS=1 BLOCK=64 warps=2: 1.303 ms  (ratio 2.853, max rel diff 2.0e-07)
+W=2  pair ENDS=1 BLOCK=64 warps=4: 1.270 ms  (ratio 2.782, max rel diff 2.0e-07)
+W=2  DIAG pair kernel alone (BLOCK 16, warps 4): correct 0.402 ms, j-end to grouped row i 0.383 ms
+W=2  DIAG pair kernel alone (BLOCK 16, warps 4): correct 0.403 ms, no j-end 0.120 ms
+W=2  BEST pair 0.531 ms (ENDS=0, BLOCK=16, warps=4) vs current 0.457 ms: ratio 1.162  (pre-registered: <= 0.85 to build)

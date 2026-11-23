@@ -1,0 +1,50 @@
+######## e2e_cs_CPI (reference on float32-rounded positions)
+== kk_cur
+  data: |dE| 1.08e-06 eV/atom  max |dF| 2.67e-06 eV/A (max |F| 0.12)  pressure 8.98e-06 rel (opposite sign would give 2.0e+00)  PASS
+== kk_s51
+  data: |dE| 1.09e-06 eV/atom  max |dF| 2.81e-06 eV/A (max |F| 0.12)  pressure 9.16e-06 rel (opposite sign would give 2.0e+00)  PASS
+== cpu_cur
+  data: |dE| 1.09e-06 eV/atom  max |dF| 2.70e-06 eV/A (max |F| 0.12)  pressure 9.04e-06 rel (opposite sign would give 2.0e+00)  PASS
+== cpu_s51
+  data: |dE| 1.08e-06 eV/atom  max |dF| 2.89e-06 eV/A (max |F| 0.12)  pressure 8.98e-06 rel (opposite sign would give 2.0e+00)  PASS
+ALL PASS
+######## e2e_cs_CPIrattled (reference on float32-rounded positions)
+== kk_cur
+  data: |dE| 9.64e-07 eV/atom  max |dF| 5.41e-06 eV/A (max |F| 2.08)  pressure 3.73e-06 rel (opposite sign would give 2.0e+00)  PASS
+== kk_s51
+  data: |dE| 9.62e-07 eV/atom  max |dF| 5.30e-06 eV/A (max |F| 2.08)  pressure 3.73e-06 rel (opposite sign would give 2.0e+00)  PASS
+== cpu_cur
+  data: |dE| 9.62e-07 eV/atom  max |dF| 5.53e-06 eV/A (max |F| 2.08)  pressure 3.66e-06 rel (opposite sign would give 2.0e+00)  PASS
+== cpu_s51
+  data: |dE| 9.63e-07 eV/atom  max |dF| 5.55e-06 eV/A (max |F| 2.08)  pressure 3.66e-06 rel (opposite sign would give 2.0e+00)  PASS
+ALL PASS
+######## e2e_water (reference on float32-rounded positions)
+== kk_cur
+  frame55_768at: |dE| 5.83e-08 eV/atom  max |dF| 8.68e-05 eV/A (max |F| 2.62)  pressure 2.96e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame150_768at: |dE| 1.93e-08 eV/atom  max |dF| 7.57e-05 eV/A (max |F| 5.25)  pressure 1.73e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame393_768at: |dE| 5.89e-09 eV/atom  max |dF| 1.39e-04 eV/A (max |F| 6.07)  pressure 1.45e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame345_1536at: |dE| 5.17e-08 eV/atom  max |dF| 2.25e-05 eV/A (max |F| 4.28)  pressure 5.78e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame266_12at: |dE| 2.05e-08 eV/atom  max |dF| 6.97e-05 eV/A (max |F| 1.92)  pressure 1.93e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame207_3at: |dE| 9.93e-07 eV/atom  max |dF| 6.36e-05 eV/A (max |F| 4.82)  pressure 6.26e-06 rel (opposite sign would give 2.0e+00)  PASS
+== kk_s51
+  frame55_768at: |dE| 6.37e-08 eV/atom  max |dF| 8.64e-05 eV/A (max |F| 2.62)  pressure 2.96e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame150_768at: |dE| 2.61e-08 eV/atom  max |dF| 7.55e-05 eV/A (max |F| 5.25)  pressure 1.73e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame393_768at: |dE| 3.01e-09 eV/atom  max |dF| 1.39e-04 eV/A (max |F| 6.07)  pressure 1.45e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame345_1536at: |dE| 5.51e-08 eV/atom  max |dF| 2.27e-05 eV/A (max |F| 4.28)  pressure 6.13e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame266_12at: |dE| 9.28e-09 eV/atom  max |dF| 6.97e-05 eV/A (max |F| 1.92)  pressure 1.92e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame207_3at: |dE| 9.93e-07 eV/atom  max |dF| 6.38e-05 eV/A (max |F| 4.82)  pressure 6.26e-06 rel (opposite sign would give 2.0e+00)  PASS
+== cpu_cur
+  frame55_768at: |dE| 6.58e-08 eV/atom  max |dF| 8.66e-05 eV/A (max |F| 2.62)  pressure 3.00e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame150_768at: |dE| 2.49e-08 eV/atom  max |dF| 7.60e-05 eV/A (max |F| 5.25)  pressure 1.64e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame393_768at: |dE| 5.56e-09 eV/atom  max |dF| 1.39e-04 eV/A (max |F| 6.07)  pressure 1.46e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame345_1536at: |dE| 5.69e-08 eV/atom  max |dF| 2.30e-05 eV/A (max |F| 4.28)  pressure 5.99e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame266_12at: |dE| 2.05e-08 eV/atom  max |dF| 6.97e-05 eV/A (max |F| 1.92)  pressure 1.92e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame207_3at: |dE| 9.93e-07 eV/atom  max |dF| 6.36e-05 eV/A (max |F| 4.82)  pressure 6.26e-06 rel (opposite sign would give 2.0e+00)  PASS
+== cpu_s51
+  frame55_768at: |dE| 6.43e-08 eV/atom  max |dF| 8.65e-05 eV/A (max |F| 2.62)  pressure 2.98e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame150_768at: |dE| 2.22e-08 eV/atom  max |dF| 7.57e-05 eV/A (max |F| 5.25)  pressure 1.73e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame393_768at: |dE| 8.51e-09 eV/atom  max |dF| 1.39e-04 eV/A (max |F| 6.07)  pressure 1.48e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame345_1536at: |dE| 5.59e-08 eV/atom  max |dF| 2.23e-05 eV/A (max |F| 4.28)  pressure 6.37e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame266_12at: |dE| 1.18e-08 eV/atom  max |dF| 6.97e-05 eV/A (max |F| 1.92)  pressure 1.93e-05 rel (opposite sign would give 2.0e+00)  FAIL
+  frame207_3at: |dE| 9.93e-07 eV/atom  max |dF| 6.38e-05 eV/A (max |F| 4.82)  pressure 6.26e-06 rel (opposite sign would give 2.0e+00)  PASS
+SOME FAILED

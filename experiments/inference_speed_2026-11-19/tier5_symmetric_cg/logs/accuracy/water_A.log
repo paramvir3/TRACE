@@ -1,0 +1,27 @@
+Loading Transformers-ACE from /private/tmp/claude-501/-Users-paramvir-Documents-Claude-TRACE/11aa0259-b8a2-412e-9c6c-50567e7b5c7e/scratchpad/water/water_ccsd_june_projected.pt on cpu...
+checkpoint /private/tmp/claude-501/-Users-paramvir-Documents-Claude-TRACE/11aa0259-b8a2-412e-9c6c-50567e7b5c7e/scratchpad/water/water_ccsd_june_projected.pt  r_max 6.0  species [1, 8]  knots [1024, 2048]
+train_frame55_768at: 768 local atoms, 65244 edges, min pair 0.925 A
+   knots  1024: |dE| 5.32e-10 eV/atom   max |dF| 1.85e-06 eV/A (max |F| 2.58)   virial 4.45e-07 rel   PASS
+   knots  2048: |dE| 3.35e-11 eV/atom   max |dF| 2.16e-07 eV/A (max |F| 2.58)   virial 5.95e-08 rel   PASS
+   force error ratio 1024 -> 2048 knots: 8.6 (h^4 expects 16.0)
+train_frame150_768at: 768 local atoms, 64936 edges, min pair 0.874 A
+   knots  1024: |dE| 4.10e-10 eV/atom   max |dF| 1.96e-06 eV/A (max |F| 5.22)   virial 3.88e-08 rel   PASS
+   knots  2048: |dE| 2.72e-11 eV/atom   max |dF| 2.57e-07 eV/A (max |F| 5.22)   virial 8.84e-09 rel   PASS
+   force error ratio 1024 -> 2048 knots: 7.6 (h^4 expects 16.0)
+train_frame393_768at: 768 local atoms, 64562 edges, min pair 0.860 A
+   knots  1024: |dE| 6.36e-10 eV/atom   max |dF| 2.48e-06 eV/A (max |F| 6.07)   virial 3.56e-07 rel   PASS
+   knots  2048: |dE| 4.18e-11 eV/atom   max |dF| 2.68e-07 eV/A (max |F| 6.07)   virial 4.01e-08 rel   PASS
+   force error ratio 1024 -> 2048 knots: 9.3 (h^4 expects 16.0)
+train_frame345_1536at: 1536 local atoms, 131754 edges, min pair 0.905 A
+   knots  1024: |dE| 5.93e-10 eV/atom   max |dF| 1.93e-06 eV/A (max |F| 4.14)   virial 2.72e-07 rel   PASS
+   knots  2048: |dE| 3.69e-11 eV/atom   max |dF| 2.40e-07 eV/A (max |F| 4.14)   virial 2.83e-08 rel   PASS
+   force error ratio 1024 -> 2048 knots: 8.0 (h^4 expects 16.0)
+train_frame266_12at: 12 local atoms, 128 edges, min pair 0.931 A
+   knots  1024: |dE| 9.51e-10 eV/atom   max |dF| 1.63e-06 eV/A (max |F| 1.92)   virial 4.30e-07 rel   PASS
+   knots  2048: |dE| 5.66e-11 eV/atom   max |dF| 1.79e-07 eV/A (max |F| 1.92)   virial 5.40e-08 rel   PASS
+   force error ratio 1024 -> 2048 knots: 9.1 (h^4 expects 16.0)
+train_frame207_3at: 3 local atoms, 6 edges, min pair 0.993 A
+   knots  1024: |dE| 2.32e-10 eV/atom   max |dF| 1.51e-06 eV/A (max |F| 4.82)   virial 1.50e-07 rel   PASS
+   knots  2048: |dE| 1.89e-11 eV/atom   max |dF| 3.71e-08 eV/A (max |F| 4.82)   virial 6.84e-09 rel   PASS
+   force error ratio 1024 -> 2048 knots: 40.8 (h^4 expects 16.0)
+ALL PASS

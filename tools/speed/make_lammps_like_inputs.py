@@ -48,6 +48,7 @@ def build(data: str, replicate=(1, 1, 1), r_cut: float = 6.0, skin: float = 1.0,
         "edge_shift": torch.zeros((int(keep.sum()), 3), dtype=torch.float32),
         "strain": torch.zeros(6, dtype=torch.float32),
         "local_mask": torch.cat([torch.ones(n), torch.zeros(len(ghost_keys))]).to(torch.float32),
+        "ghost_owner": torch.tensor([jj for jj, _ in ghost_keys], dtype=torch.long),
         "meta": {"data": data, "replicate": list(replicate), "n_local": n, "n_ghost": len(ghost_keys),
                  "n_edges": int(keep.sum()), "edges_per_atom": float(keep.sum()) / n, "r_cut": r_cut, "skin": skin},
     }

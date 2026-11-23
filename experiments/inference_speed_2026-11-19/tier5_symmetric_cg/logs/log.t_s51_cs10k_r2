@@ -1,0 +1,55 @@
+LAMMPS (30 Sep 2026 - Update 1)
+KOKKOS mode with Kokkos version 5.2.1 is enabled
+  using double precision
+  using view layout = legacy
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:334)
+  using 1 OpenMP thread(s) per MPI task
+package kokkos
+package kokkos newton on neigh half
+# Head-to-head, CsPbI3 NVE (same protocol as tests/run_lammps/benchmark_aot/in.scale). -var ps / pc set the pair style.
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          on
+boundary        p p p
+read_data       ../data.NVT
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.062 seconds
+replicate       ${rx} 1 1
+replicate       1 1 1
+Replication is creating a 1x1x1 = 1 times larger system...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  10240 atoms
+  replicate CPU = 0.004 seconds
+mass            1 132.905
+mass            2 204.199
+mass            3 126.900
+pair_style      ${ps}
+pair_style      transformers_ace/aot
+pair_coeff      * * ${model} Cs Pb I
+pair_coeff      * * /home/bp443/pa483/tmp/t5/s51_cs10k.pt2 Cs Pb I
+ERROR: Could not load TRACE AOTI package: /home/bp443/pa483/tmp/t5/s51_cs10k.pt2 (Failed to initialize zip archive: file open failed
+Exception raised from RAIIMinizArchive at /pytorch/torch/csrc/inductor/aoti_package/model_package_loader.cpp:485 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x9d (0x7c043b57205d in /home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/lib/libc10.so)
+frame #1: c10::detail::torchCheckFail(char const*, char const*, unsigned int, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) + 0xc3 (0x7c043b5066fd in /home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/lib/libc10.so)
+frame #2: <unknown function> + 0x5ea3be4 (0x7c042ba10be4 in /home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #3: torch::inductor::AOTIModelPackageLoader::AOTIModelPackageLoader(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bool, unsigned long, signed char) + 0xac (0x7c042ba0d11c in /home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #4: <unknown function> + 0xc29798 (0x5cd2c78db798 in /home/bp443/pa483/lammps-trace/build-kk-aot/lmp)
+frame #5: <unknown function> + 0xc2b6f1 (0x5cd2c78dd6f1 in /home/bp443/pa483/lammps-trace/build-kk-aot/lmp)
+frame #6: <unknown function> + 0x2f1ce4 (0x5cd2c6fa3ce4 in /home/bp443/pa483/lammps-trace/build-kk-aot/lmp)
+frame #7: <unknown function> + 0x2f71a7 (0x5cd2c6fa91a7 in /home/bp443/pa483/lammps-trace/build-kk-aot/lmp)
+frame #8: <unknown function> + 0x2f74ff (0x5cd2c6fa94ff in /home/bp443/pa483/lammps-trace/build-kk-aot/lmp)
+frame #9: <unknown function> + 0x2449b1 (0x5cd2c6ef69b1 in /home/bp443/pa483/lammps-trace/build-kk-aot/lmp)
+frame #10: <unknown function> + 0x2a1ca (0x7c03efa2a1ca in /lib/x86_64-linux-gnu/libc.so.6)
+frame #11: __libc_start_main + 0x8b (0x7c03efa2a28b in /lib/x86_64-linux-gnu/libc.so.6)
+frame #12: <unknown function> + 0x2ea895 (0x5cd2c6f9c895 in /home/bp443/pa483/lammps-trace/build-kk-aot/lmp)
+) (src/pair_transformers_ace_aot.cpp:151)
+Last input line: pair_coeff * * ${model} Cs Pb I
