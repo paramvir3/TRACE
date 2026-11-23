@@ -101,6 +101,9 @@ Reading the numbers:
 - It falls about 3x when dt is halved (187 to 61) while the fluctuation falls 4.6x. Both scale with dt like the
   integrator's error, which is the expected behaviour for O-H stretches (period about 9 fs) at 0.5 fs. A round-off
   drift would not shrink with dt.
+- **Correction (2026-11-24):** two reruns of the same 0.5 fs Kokkos run gave +444 +- 168 (seed 1428) and +503 +- 151
+  (seed 2718), so the +187 above is the low end of the run-to-run spread. The "falls about 3x" below rests on that
+  one low run and is not established (`../tier5_symmetric_cg/README.md`, section D).
 - 10 ps is short. The SEs are 30-75% of the drifts, so the dt scaling of the drift is indicative only. The
   fluctuation ratio, the pre-registered test, is well resolved.
 - The temperature settles at about 266 K from a 300 K start: kinetic energy moves into the potential energy of

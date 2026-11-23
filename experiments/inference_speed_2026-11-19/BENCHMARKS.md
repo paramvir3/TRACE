@@ -11,7 +11,8 @@ directory that holds its logs, scripts and pass criteria, which were written dow
 | Total energy | summed in float64; error of a 6.5e5 eV total 2.7e-9 eV (was 6.1e-3 eV in float32) |
 | Forces, Kokkos vs CPU style | max abs difference 4.2e-7 eV/Å on CsPbI3 (max force 1.68 eV/Å), 1.9e-6 eV/Å on water (3.20 eV/Å): float32 round-off |
 | NVE, CsPbI3 10240 atoms, 50 ps | no drift resolved (bound about 1 micro-eV/atom/ns); fluctuation scales as dt^2 (ratio 3.79 for halving dt) |
-| NVE, water 11664 atoms, 10 ps | fluctuation ratio 4.62 for halving dt; drift of about 0.2 meV/atom/ns at 0.5 fs, falling about 3x at 0.25 fs (integrator, not round-off) |
+| NVE, water 11664 atoms, 10 ps | fluctuation ratio 4.62 for halving dt; drift at 0.5 fs 0.2-0.6 meV/atom/ns over repeated runs (its dt dependence not established) |
+| LAMMPS vs the trained model (float64) | max abs dF 7.4e-6 eV/Å water, 1.4e-6 eV/Å CsPbI3, with the edge-vector fix of 2026-11-24 (before it: up to 1.2e-4 eV/Å in water) |
 | Speed, one idle RTX 5060 Ti | TRACE Kokkos 4.03 ms/step at 10240 atoms of CsPbI3 (42.9 ns/day at 2 fs), 7.85 ms/step at 20480; 10.27 ms/step for 11664 atoms of water (4.2 ns/day at 0.5 fs) |
 | Two GPUs on two machines (CsPbI3) | energies and forces match one GPU to float32 round-off (max abs dF 7.1e-7 eV/Å) |
 
@@ -96,9 +97,10 @@ The pre-registered criteria pass:
 Reading the numbers:
 - Unlike CsPbI3, water shows a positive drift at 0.5 fs: 0.2-0.4 meV/atom/ns, resolved at 3.2 SE for the CPU
   style and at 1.4 SE for Kokkos.
-- The drift falls about 3x when dt is halved, along with the 4.6x drop in fluctuation, so it is the integrator's
-  error on the O-H stretch (period about 9 fs), not round-off.
-- With 10 ps the SEs are 30-75% of the drifts, so the drift's dt scaling is indicative only.
+- ~~The drift falls about 3x when dt is halved~~. **Corrected 2026-11-24:** two reruns of the 0.5 fs Kokkos run gave
+  +444 +- 168 and +503 +- 151 micro-eV/atom/ns, so the +187 in the table is the low end of the run-to-run spread.
+  How the drift depends on dt is not established. The fluctuation ratio (4.62), the pre-registered test, stands.
+- With 10 ps the SEs are 30-75% of the drifts.
 
 ## 3a. Speed on one idle GPU (`benchmark_timing_pc38/`, `benchmark_water/`)
 
@@ -139,6 +141,31 @@ Everything is compared with 1 rank on 1 GPU, at step 0.
 - The force differences are 2-6 float32 ulps, the same round-off as between the two pair styles on one GPU.
 - The pass criteria (1e-4 eV, 1e-5 eV/Å, 1e-5) are met with a margin of at least 10x.
 
+## 4. Agreement with the trained model, end to end (`tier5_symmetric_cg/README.md`, sections A-D)
+
+The reference is the training code's own calculator (`flashace.calculator.TransformersACECalculator`) in float64. LAMMPS
+`run 0` was run on pc38 with both pair styles and both packages.
+- Structures: 6 water frames (bulk 768 and 1536 atoms; clusters of 12 and 3 atoms; the clusters also translated by
+  150 A), and CsPbI3 640 atoms, as is and rattled.
+- Bars: |dE| <= 1e-5 eV/atom, max abs dF <= 1e-4 eV/A, pressure <= 1e-5 relative.
+
+| | before 2026-11-24 | with the edge-vector fix |
+|---|---:|---:|
+| water, max abs dF (eV/A) | 1.23e-4 (fails) | 7.4e-6 |
+| water clusters at 150 A, max abs dF | 4.4e-4 (fails) | 4.3e-6 |
+| CsPbI3, max abs dF | 1.2e-5 | 1.4e-6 |
+| pressure, worst (rel) | 2.9e-5 (fails) | 6.5e-6 |
+
+- Cause of the failure: the pair styles passed absolute positions in float32. A coordinate of 10-200 A is rounded by
+  1e-6 to 1.5e-5 A, and water's stiff O-H bonds turn that into force. Given those float32 coordinates, the exact
+  model reproduced LAMMPS to <= 7e-6 eV/A, so the model, the splines and the kernels were not the cause.
+- The fix: each atom's float32 rounding residual is passed through the package's per-edge shift input, so edge
+  vectors carry only the rounding of |r_ij|. No package needs re-exporting. `TRACE_AOT_FLOAT32_EDGES=1` restores the
+  old behaviour.
+- Cost per MD step: +0.6-0.7% with Kokkos and up to +2.6% with the CPU-side style. The timings in 3a predate the fix.
+- The splines alone (float64, against the exact program) contribute at most 2.5e-6 eV/A in water and 2.3e-7 eV/A in
+  CsPbI3.
+
 ## Limits
 
 - **Model.** The timings are for one 131,877-parameter model; cost grows with layers, channels and l_max. This
@@ -146,7 +173,7 @@ Everything is compared with 1 rank on 1 GPU, at step 0.
 - **Precision.** Forces, virial and per-atom energies are float32; the total energy is summed in float64.
 - **Water.** It has a water-trained model only since 2026-11-23, as described above. A first water NVE run with the
   CsPbI3-only checkpoint, which was never trained on H or O, blew up. It was diagnosed and dropped
-  (`benchmark_conservation/README.md`, amendment). The two-GPU check has not been run for water.
+  (`benchmark_conservation/README.md`, amendment). The two-GPU correctness check for water has since passed (`benchmark_water/README.md`, section 4; max abs dF 1.9e-6 eV/Å).
 - **Two-GPU speed is not measured.** pc10's GPU was running another user's job, so only the correctness half is
   done. Kokkos did not detect GPU-aware MPI there, so ghost-atom data goes through host memory over TCP. Expect a
   communication cost that one-machine numbers do not show.

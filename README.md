@@ -217,9 +217,17 @@ less than the neighbour count.
   the timestep cuts the energy fluctuation 3.8x, the dt^2 error of the integrator, so float32 round-off does not
   limit conservation.
 - **Energy conservation, water.** NVE, 11,664 atoms from 300 K, 10 ps at 0.5 fs and at 0.25 fs. Halving the
-  timestep cuts the energy fluctuation 4.6x (2.80 to 0.61 micro-eV/atom). The small drift at 0.5 fs, about
-  0.2 meV/atom/ns, falls about 3x at 0.25 fs (to 0.06 meV/atom/ns), so it is the integrator's timestep error on the
-  O-H stretch, not round-off. The Kokkos and CPU-side styles agree within their standard errors.
+  timestep cuts the energy fluctuation 4.6x (2.80 to 0.61 micro-eV/atom), the integrator's dt^2 error, so float32
+  round-off does not limit the fluctuation. At 0.5 fs there is a small positive drift, 0.2-0.6 meV/atom/ns over
+  repeated 10 ps runs (two seeds). Whether it shrinks at 0.25 fs is not established: the first comparison rested on
+  one 0.5 fs run that repeats showed to be low.
+- **Agreement with the trained model.** LAMMPS `run 0` was compared against the training code's own calculator in
+  float64, for both pair styles and both packages. The structures were water (bulk and clusters) and CsPbI3 (as is
+  and rattled). Worst force error: 7.4e-6 eV/Å for water and 1.4e-6 eV/Å for CsPbI3; pressure within 6.5e-6
+  relative.
+  - This needs the edge-vector fix of 2026-11-24. Before it, LAMMPS passed absolute positions in float32, so water's
+    forces were off by up to 1.2e-4 eV/Å, and by 4.4e-4 eV/Å for a cluster 150 Å from the origin.
+  - The fix costs 0.6-0.7% per step with Kokkos and up to 2.6% with the CPU-side style. The timings above predate it.
 - **Two GPUs.** One MPI rank on each of two machines, compared with one GPU, gives:
   - CsPbI3: energies agree to 8e-6 eV for the whole cell, and forces to 7.1e-7 eV/Å;
   - water: energies agree to 2.6e-5 eV, and forces to 1.9e-6 eV/Å.

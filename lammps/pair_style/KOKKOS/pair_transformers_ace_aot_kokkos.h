@@ -4,7 +4,9 @@
    The CPU style (pair_transformers_ace_aot) copies positions to the GPU and forces back every step, and LAMMPS keeps
    its neighbour lists, ghost communication and integration on the host. With -k on -sf kk all of that stays on the
    device: the Kokkos full neighbour list is turned into candidate pairs on the GPU once per rebuild, positions are
-   converted to float32 on the GPU, the same float32 cutoff filter and compaction run on the GPU, and the model's forces
+   converted to float32 on the GPU (with their float32 rounding residual, which the package receives as the per-edge
+   shift since 2026-11-24, so edge vectors carry only the rounding of |r_ij|), the same float32 cutoff filter and
+   compaction run on the GPU, and the model's forces
    are added into atomKK->k_f on the GPU (ghost forces are summed by LAMMPS's Kokkos reverse communication; newton pair
    on). Only the energy and the six virial components come back to the host. The model package, its metadata checks
    and the persistent model input buffers are the CPU style's (this class derives from it).

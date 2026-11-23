@@ -13,8 +13,10 @@
 #include "neigh_list_kokkos.h"
 #include "neigh_request.h"
 #include "neighbor.h"
+#include "domain.h"
 
 #include <torch/cuda.h>
+#include <c10/cuda/CUDAStream.h>
 
 #include <string>
 
@@ -129,11 +131,24 @@ void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
         });
   }
   float *pos = device_pos_.data_ptr<float>();
+  float *phi = device_delta_.data_ptr<float>();
   const float pad = static_cast<float>(2.0 * cutoff_);
+  float inv_h[9];
+  inverse_cell_f32(inv_h);
+  const float i00 = inv_h[0], i01 = inv_h[1], i02 = inv_h[2], i10 = inv_h[3], i11 = inv_h[4], i12 = inv_h[5],
+              i20 = inv_h[6], i21 = inv_h[7], i22 = inv_h[8];
   Kokkos::parallel_for(
       "trace:positions", Kokkos::RangePolicy<DeviceType>(0, max_atoms), KOKKOS_LAMBDA(const int i) {
-        for (int d = 0; d < 3; d++)
-          pos[3 * i + d] = i < nall ? static_cast<float>(d_x(i, d)) : ((i == max_atoms - 1 && d == 0) ? pad : 0.0f);
+        double r[3];
+        for (int d = 0; d < 3; d++) {
+          const float p = i < nall ? static_cast<float>(d_x(i, d)) : ((i == max_atoms - 1 && d == 0) ? pad : 0.0f);
+          pos[3 * i + d] = p;
+          r[d] = i < nall ? d_x(i, d) - static_cast<double>(p) : 0.0;   // float32 rounding residual (2026-11-24)
+        }
+        // phi = residual @ inverse(cell32); see the CPU style's header
+        phi[3 * i + 0] = static_cast<float>(r[0] * i00 + r[1] * i10 + r[2] * i20);
+        phi[3 * i + 1] = static_cast<float>(r[0] * i01 + r[1] * i11 + r[2] * i21);
+        phi[3 * i + 2] = static_cast<float>(r[0] * i02 + r[1] * i12 + r[2] * i22);
       });
   Kokkos::fence();
 
@@ -145,7 +160,7 @@ void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
     auto xd = device_pos_.narrow(0, 0, nall);
     auto d = xd.index_select(0, cand_t[0]) - xd.index_select(0, cand_t[1]);
     auto d0 = d.select(1, 0), d1 = d.select(1, 1), d2 = d.select(1, 2);
-    const double margin = cutoff_ + 1.0e-4;
+    const double margin = cutoff_ + (float32_edges_legacy_ ? 1.0e-4 : filter_margin());
     auto kept = torch::nonzero((d0 * d0 + d1 * d1) + d2 * d2 < static_cast<float>(margin * margin)).squeeze(1);
     nedges = kept.size(0);
     if (nedges > max_edges_)
@@ -161,6 +176,29 @@ void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
   cached_nedges_ = nedges;
   cached_nall_ = nall;
   cached_nlocal_ = nlocal;
+  // 2026-11-24: float32 rounding correction of every edge vector in the shift input, shift_e = phi[s] - phi[r], as one
+  // Kokkos kernel. The edges were written on torch's stream; wait for it first, and fence before the model reads.
+  if (!float32_edges_legacy_) {
+    c10::cuda::getCurrentCUDAStream(device_.index()).synchronize();
+    const int64_t n = nedges, stale = cached_shift_n_;
+    const int64_t *es = device_edges_.data_ptr<int64_t>();
+    const int64_t me = max_edges_;
+    float *sh = device_shift_.data_ptr<float>();
+    const float *ph = device_delta_.data_ptr<float>();
+    Kokkos::parallel_for(
+        "trace:edge_shift", Kokkos::RangePolicy<DeviceType>(0, n > stale ? n : stale), KOKKOS_LAMBDA(const int64_t e) {
+          if (e < n) {
+            const int64_t s = es[e], r = es[me + e];
+            sh[3 * e + 0] = ph[3 * s + 0] - ph[3 * r + 0];
+            sh[3 * e + 1] = ph[3 * s + 1] - ph[3 * r + 1];
+            sh[3 * e + 2] = ph[3 * s + 2] - ph[3 * r + 2];
+          } else {
+            sh[3 * e + 0] = sh[3 * e + 1] = sh[3 * e + 2] = 0.0f;   // stale tail beyond this step's edges
+          }
+        });
+    Kokkos::fence();
+    cached_shift_n_ = n;
+  }
 
   auto cell_t = cell_tensor().to(device_);
   std::vector<at::Tensor> inputs = {device_z_, device_pos_, cell_t, device_edges_, device_shift_, device_strain_,

@@ -125,7 +125,8 @@ class PairTransformersACEAOT : public Pair {
   //
   //   edge_shift  LAMMPS ghosts already carry unwrapped coordinates, so
   //               r_ij = r_j - r_i is the true minimum-image vector and the
-  //               lattice shift S_ij is identically zero.
+  //               lattice shift S_ij is identically zero. (Since 2026-11-24 it
+  //               carries the float32 rounding correction instead; see below.)
   //   strain      only the virial path perturbs it, and the derivative is
   //               already baked into the compiled program; it is evaluated at
   //               zero strain.
@@ -136,6 +137,29 @@ class PairTransformersACEAOT : public Pair {
   torch::Tensor device_shift_;
   torch::Tensor device_strain_;
   void allocate_static_inputs();
+
+  // Edge vectors at the precision of the distance, not of the coordinates (2026-11-24). The package forms
+  //   r_ij = pos[j] - pos[i] + shift_ij @ cell
+  // in float32. With float32 absolute positions the difference carries the rounding of |x| (1e-6 A at 10-30 A,
+  // 1.5e-5 A at 200 A), which in water moved forces by up to 1.2e-4 eV/A against the float64 model (and 4.4e-4 eV/A
+  // for a cluster translated to 150 A) while the model itself was reproduced to <= 7e-6 eV/A given those coordinates
+  // (experiments/inference_speed_2026-11-19/tier5_symmetric_cg/README.md, section C). So the shift input, which LAMMPS
+  // never needed (ghosts carry image coordinates, see above), now carries the rounding residual:
+  //   delta_i = x_i - float32(x_i)   (per atom, stored in float32: its own rounding is ~1e-13 A)
+  //   shift_ij = (delta_j - delta_i) @ inverse(cell32)
+  // so pos[j] - pos[i] (exact in float32: both lie on the coordinates' rounding grid) + shift @ cell32 equals
+  // x_j - x_i up to one float32 rounding at the scale of |r_ij|. Forces (d/dpos) do not depend on the shift; the
+  // virial uses the corrected vector. TRACE_AOT_FLOAT32_EDGES=1 restores the zero shift (legacy, for comparison).
+  // Implementation (F4, measured: computing (delta_j - delta_i) @ inverse per edge with five torch passes cost 1.8-5.8%
+  // per MD step on pc38): the per-atom phi_i = delta_i @ inverse(cell32) is formed where the float32 positions are
+  // written, so per edge only shift_ij = phi_j - phi_i remains (exact by linearity: (phi_j - phi_i) @ cell32 =
+  // delta_j - delta_i up to float32 rounding of a ~1e-6 A quantity).
+  bool float32_edges_legacy_ = std::getenv("TRACE_AOT_FLOAT32_EDGES") != nullptr;
+  torch::Tensor host_delta_t_, device_delta_;   // phi = delta @ inverse(cell32), [max_atoms, 3] float32; zero on padding
+  int64_t cached_shift_n_ = 0;
+  void inverse_cell_f32(float inv[9]) const;     // inverse of the float32 cell the package receives, in float64
+  double filter_margin() const;                  // cutoff-test margin covering the float32 rounding of coordinates
+  void write_edge_shift(int64_t n);              // device_shift_[0:n] = phi[sender] - phi[receiver]; tail zeroed
 };
 
 }    // namespace LAMMPS_NS

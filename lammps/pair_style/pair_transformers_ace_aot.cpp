@@ -247,10 +247,48 @@ void PairTransformersACEAOT::init_style()
   neighbor->add_request(this, NeighConst::REQ_FULL);
 }
 
+void PairTransformersACEAOT::inverse_cell_f32(float inv[9]) const
+{
+  // The cell exactly as cell_tensor() hands it to the package (float32 values), inverted in float64. Row-vector
+  // convention, lower triangular: rows a = (xprd, 0, 0), b = (xy, yprd, 0), c = (xz, yz, zprd).
+  const double a0 = static_cast<float>(domain->xprd), b0 = static_cast<float>(domain->xy),
+               b1 = static_cast<float>(domain->yprd), c0 = static_cast<float>(domain->xz),
+               c1 = static_cast<float>(domain->yz), c2 = static_cast<float>(domain->zprd);
+  const double m[9] = {1.0 / a0, 0.0, 0.0,
+                       -b0 / (a0 * b1), 1.0 / b1, 0.0,
+                       (b0 * c1 - b1 * c0) / (a0 * b1 * c2), -c1 / (b1 * c2), 1.0 / c2};
+  for (int k = 0; k < 9; k++) inv[k] = static_cast<float>(m[k]);
+}
+
+double PairTransformersACEAOT::filter_margin() const
+{
+  // The float32 cutoff test sees each coordinate rounded by at most u |x| (u = 2^-24), so a distance by at most
+  // 2 sqrt(3) u max|x|. 8 u max|x| (max|x| over the box plus the ghost shell) plus 1e-4 A keeps the kept set a superset
+  // of the edges inside r_c in any box; edges beyond r_c contribute exactly zero. (The fixed 1e-4 A of Tier 4.13 was
+  // below that rounding for coordinates beyond ~800 A.)
+  double extent = 0.0;
+  for (int k = 0; k < 3; k++) extent = std::max({extent, std::fabs(domain->boxlo[k]), std::fabs(domain->boxhi[k])});
+  extent += 2.0 * (cutoff_ + neighbor->skin);
+  return 1.0e-4 + 8.0 * 5.9604644775390625e-08 * extent;
+}
+
+void PairTransformersACEAOT::write_edge_shift(int64_t n)
+{
+  if (n > 0) {
+    auto s = device_edges_[0].narrow(0, 0, n), r = device_edges_[1].narrow(0, 0, n);
+    auto out = device_shift_.narrow(0, 0, n);
+    torch::sub_out(out, device_delta_.index_select(0, s), device_delta_.index_select(0, r));   // phi_j - phi_i
+  }
+  if (cached_shift_n_ > n) device_shift_.narrow(0, n, cached_shift_n_ - n).zero_();
+  cached_shift_n_ = std::max<int64_t>(n, 0);
+}
+
 void PairTransformersACEAOT::allocate_static_inputs()
 {
   const auto options = torch::TensorOptions().dtype(torch::kFloat32).device(device_);
   device_shift_ = torch::zeros({max_edges_, 3}, options);
+  device_delta_ = torch::zeros({max_atoms_, 3}, options);
+  cached_shift_n_ = 0;
   device_strain_ = torch::zeros({6}, options);
   // Host staging in page-locked memory (when a CUDA device is used) so the per-step copies are asynchronous DMA.
   const bool pin = device_.is_cuda();
@@ -258,6 +296,7 @@ void PairTransformersACEAOT::allocate_static_inputs()
   const auto host_f32 = torch::TensorOptions().dtype(torch::kFloat32).pinned_memory(pin);
   host_z_t_ = torch::ones({max_atoms_}, host_i64);
   host_pos_t_ = torch::zeros({max_atoms_, 3}, host_f32);
+  host_delta_t_ = torch::zeros({max_atoms_, 3}, host_f32);
   host_mask_t_ = torch::zeros({max_atoms_}, host_f32);
   host_edges_t_ = torch::zeros({2, max_edges_}, host_i64);
   device_z_ = torch::ones({max_atoms_}, torch::TensorOptions().dtype(torch::kInt64).device(device_));
@@ -417,22 +456,34 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
     // any superset of the model's in-cutoff edges gives the same energy, forces and virial; the 1e-4 A margin is ~20x
     // the float32 rounding of a 6 A distance, so no edge the model sees inside r_c can be dropped.
     float *pos = host_pos_t_.data_ptr<float>();
-    if (topology_changed) std::fill(pos, pos + 3 * max_atoms_, 0.0f);
+    float *dl = host_delta_t_.data_ptr<float>();
+    float inv[9];
+    inverse_cell_f32(inv);
+    if (topology_changed) {
+      std::fill(pos, pos + 3 * max_atoms_, 0.0f);
+      std::fill(dl, dl + 3 * max_atoms_, 0.0f);
+    }
 #if defined(_OPENMP)
 #pragma omp parallel for schedule(static)
 #endif
     for (int i = 0; i < nall; i++) {
-      pos[3 * i + 0] = static_cast<float>(x[i][0]);
-      pos[3 * i + 1] = static_cast<float>(x[i][1]);
-      pos[3 * i + 2] = static_cast<float>(x[i][2]);
+      double d[3];
+      for (int k = 0; k < 3; k++) {
+        const float p = static_cast<float>(x[i][k]);
+        pos[3 * i + k] = p;
+        d[k] = x[i][k] - static_cast<double>(p);   // rounding residual (2026-11-24)
+      }
+      for (int k = 0; k < 3; k++)                   // phi = delta @ inverse(cell32)
+        dl[3 * i + k] = static_cast<float>(d[0] * inv[k] + d[1] * inv[3 + k] + d[2] * inv[6 + k]);
     }
     pos[3 * (max_atoms_ - 1) + 0] = static_cast<float>(2.0 * cutoff_);
     lap(1);
     device_pos_.copy_(host_pos_t_, /*non_blocking=*/true);
+    if (!float32_edges_legacy_) device_delta_.copy_(host_delta_t_, /*non_blocking=*/true);
     auto xd = device_pos_.narrow(0, 0, nall);
     auto d = xd.index_select(0, device_cand_[0]) - xd.index_select(0, device_cand_[1]);
     auto d0 = d.select(1, 0), d1 = d.select(1, 1), d2 = d.select(1, 2);
-    const double margin = cutoff_ + 1.0e-4;
+    const double margin = cutoff_ + (float32_edges_legacy_ ? 1.0e-4 : filter_margin());
     auto keep = (d0 * d0 + d1 * d1) + d2 * d2 < static_cast<float>(margin * margin);
     if (sync_free_filter_) {
       // Tier 4.15 (2026-11-20): order-preserving compaction without a host round trip. Kept edge e goes to slot
@@ -540,10 +591,19 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   }
   if (!device_edges_mode_) {
   int64_t *edges = host_edges_t_.data_ptr<int64_t>();
+  float *dl = host_delta_t_.data_ptr<float>();
+  float inv[9];
+  inverse_cell_f32(inv);
+  if (topology_changed) std::fill(dl, dl + 3 * max_atoms_, 0.0f);
   for (int i = 0; i < nall; i++) {
-    pos[3 * i + 0] = static_cast<float>(x[i][0]);
-    pos[3 * i + 1] = static_cast<float>(x[i][1]);
-    pos[3 * i + 2] = static_cast<float>(x[i][2]);
+    double d[3];
+    for (int k = 0; k < 3; k++) {
+      const float p = static_cast<float>(x[i][k]);
+      pos[3 * i + k] = p;
+      d[k] = x[i][k] - static_cast<double>(p);   // rounding residual (2026-11-24)
+    }
+    for (int k = 0; k < 3; k++)                   // phi = delta @ inverse(cell32)
+      dl[3 * i + k] = static_cast<float>(d[0] * inv[k] + d[1] * inv[3 + k] + d[2] * inv[6 + k]);
   }
   pos[3 * (max_atoms_ - 1) + 0] = static_cast<float>(2.0 * cutoff_);
   // Padding edges: only the tail beyond this step's edges, which may have shrunk since the last step.
@@ -565,7 +625,11 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   if (!device_edges_mode_) {
     device_pos_.copy_(host_pos_t_, true);
     device_edges_.copy_(host_edges_t_, true);
+    if (!float32_edges_legacy_) device_delta_.copy_(host_delta_t_, true);
   }
+  // 2026-11-24: per-edge float32 rounding correction in the shift input (see the header). With the sync-free filter
+  // the count is not known yet, so every slot is written (padding edges join padding rows, whose residual is zero).
+  if (!float32_edges_legacy_) write_edge_shift(nedges >= 0 ? nedges : max_edges_);
   auto z_t = device_z_;
   auto pos_t = device_pos_;
   auto mask_t = device_mask_;
