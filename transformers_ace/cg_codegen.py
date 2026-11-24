@@ -97,33 +97,134 @@ def _blocks(blocks):
     return out, start
 
 
-def _emit_bilinear(emit, kname, blocks_a, blocks_b, blocks_o, paths):
-    """One straight-line kernel out[n, (w, k)] = sum_p sum_{i,j: C!=0} C[i,j,k] (a_i outer b_j)[n, (u v)] @ W[(u v), w].
+def _pad16(x: int) -> int:
+    return max(_MIN_DOT, _pow2(x))
+
+
+def _pairs(C):
+    """(i, j) pairs with a non-zero C[i, j, :] and, per pair, the (k, c) entries."""
+    da, db, do = C.shape
+    out = []
+    for i in range(da):
+        for j in range(db):
+            ks = [(k, float(C[i, j, k])) for k in range(do) if C[i, j, k] != 0]
+            if ks:
+                out.append((i, j, ks))
+    return out
+
+
+def path_costs(paths):
+    """Tier 5.2 (2026-11-24): multiply-adds per row of each evaluation order of each path, with tl.dot's padding
+    (every dot dimension >= 16, a power of two). x: X_k = sum C a b, then X_k @ W (current); za / zb: W contracted
+    with a / b first by one dot per component, then the other input through C elementwise."""
+    costs = []
+    for s in paths:
+        ma, mb, mo = s["ma"], s["mb"], s["mo"]
+        da, db, do = s["C"].shape
+        nnz = int((s["C"] != 0).sum())
+        npairs = len(_pairs(s["C"]))
+        c = {"x": nnz * ma * mb + do * _pad16(ma * mb) * _pad16(mo)}
+        if _pow2(mo) == mo and mb * mo >= _MIN_DOT:
+            c["za"] = da * _pad16(ma) * mb * mo + npairs * mb * mo + nnz * mo
+        if _pow2(mo) == mo and ma * mo >= _MIN_DOT:
+            c["zb"] = db * _pad16(mb) * ma * mo + npairs * ma * mo + nnz * mo
+        costs.append(c)
+    return costs
+
+
+def choose_orders(paths, strategy: str):
+    """Order per path: 'x' everywhere (the 4.4b kernel), 'za' / 'zb' where possible, or 'auto' (cheapest; x on ties)."""
+    out = []
+    for c in path_costs(paths):
+        if strategy == "x":
+            out.append("x")
+        elif strategy in ("za", "zb"):
+            out.append(strategy if strategy in c else "x")
+        elif strategy == "auto":
+            out.append(min(c, key=lambda k: (c[k], k != "x")))
+        else:
+            raise ValueError(f"unknown CG strategy {strategy!r}")
+    return out
+
+
+def reference_bilinear_strategy(blocks_a, blocks_b, blocks_o, paths, x: torch.Tensor, y: torch.Tensor,
+                                strategy: str) -> torch.Tensor:
+    """The generated kernel's algorithm for each path's chosen order, in plain PyTorch (for tests)."""
+    ba, _ = _blocks(blocks_a)
+    bb, _ = _blocks(blocks_b)
+    bo, d_o = _blocks(blocks_o)
+    n = x.shape[0]
+    out = x.new_zeros((n, d_o))
+    for s, order in zip(paths, choose_orders(paths, strategy)):
+        (oa, ma, na), (ob, mb, nb), (oo, mo, no) = ba[s["ia"]], bb[s["ib"]], bo[s["io"]]
+        a = x[:, oa:oa + ma * na].reshape(n, ma, na)
+        b = y[:, ob:ob + mb * nb].reshape(n, mb, nb)
+        W = s["W"].to(x)
+        C = s["C"]
+        if order == "x":
+            out += reference_bilinear(blocks_a, blocks_b, blocks_o, [s], x, y)
+            continue
+        acc = x.new_zeros((n, mo, no))
+        if order == "za":
+            z = {i: (a[:, :, i] @ W.reshape(ma, mb * mo)).reshape(n, mb, mo) for i in range(na)}
+            for i, j, ks in _pairs(C):
+                t = (z[i] * b[:, :, j, None]).sum(1)
+                for k, c in ks:
+                    acc[:, :, k] += c * t
+        else:
+            Wb = W.permute(1, 0, 2).reshape(mb, ma * mo)
+            z = {j: (b[:, :, j] @ Wb).reshape(n, ma, mo) for j in range(nb)}
+            for i, j, ks in _pairs(C):
+                t = (z[j] * a[:, :, i, None]).sum(1)
+                for k, c in ks:
+                    acc[:, :, k] += c * t
+        out[:, oo:oo + mo * no] += acc.reshape(n, mo * no)
+    return out
+
+
+def _emit_bilinear(emit, kname, blocks_a, blocks_b, blocks_o, paths, strategy: str = "x"):
+    """One straight-line kernel out[n, (w, k)] = sum_p sum_{i,j: C!=0} C[i,j,k] W[u,v,w] a[n,(u,i)] b[n,(v,j)].
 
     ``paths``: dicts with ia, ib, io (block indices), ma, mb, mo (multiplicities), C [da, db, do], W [ma, mb, mo].
-    Returns the packed weights (per path [ma mb, WP] with WP = max(16, pow2(mo)), zero-padded) and whether two
-    padded widths meet in one output column (then the output must be zeroed and accumulated atomically)."""
+    Per path the order is chosen by ``choose_orders(paths, strategy)`` (Tier 5.2, 2026-11-24):
+      x  (Tier 4.4b): X_k = sum_ij C (a_i outer b_j) [BN, ma mb], then X_k @ W [ma mb, WP], WP = max(16, pow2(mo));
+      za: z_i = a_i [BN, ma (padded to 16)] @ W [ma, mb mo]; t_ij = sum_v z_i[:, v, :] b_j[:, v]; out_k += C t_ij;
+      zb: z_j = b_j [BN, mb (padded)] @ W [mb, ma mo];       t_ij = sum_u z_j[:, u, :] a_i[:, u]; out_k += C t_ij.
+    Returns the packed weights and whether two widths meet in one output column (then the output must be zeroed and
+    accumulated atomically)."""
     ba, d_a = _blocks(blocks_a)
     bb, d_b = _blocks(blocks_b)
     bo, d_o = _blocks(blocks_o)
-    for s in paths:
+    orders = choose_orders(paths, strategy)
+    for s, order in zip(paths, orders):
         if _pow2(s["ma"]) != s["ma"] or _pow2(s["mb"]) != s["mb"]:
             raise ValueError("generated CG kernels need power-of-two multiplicities")
-        if s["ma"] * s["mb"] < _MIN_DOT:
+        if order == "x" and s["ma"] * s["mb"] < _MIN_DOT:
             raise ValueError("generated CG kernels need ma * mb >= 16 (tensor-core dot)")
     pieces, offsets, cursor = [], [], 0
-    for s in paths:
-        wp = max(_MIN_DOT, _pow2(s["mo"]))
-        w = torch.zeros(s["ma"] * s["mb"], wp, dtype=torch.float64)
-        w[:, : s["mo"]] = s["W"].reshape(s["ma"] * s["mb"], s["mo"])
+    for s, order in zip(paths, orders):
+        ma, mb, mo = s["ma"], s["mb"], s["mo"]
+        if order == "x":
+            wp = _pad16(mo)
+            w = torch.zeros(ma * mb, wp, dtype=torch.float64)
+            w[:, :mo] = s["W"].reshape(ma * mb, mo)
+            width = wp
+        elif order == "za":
+            w = torch.zeros(_pad16(ma), mb * mo, dtype=torch.float64)
+            w[:ma] = s["W"].reshape(ma, mb * mo)
+            width = mo
+        else:
+            w = torch.zeros(_pad16(mb), ma * mo, dtype=torch.float64)
+            w[:mb] = s["W"].permute(1, 0, 2).reshape(mb, ma * mo)
+            width = mo
         pieces.append(w.reshape(-1))
-        offsets.append((cursor, wp))
+        offsets.append((cursor, w.shape[1], width))
         cursor += w.numel()
     # Schedule (2026-11-19, after the first tuning sweep measured 436-12,000 register spills in every configuration
     # with all inputs preloaded): paths ordered by output block; each path loads the input columns it uses at its
     # start (re-reads hit L1/L2), and each output component is stored as soon as its last path has contributed, so
     # few values are live at once.
-    order = sorted(range(len(paths)), key=lambda q: (paths[q]["io"], q))
+    order_q = sorted(range(len(paths)), key=lambda q: (paths[q]["io"], q))
     remaining = {}
     for s in paths:
         for k in range(s["C"].shape[2]):
@@ -132,7 +233,8 @@ def _emit_bilinear(emit, kname, blocks_a, blocks_b, blocks_o, paths):
     widths = {}
     for q, s in enumerate(paths):
         for k in range(s["C"].shape[2]):
-            widths.setdefault((s["io"], k), set()).add(offsets[q][1])
+            if (s["C"][:, :, k] != 0).any():
+                widths.setdefault((s["io"], k), set()).add(offsets[q][2])
     multi = any(len(v) > 1 for v in widths.values())
     for bi, (off, mul, dim) in enumerate(bo):
         for k in range(dim):
@@ -143,41 +245,72 @@ def _emit_bilinear(emit, kname, blocks_a, blocks_b, blocks_o, paths):
     emit("    rows = tl.program_id(0) * BN + tl.arange(0, BN)")
     emit("    rm = rows < n_rows")
     acc = {}
-    for q in order:
-        s = paths[q]
-        off_w, wp = offsets[q]
-        ma, mb = s["ma"], s["mb"]
+
+    def accumulate(s, k, width, expr):
+        key = (s["io"], k, width)
+        if key in acc:
+            emit(f"    {acc[key]} += {expr}")
+        else:
+            acc[key] = f"o{s['io']}_{k}_{width}"
+            emit(f"    {acc[key]} = {expr}")
+        remaining[(s["io"], k)] -= 1
+        if remaining[(s["io"], k)] == 0:
+            off, mul, dim = bo[s["io"]]
+            fn = "tl.atomic_add" if multi else "tl.store"
+            for wdt in sorted(widths[(s["io"], k)]):
+                emit(f"    {fn}(out + rows[:, None] * {d_o} + {off} + tl.arange(0, {wdt})[None, :] * {dim} + {k}, "
+                     f"{acc[(s['io'], k, wdt)]}, mask=rm[:, None] & (tl.arange(0, {wdt}) < {mul})[None, :])")
+
+    for q in order_q:
+        s, order = paths[q], orders[q]
+        off_w, ncols, width = offsets[q]
+        ma, mb, mo = s["ma"], s["mb"], s["mo"]
         da, db, do = s["C"].shape
         (oa, mula, dima), (ob, mulb, dimb) = ba[s["ia"]], bb[s["ib"]]
-        need_a = sorted({i for i in range(da) for j in range(db) for k in range(do) if s["C"][i, j, k] != 0})
-        need_b = sorted({j for i in range(da) for j in range(db) for k in range(do) if s["C"][i, j, k] != 0})
-        for i in need_a:
-            emit(f"    pa{i} = tl.load(a + rows[:, None] * {d_a} + {oa} + tl.arange(0, {mula})[None, :] * {dima} + {i}, "
+        pairs = _pairs(s["C"])
+        need_a = sorted({i for i, _, _ in pairs})
+        need_b = sorted({j for _, j, _ in pairs})
+        if order == "x":
+            for i in need_a:
+                emit(f"    pa{i} = tl.load(a + rows[:, None] * {d_a} + {oa} + tl.arange(0, {mula})[None, :] * {dima} + {i}, "
+                     f"mask=rm[:, None], other=0.0)")
+            for j in need_b:
+                emit(f"    pb{j} = tl.load(b + rows[:, None] * {d_b} + {ob} + tl.arange(0, {mulb})[None, :] * {dimb} + {j}, "
+                     f"mask=rm[:, None], other=0.0)")
+            emit(f"    w = tl.load(wf + {off_w} + tl.arange(0, {ma * mb})[:, None] * {ncols} + tl.arange(0, {ncols})[None, :])")
+            for k in range(do):
+                terms = [(i, j, float(s["C"][i, j, k])) for i in range(da) for j in range(db) if s["C"][i, j, k] != 0]
+                if not terms:
+                    continue
+                expr = " + ".join(f"({c!r}) * (pa{i}[:, :, None] * pb{j}[:, None, :])" for i, j, c in terms)
+                emit(f"    x = {expr}")
+                accumulate(s, k, width, f"tl.dot(tl.reshape(x, (BN, {ma * mb})), w, input_precision=PREC)")
+            continue
+        # za / zb: one dot per component of the contracted input, then the other input elementwise through C
+        first, other = ("a", "b") if order == "za" else ("b", "a")
+        mf, mo_other = (ma, mb) if order == "za" else (mb, ma)
+        pf = _pad16(mf)
+        f_off, f_mul, f_dim, f_width = (oa, mula, dima, d_a) if order == "za" else (ob, mulb, dimb, d_b)
+        o_off, o_mul, o_dim, o_width = (ob, mulb, dimb, d_b) if order == "za" else (oa, mula, dima, d_a)
+        need_f = need_a if order == "za" else need_b
+        need_o = need_b if order == "za" else need_a
+        emit(f"    wz = tl.load(wf + {off_w} + tl.arange(0, {pf})[:, None] * {ncols} + tl.arange(0, {ncols})[None, :])")
+        for c_ in need_f:
+            emit(f"    q{first}{c_} = tl.load({first} + rows[:, None] * {f_width} + {f_off} + tl.arange(0, {pf})[None, :] * {f_dim} + {c_}, "
+                 f"mask=rm[:, None] & (tl.arange(0, {pf}) < {f_mul})[None, :], other=0.0)")
+            emit(f"    z{c_} = tl.reshape(tl.dot(q{first}{c_}, wz, input_precision=PREC), (BN, {mo_other}, {mo}))")
+        for c_ in need_o:
+            emit(f"    p{other}{c_} = tl.load({other} + rows[:, None] * {o_width} + {o_off} + tl.arange(0, {o_mul})[None, :] * {o_dim} + {c_}, "
                  f"mask=rm[:, None], other=0.0)")
-        for j in need_b:
-            emit(f"    pb{j} = tl.load(b + rows[:, None] * {d_b} + {ob} + tl.arange(0, {mulb})[None, :] * {dimb} + {j}, "
-                 f"mask=rm[:, None], other=0.0)")
-        emit(f"    w = tl.load(wf + {off_w} + tl.arange(0, {ma * mb})[:, None] * {wp} + tl.arange(0, {wp})[None, :])")
-        for k in range(do):
-            terms = [(i, j, float(s["C"][i, j, k])) for i in range(da) for j in range(db) if s["C"][i, j, k] != 0]
-            if not terms:
-                continue
-            expr = " + ".join(f"({c!r}) * (pa{i}[:, :, None] * pb{j}[:, None, :])" for i, j, c in terms)
-            emit(f"    x = {expr}")
-            key = (s["io"], k, wp)
-            dot = f"tl.dot(tl.reshape(x, (BN, {ma * mb})), w, input_precision=PREC)"
-            if key in acc:
-                emit(f"    {acc[key]} += {dot}")
-            else:
-                acc[key] = f"o{s['io']}_{k}_{wp}"
-                emit(f"    {acc[key]} = {dot}")
-            remaining[(s["io"], k)] -= 1
-            if remaining[(s["io"], k)] == 0:
-                off, mul, dim = bo[s["io"]]
-                fn = "tl.atomic_add" if multi else "tl.store"
-                for width in sorted(widths[(s["io"], k)]):
-                    emit(f"    {fn}(out + rows[:, None] * {d_o} + {off} + tl.arange(0, {width})[None, :] * {dim} + {k}, "
-                         f"{acc[(s['io'], k, width)]}, mask=rm[:, None] & (tl.arange(0, {width}) < {mul})[None, :])")
+        per_k = {}
+        for i, j, ks in pairs:
+            zf, po = (i, j) if order == "za" else (j, i)
+            emit(f"    t = tl.sum(z{zf} * p{other}{po}[:, :, None], axis=1)")
+            for k, c in ks:
+                per_k.setdefault(k, []).append(f"({c!r}) * t")
+                emit(f"    t{k} = {' + '.join(per_k[k])}" if len(per_k[k]) == 1 else f"    t{k} += ({c!r}) * t")
+        for k in sorted(per_k):
+            accumulate(s, k, width, f"t{k}")
     emit("")
     return torch.cat(pieces), multi
 
@@ -205,12 +338,13 @@ def generate_source(spec: dict, name: str):
     weight buffers (float64; cast at use), and shape metadata."""
     i1, i2, o = spec["input1_blocks"], spec["input2_blocks"], spec["output_blocks"]
     fwd, ga, gb = _transposed_paths(spec)
+    strategy = spec.get("strategy", "x")
     L = []
     emit = L.append
     emit("import triton\nimport triton.language as tl\n\n")
-    w_f, m_f = _emit_bilinear(emit, f"{name}_fwd", i1, i2, o, fwd)
-    w_a, m_a = _emit_bilinear(emit, f"{name}_ga", o, i2, i1, ga)
-    w_b, m_b = _emit_bilinear(emit, f"{name}_gb", i1, o, i2, gb)
+    w_f, m_f = _emit_bilinear(emit, f"{name}_fwd", i1, i2, o, fwd, strategy)
+    w_a, m_a = _emit_bilinear(emit, f"{name}_ga", o, i2, i1, ga, strategy)
+    w_b, m_b = _emit_bilinear(emit, f"{name}_gb", i1, o, i2, gb, strategy)
     meta = {"d_a": _blocks(i1)[1], "d_b": _blocks(i2)[1], "d_o": _blocks(o)[1], "zero": (m_f, m_a, m_b)}
     return "\n".join(L) + "\n", [w_f, w_a, w_b], meta
 
@@ -368,9 +502,11 @@ _REGISTERED: dict = {}
 
 
 def kernel_name(spec: dict) -> str:
-    digest = hashlib.sha256(repr((spec["input1_blocks"], spec["input2_blocks"], spec["output_blocks"],
-                                  [(s["i1"], s["i2"], s["io"], s["u"], s["v"], s["w"], s["C"].tolist())
-                                   for s in spec["paths"]])).encode()).hexdigest()[:16]
+    key = (spec["input1_blocks"], spec["input2_blocks"], spec["output_blocks"],
+           [(s["i1"], s["i2"], s["io"], s["u"], s["v"], s["w"], s["C"].tolist()) for s in spec["paths"]])
+    if spec.get("strategy", "x") != "x":                  # Tier 5.2: 'x' keeps the 4.4b names (existing caches valid)
+        key = key + (spec["strategy"],)
+    digest = hashlib.sha256(repr(key).encode()).hexdigest()[:16]
     return f"trace_cg_{digest}"
 
 

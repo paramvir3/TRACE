@@ -340,3 +340,67 @@ fixed binaries of section D.
 - Cumulative for TRACE Kokkos on idle pc38, from the timings of `../benchmark_timing_pc38/` and `../benchmark_water/`:
   CsPbI3 10k 4.03 -> 3.63 ms, CsPbI3 20k 7.85 -> 6.98, water 10.27 -> 9.69. This includes the +0.7% of the
   edge-vector fix. These are measurements on different days, compared with each other.
+
+## F. Tier 5.2: per-path evaluation order of the generated CG kernels (2026-11-24)
+
+Correction of section 5.1's reading first. The kernel table of the 5.0 profile has 264 launches of each generated CG
+kernel in 132 calls: both contractions use one kernel name, since the digest omits the weights. So "0.44 ms per call"
+there is per contraction. The two contractions together took about 0.89 ms per call at CsPbI3 10k, 24% of the GPU
+busy time.
+
+Cost model (`cg2_cost.py`, multiply-adds per row).
+- The generated kernel ("x", Tier 4.4b) builds X_k = sum_ij C (a_i outer b_j), then X_k @ W with W padded to >= 16
+  columns. `tl.dot` in IEEE mode runs on FP32 FMA, so the padding is real work.
+- For 16x0e+8x1o+4x2e the second contraction costs 41,120 per row. Without the padding it would be 20,960.
+- Two other exact orders, with tl.dot's padding counted:
+  - za: z_i = a_i @ W[u, (v w)], then b through C elementwise;
+  - zb: the same with b first.
+- The cheapest order per path costs 16,352 (2.51x fewer). The z-orders win on the paths with a 16-channel scalar
+  input, where the dot has K = 16 and nothing is padded.
+
+Code (`cg_codegen.py`): `path_costs`, `choose_orders`, `reference_bilinear_strategy` and the emitter's za / zb branches.
+- An output component reached by paths of different widths falls back to the existing atomic store.
+- Opt-in: `--cg-strategy auto` / `make_aot_compatible(cg_strategy="auto")`. 'x' keeps the 4.4b kernel names, so
+  existing caches stay valid.
+
+Tests (written first, red on an import error):
+- `tests/test_cg_strategies.py` (3 tests): every order equals x to 1e-13 in float64, for the forward and both
+  transposed products of both contractions. The cost model never picks a costlier order. The 'auto' source parses
+  and has its own kernel name.
+- GPU (`tests/test_generated_cg_gpu.py`, 11 passed on pc38): 'auto' vs the dense path, 7.3e-7 (output) and <= 8.3e-7
+  (gradients) for B(a, b); 4.5e-7 and 4.7e-7 for the merged self-product (bars 1e-6 and 1e-5). The force program and
+  its package match.
+
+Kernel benchmark (`tools/speed/bench_cg_strategy.py`). Pre-registered: adopt only if the second contraction's
+forward + backward is >= 20% faster at 10241 rows.
+- The first protocol (`logs/t52/gpu_tests_and_first_bench.log`: autograd, 5 warm-up calls, cases in sequence) is
+  rejected. Identical kernels came out 3x apart (contraction 1 'x' fwd+bwd 2.208 ms against contraction 0 'x'
+  0.672 ms, same shapes), with the GPU clock rising from 2595 MHz during the first cases.
+- The protocol used for the decision (`--kernels`, `logs/t52/kernels.log`): the forward and backward ops called
+  directly, a 50-call warm-up, every case once per round, median of 7 rounds of 100 launches. SM clock 2595 -> 2782
+  MHz across the runs; ranges within about 1%.
+
+| 10241 rows, ms | x fwd | x bwd | auto fwd | auto bwd | fwd+bwd auto/x |
+|---|---:|---:|---:|---:|---:|
+| contraction 1, B(C1, A) | 0.143 | 0.286 | 0.110 | 0.217 | **0.761** |
+| contraction 0, B(A, B) (unmerged) | 0.143 | 0.288 | 0.109 | 0.215 | 0.752 |
+| contraction 0, merged B(A, A) (5.1) | 0.099 | 0.217 | 0.098 | 0.182 | 0.887 |
+
+At 20481 rows the ratios are 0.739, 0.732 and 0.851. **The bar passes (23.9% faster at 10241).**
+
+Package and MD (pc38, idle GPU in every run; `logs/t52/t52.log`). Packages `s52` = the s57 flags + `--cg-strategy auto`.
+- Exports pass their verification.
+- Against s57: forces 2.5e-7 (CsPbI3 10k) and 5.7e-7 (water) relative.
+- Against the exact float64 model (check B): all 8 pass. Worst max abs dF 1.65e-6 (CsPbI3) and 6.65e-6 eV/A (water),
+  the same as before.
+
+| ms per MD step, median of 3 interleaved | style | s57 | s52 | change |
+|---|---|---:|---:|---:|
+| CsPbI3 10240 | Kokkos | 3.627 | **3.450** | -4.9% (-0.18 ms) |
+| CsPbI3 10240 | CPU style | 4.195 | 4.029 | -4.0% |
+| CsPbI3 20480 | Kokkos | 6.973 | **6.629** | -4.9% (-0.34 ms) |
+| CsPbI3 20480 | CPU style | 8.210 | 7.825 | -4.7% |
+| water 11664 | Kokkos | 9.698 | **9.466** | -2.4% (-0.23 ms) |
+| water 11664 | CPU style | 10.084 | 9.880 | -2.0% |
+
+The estimate from the kernel benchmark was 0.14 ms at 10k; 0.18 ms was measured.

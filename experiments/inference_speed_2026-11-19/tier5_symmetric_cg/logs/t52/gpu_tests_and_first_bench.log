@@ -1,0 +1,20 @@
+apps:[]
+ieee vs dense (out, grad a, grad b): 5.338558002098054e-07 7.25579122992514e-07 7.577655434004911e-07
+.tf32x3 vs ieee (out, grad a, grad b): (1.143976278507889e-06, 9.674389086515159e-07, 1.0987600379307121e-06)
+.symmetric vs generated (out, grad): 6.12516446917317e-07 6.67270705529148e-07
+..auto vs dense (out, grads): 7.336324401700736e-07 [4.913423112755877e-07, 8.317831919301907e-07]
+.auto vs dense (out, grads): 4.469531713115317e-07 [4.6924731416914787e-07]
+  /home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  /home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:322: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+11 passed, 19 warnings in 163.32s (0:02:43)
+Loading Transformers-ACE from training/h100_run/model_h100.pt on cpu...
+n= 10241 contraction 1 B(C, A)          x: fwd 0.161 fwd+bwd 2.208 ms | auto: fwd 0.163 fwd+bwd 2.508 ms | fwd+bwd ratio auto/x 1.136
+n= 10241 contraction 0 B(A, B)          x: fwd 0.144 fwd+bwd 0.672 ms | auto: fwd 0.114 fwd+bwd 0.710 ms | fwd+bwd ratio auto/x 1.057
+n= 10241 contraction 0 merged B(A, A)   x: fwd 0.155 fwd+bwd 0.675 ms | auto: fwd 0.172 fwd+bwd 2.386 ms | fwd+bwd ratio auto/x 3.536
+n= 20481 contraction 1 B(C, A)          x: fwd 0.285 fwd+bwd 0.888 ms | auto: fwd 0.214 fwd+bwd 0.719 ms | fwd+bwd ratio auto/x 0.810
+n= 20481 contraction 0 B(A, B)          x: fwd 0.287 fwd+bwd 0.889 ms | auto: fwd 0.214 fwd+bwd 0.723 ms | fwd+bwd ratio auto/x 0.813
+n= 20481 contraction 0 merged B(A, A)   x: fwd 0.195 fwd+bwd 0.694 ms | auto: fwd 0.181 fwd+bwd 0.723 ms | fwd+bwd ratio auto/x 1.041
+apps:[]
+ALLDONE
+
+[exited with code 0]

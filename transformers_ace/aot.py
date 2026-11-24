@@ -254,11 +254,15 @@ class DenseExportableTensorProduct(nn.Module):
         self.codegen = merge_self_product(self.codegen)
         self.self_product = True
 
-    def use_generated_kernel(self, tf32x3: bool = False) -> None:
+    def use_generated_kernel(self, tf32x3: bool = False, strategy: str = "x") -> None:
         """Tier 4.4b: evaluate on CUDA with a generated, factorised Triton kernel (transformers_ace.cg_codegen):
         only the non-zero Clebsch-Gordan entries, then the learned channel maps on tensor cores. ~21k instead of
-        216k multiply-adds per atom for the H100 model; never forms the outer product."""
+        216k multiply-adds per atom for the H100 model; never forms the outer product. ``strategy`` (Tier 5.2): the
+        per-path evaluation order, 'x' (4.4b) or 'auto' (cheapest of x / za / zb per path; exact)."""
         from transformers_ace.cg_codegen import build
+
+        if strategy != "x":
+            self.codegen = {**self.codegen, "strategy": strategy}
 
         _, (wf, wa, wb), _ = build(self.codegen)
         device = self.table_t.device
@@ -751,7 +755,7 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
                         generated_cg: bool = False, csr_edges: bool = False,
                         fused_node_chain: bool = False, generated_chain: bool = False,
                         fused_attention: bool = False, symmetric_cg: bool = False,
-                        merged_value_out: bool = False) -> nn.Module:
+                        merged_value_out: bool = False, cg_strategy: str = "x") -> nn.Module:
     """Return a frozen TRACE copy with export-safe equivariant primitives.
 
     ``species``: the atomic numbers of the deployment's type map. When given, the ACE v2 density's radial weights are
@@ -823,7 +827,7 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
             raise ValueError("generated_cg needs dense_node_maps and excludes fused_node_kernels")
         for module in converted.modules():
             if isinstance(module, DenseExportableTensorProduct):
-                module.use_generated_kernel(tf32x3=tf32x3)
+                module.use_generated_kernel(tf32x3=tf32x3, strategy=cg_strategy)
     if generated_chain and not fused_node_chain:
         raise ValueError("generated_chain needs fused_node_chain")
     if fused_node_chain:

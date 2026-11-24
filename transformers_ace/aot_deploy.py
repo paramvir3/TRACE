@@ -74,6 +74,7 @@ def compile_lammps_aot_model(
     fused_attention: bool = False,
     symmetric_cg: bool = False,
     merged_value_out: bool = False,
+    cg_strategy: str = "x",
 ) -> Path:
     """Create an architecture-specific AOTI shared library on the target GPU host."""
     # AOT kernels are architecture- and toolkit-specific, so a production
@@ -130,6 +131,8 @@ def compile_lammps_aot_model(
         symmetric_cg=symmetric_cg,
         # Tier 5.7 (2026-11-24): attention value maps, output map and layer scale as one matrix (exact).
         merged_value_out=merged_value_out,
+        # Tier 5.2 (2026-11-24): per-path evaluation order of the generated CG kernels (exact; with --generated-cg).
+        cg_strategy=cg_strategy,
     ).to(device).eval()
     atomic_energy_tensor = calculator.atomic_energy_tensor
     if atomic_energy_tensor is not None:
@@ -228,6 +231,8 @@ def parse_args() -> argparse.Namespace:
                         help="ACE node chain with one stacked order-mix product (exact; needs --dense-node-maps).")
     parser.add_argument("--csr-edges", action="store_true",
                         help="Receiver-major fused edge sums without atomics (needs --fuse-edges; edges sorted by receiver).")
+    parser.add_argument("--cg-strategy", default="x", choices=("x", "auto"),
+                        help="Order of the generated CG kernels' paths: x (Tier 4.4b) or auto (cheapest per path; exact).")
     parser.add_argument("--merged-value-out", action="store_true",
                         help="Attention value maps, output map and layer scale as one export-time matrix (exact; needs --dense-node-maps).")
     parser.add_argument("--symmetric-cg", action="store_true",
@@ -276,6 +281,7 @@ def main() -> None:
         fused_attention=args.fused_attention,
         symmetric_cg=args.symmetric_cg,
         merged_value_out=args.merged_value_out,
+        cg_strategy=args.cg_strategy,
     )
     print(f"Wrote TRACE AOTI force program: {output}")
     print(f"Wrote metadata: {output.with_suffix(output.suffix + '.metadata.txt')}")

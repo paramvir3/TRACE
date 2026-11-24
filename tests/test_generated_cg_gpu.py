@@ -135,3 +135,52 @@ def test_symmetric_cg_in_the_program_and_its_package(tmp_path):
     compiled = load_aot_force_program(package, device_index=0)(*inputs)
     for name, p, e in zip(("energy", "forces", "virial"), compiled, produced):
         assert float((p - e).abs().max()) <= 1e-5 * max(1.0, float(e.abs().max())), name
+
+
+@pytest.mark.parametrize("symmetric", [False, True])
+def test_auto_strategy_kernels_match_the_dense_path(symmetric):
+    """Tier 5.2 (2026-11-24), pre-registered: the 'auto' order kernels (forward, grad_a, grad_b) against the dense
+    path, same bars as 4.4b (1e-6 relative output, 1e-5 gradients); for the self-product with equal inputs."""
+    from transformers_ace.aot import make_aot_compatible
+
+    def first(**kw):
+        return make_aot_compatible(_model().float().cuda(), dense_node_maps=True, **kw).eval().ace.contractions[0]
+
+    plain = first()
+    auto = first(generated_cg=True, cg_strategy="auto", symmetric_cg=symmetric)
+    assert auto.codegen.get("strategy") == "auto"
+    torch.manual_seed(9)
+    a = torch.randn(5003, plain.d1, device="cuda", requires_grad=True)
+    b = a if symmetric else torch.randn(5003, plain.d2, device="cuda", requires_grad=True)
+    grad = torch.randn(a.shape[0], plain.table_t.shape[0], device="cuda")
+    inputs = (a,) if symmetric else (a, b)
+    o1 = plain(a, b)
+    g1 = torch.autograd.grad((o1 * grad).sum(), inputs)
+    o2 = auto(a, b)
+    g2 = torch.autograd.grad((o2 * grad).sum(), inputs)
+    print("auto vs dense (out, grads):", _rel(o2, o1), [_rel(x, y) for x, y in zip(g2, g1)])
+    assert _rel(o2, o1) <= 1e-6
+    assert all(_rel(x, y) <= 1e-5 for x, y in zip(g2, g1))
+
+
+def test_auto_strategy_in_the_program_and_its_package(tmp_path):
+    from test_aot_fused_edges import BASE, _inputs
+    from transformers_ace.aot import compile_aot_force_program, load_aot_force_program, make_aot_compatible
+    from transformers_ace.deploy import LAMMPSAOTForceModel, LAMMPSEnergyModel
+
+    model = _model().float().cuda()
+    inputs = tuple(t.float().cuda() if t.is_floating_point() else t.cuda() for t in _inputs())
+
+    def program(**kw):
+        return LAMMPSAOTForceModel(LAMMPSEnergyModel(make_aot_compatible(model, dense_node_maps=True, generated_cg=True,
+                                                                         **BASE, **kw).eval(),
+                                                     local_rows=6).cuda().eval())
+
+    auto, plain = program(cg_strategy="auto", fused_node_chain=True), program(fused_node_chain=True)
+    expected, produced = plain(*inputs), auto(*inputs)
+    for name, p, e in zip(("energy", "forces", "virial"), produced, expected):
+        assert float((p - e).abs().max()) <= 1e-5 * max(1.0, float(e.abs().max())), name
+    package = compile_aot_force_program(auto, inputs, tmp_path / "auto.pt2")
+    compiled = load_aot_force_program(package, device_index=0)(*inputs)
+    for name, p, e in zip(("energy", "forces", "virial"), compiled, produced):
+        assert float((p - e).abs().max()) <= 1e-5 * max(1.0, float(e.abs().max())), name

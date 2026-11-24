@@ -13,7 +13,7 @@ directory that holds its logs, scripts and pass criteria, which were written dow
 | NVE, CsPbI3 10240 atoms, 50 ps | no drift resolved (bound about 1 micro-eV/atom/ns); fluctuation scales as dt^2 (ratio 3.79 for halving dt) |
 | NVE, water 11664 atoms, 10 ps | fluctuation ratio 4.62 for halving dt; drift at 0.5 fs 0.2-0.6 meV/atom/ns over repeated runs (its dt dependence not established) |
 | LAMMPS vs the trained model (float64) | max abs dF 7.4e-6 eV/Å water, 1.4e-6 eV/Å CsPbI3, with the edge-vector fix of 2026-11-24 (before it: up to 1.2e-4 eV/Å in water) |
-| Speed, one idle RTX 5060 Ti | TRACE Kokkos 3.63 ms/step at 10240 atoms of CsPbI3 (47.6 ns/day at 2 fs), 6.98 ms/step at 20480; 9.69 ms/step for 11664 atoms of water (4.5 ns/day at 0.5 fs) (2026-11-24; first measured 4.03, 7.85, 10.27) |
+| Speed, one idle RTX 5060 Ti | TRACE Kokkos 3.45 ms/step at 10240 atoms of CsPbI3 (50.1 ns/day at 2 fs), 6.63 ms/step at 20480; 9.47 ms/step for 11664 atoms of water (4.6 ns/day at 0.5 fs) (2026-11-24; first measured 4.03, 7.85, 10.27) |
 | Two GPUs on two machines (CsPbI3) | energies and forces match one GPU to float32 round-off (max abs dF 7.1e-7 eV/Å) |
 
 ## Setup
@@ -116,14 +116,16 @@ TRACE Kokkos and 3.3% for the CPU style (water).
 | water, water-trained model (2026-11-23) | 11664 | 10.48 | **10.27** | 4.2 at 0.5 fs | 0.88 |
 
 **Update 2026-11-24** (`tier5_symmetric_cg/README.md`, sections D and E). These are the edge-vector-fixed binaries,
-with packages exported with 5.1 (`--symmetric-cg`) and 5.7 (`--merged-value-out`). pc38, idle GPU, median of 3
-interleaved repeats:
+with packages exported with 5.1 (`--symmetric-cg`), 5.7 (`--merged-value-out`) and 5.2 (`--cg-strategy auto`).
+pc38, idle GPU, median of 3 interleaved repeats (`tier5_symmetric_cg/README.md`, section F):
 
 | system | atoms | TRACE CPU style | **TRACE Kokkos** | Kokkos ns/day | Kokkos µs/atom/step |
 |---|---:|---:|---:|---:|---:|
-| CsPbI3 | 10240 | 4.19 | **3.63** | 47.6 at 2 fs | 0.35 |
-| CsPbI3 | 20480 | 8.18 | **6.98** | 24.8 at 2 fs | 0.34 |
-| water, water-trained model | 11664 | 10.17 | **9.69** | 4.5 at 0.5 fs | 0.83 |
+| CsPbI3 | 10240 | 4.03 | **3.45** | 50.1 at 2 fs | 0.34 |
+| CsPbI3 | 20480 | 7.83 | **6.63** | 26.1 at 2 fs | 0.32 |
+| water, water-trained model | 11664 | 9.88 | **9.47** | 4.6 at 0.5 fs | 0.81 |
+
+With 5.1 and 5.7 only (section E): 3.63, 6.98 and 9.69 ms with Kokkos.
 
 The table above (2026-11-21/23) is kept as the record of that date.
 

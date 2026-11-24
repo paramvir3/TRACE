@@ -200,20 +200,24 @@ above. Water uses the v2 water model trained on `training_examples/water_ccsd`, 
 (1 layer, 64 channels, r_max 6 Å). Its attention layer scale was projected onto the equivariant per-irrep layout,
 which leaves its accuracy unchanged. Median of 3 repeats of 100 MD steps (2026-11-24), with packages exported with
 `--dense-node-maps --spline-knots 1024 --fuse-edges --generated-cg --fused-node-chain --fused-attention
---symmetric-cg --merged-value-out`:
+--symmetric-cg --merged-value-out --cg-strategy auto`:
 
 | system | atoms | `transformers_ace/aot/kk` | `transformers_ace/aot` | us/atom/step (kk) | ns/day (kk) |
 |---|---:|---:|---:|---:|---:|
-| CsPbI3 | 10,240 | 3.63 ms/step | 4.19 ms/step | 0.35 | 47.6 at 2 fs |
-| CsPbI3 | 20,480 | 6.98 ms/step | 8.18 ms/step | 0.34 | 24.8 at 2 fs |
-| liquid water | 11,664 | 9.69 ms/step | 10.17 ms/step | 0.83 | 4.5 at 0.5 fs |
+| CsPbI3 | 10,240 | 3.45 ms/step | 4.03 ms/step | 0.34 | 50.1 at 2 fs |
+| CsPbI3 | 20,480 | 6.63 ms/step | 7.83 ms/step | 0.32 | 26.1 at 2 fs |
+| liquid water | 11,664 | 9.47 ms/step | 9.88 ms/step | 0.81 | 4.6 at 0.5 fs |
 
-Since the first measurements (2026-11-21/23: 4.03, 7.85 and 10.27 ms/step with Kokkos) two exact rewrites were
-added. One is a symmetric form of the first Clebsch-Gordan product. The other folds the attention's value and output
-maps into one matrix. The edge-vector fix below, which costs 0.6-0.7% with Kokkos, is also included. The current
-times are 10-11% lower on CsPbI3 and 6% lower on water.
+Since the first measurements (2026-11-21/23: 4.03, 7.85 and 10.27 ms/step with Kokkos) three exact rewrites were
+added:
+- a symmetric form of the first Clebsch-Gordan product;
+- the attention's value and output maps folded into one matrix;
+- the cheapest evaluation order per path in the Clebsch-Gordan kernels.
 
-At the same 6 Å cutoff, water costs 2.3x more per atom than CsPbI3. It also has 5.2x more neighbours per atom
+The edge-vector fix below, which costs 0.6-0.7% with Kokkos, is also included. The current times are 14-16% lower
+on CsPbI3 and 8% lower on water.
+
+At the same 6 Å cutoff, water costs 2.4x more per atom than CsPbI3. It also has 5.2x more neighbours per atom
 within the 7 Å list (cutoff plus 1 Å skin): 148.6 against 28.6, from the LAMMPS logs. So the cost per atom grows much
 less than the neighbour count.
 
