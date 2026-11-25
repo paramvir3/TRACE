@@ -1,0 +1,26 @@
+build exit 0 [100%] Built target lmp
+== G1 04:56:09
+== G2 04:56:28
+== G3 04:56:57
+rep1 cs10k kk old 0.351729 apps:[]
+rep1 cs10k kk new 0.331893 apps:[]
+rep1 cs20k kk old 0.661824 apps:[]
+rep1 cs20k kk new 0.649215 apps:[]
+rep1 water kk old 0.947047 apps:[]
+rep1 water kk new 0.897462 apps:[]
+rep2 cs10k kk old 0.345085 apps:[]
+rep2 cs10k kk new 0.330853 apps:[]
+rep2 cs20k kk old 0.662233 apps:[]
+rep2 cs20k kk new 0.649432 apps:[]
+rep2 water kk old 0.946647 apps:[]
+rep2 water kk new 0.91309 apps:[]
+rep3 cs10k kk old 0.34392 apps:[]
+rep3 cs10k kk new 0.330962 apps:[]
+rep3 cs20k kk old 0.661935 apps:[]
+rep3 cs20k kk new 0.66634 apps:[]
+rep3 water kk old 0.945788 apps:[]
+rep3 water kk new 0.89545 apps:[]
+ALLDONE
+[  1%] Built target error.h
+
+[exited with code 0]

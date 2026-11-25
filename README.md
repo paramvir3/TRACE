@@ -200,22 +200,24 @@ above. Water uses the v2 water model trained on `training_examples/water_ccsd`, 
 (1 layer, 64 channels, r_max 6 Å). Its attention layer scale was projected onto the equivariant per-irrep layout,
 which leaves its accuracy unchanged. Median of 3 repeats of 100 MD steps (2026-11-24), with packages exported with
 `--dense-node-maps --spline-knots 1024 --fuse-edges --generated-cg --fused-node-chain --fused-attention
---symmetric-cg --merged-value-out --cg-strategy auto`:
+--symmetric-cg --merged-value-out --cg-strategy auto --fused-softmax`:
 
 | system | atoms | `transformers_ace/aot/kk` | `transformers_ace/aot` | us/atom/step (kk) | ns/day (kk) |
 |---|---:|---:|---:|---:|---:|
-| CsPbI3 | 10,240 | 3.45 ms/step | 4.03 ms/step | 0.34 | 50.1 at 2 fs |
-| CsPbI3 | 20,480 | 6.63 ms/step | 7.83 ms/step | 0.32 | 26.1 at 2 fs |
-| liquid water | 11,664 | 9.47 ms/step | 9.88 ms/step | 0.81 | 4.6 at 0.5 fs |
+| CsPbI3 | 10,240 | 3.25 ms/step | 3.95 ms/step | 0.32 | 53.2 at 2 fs |
+| CsPbI3 | 20,480 | 6.38 ms/step | 7.75 ms/step | 0.31 | 27.1 at 2 fs |
+| liquid water | 11,664 | 8.74 ms/step | 9.62 ms/step | 0.75 | 4.9 at 0.5 fs |
 
-Since the first measurements (2026-11-21/23: 4.03, 7.85 and 10.27 ms/step with Kokkos) three exact rewrites were
+Since the first measurements (2026-11-21/23: 4.03, 7.85 and 10.27 ms/step with Kokkos) five exact changes were
 added:
 - a symmetric form of the first Clebsch-Gordan product;
 - the attention's value and output maps folded into one matrix;
-- the cheapest evaluation order per path in the Clebsch-Gordan kernels.
+- the cheapest evaluation order per path in the Clebsch-Gordan kernels;
+- the attention's cutoff softmax as fused kernels with a hand-written backward;
+- in the Kokkos style, the per-step cutoff filter as one scan kernel.
 
-The edge-vector fix below, which costs 0.6-0.7% with Kokkos, is also included. The current times are 14-16% lower
-on CsPbI3 and 8% lower on water.
+The edge-vector fix below, which costs 0.6-0.7% with Kokkos, is also included. The current times are 19% lower on
+CsPbI3 and 15% lower on water.
 
 At the same 6 Å cutoff, water costs 2.4x more per atom than CsPbI3. It also has 5.2x more neighbours per atom
 within the 7 Å list (cutoff plus 1 Å skin): 148.6 against 28.6, from the LAMMPS logs. So the cost per atom grows much
@@ -240,11 +242,20 @@ less than the neighbour count.
     forces were off by up to 1.2e-4 eV/Å, and by 4.4e-4 eV/Å for a cluster 150 Å from the origin.
   - The fix costs 0.6-0.7% per step with Kokkos and up to 2.6% with the CPU-side style. It is included in the
     timings above.
-- **Two GPUs.** One MPI rank on each of two machines, compared with one GPU, gives:
-  - CsPbI3: energies agree to 8e-6 eV for the whole cell, and forces to 7.1e-7 eV/Å;
-  - water: energies agree to 2.6e-5 eV, and forces to 1.9e-6 eV/Å.
+- **Two GPUs.** One MPI rank on each of two machines (1 Gb/s Ethernet, MPI without GPU awareness), with packages sized
+  for one rank, compared with one GPU:
 
-  Both are float32 round-off, the same size as the gap between the Kokkos and CPU-side styles on one GPU.
+  | system | atoms | 1 GPU | 2 GPUs | speed-up |
+  |---|---:|---:|---:|---:|
+  | CsPbI3 | 51,200 | 17.16 ms/step | 10.65 ms/step | 1.61x |
+  | liquid water | 54,000 | 44.13 ms/step | 26.93 ms/step | 1.64x |
+
+  - Forces agree with one GPU to float32 round-off (6.0e-7 eV/Å on CsPbI3, 2.1e-6 eV/Å on water).
+  - Over 10 ps of NVE the drift and fluctuation match the one-GPU runs within their standard errors.
+  - At 10-20k atoms two GPUs gain less (0.89x at 10,240 CsPbI3 atoms, 1.23x at 20,480): the halo exchange is
+    then comparable to the halved model time.
+  - Two settings made the difference: an Open MPI eager limit raised to 512 KB, and ghost forces returned as float32
+    (`newton off`, `-pk kokkos newton off`).
 
 The two tables differ in both GPU and code version (the H100 numbers predate the Kokkos style and the later
 optimisations of the AOT package), so dividing one by the other measures no single change. Method, logs and pass

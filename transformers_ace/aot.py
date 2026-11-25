@@ -648,7 +648,7 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
                 F.softplus(block.distance_log_scale).to(x.dtype).contiguous(), int(spline_slot[0]), int(splines.knots),
                 float(splines.r_min), float(splines.step), float(splines.r_max),
                 1.0 / max(float(temperature_scale), 1e-4), int(getattr(shared_basis_owner, "_skip_row", -1)))
-            alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(ctx0[1].dtype)
+            alpha = _softmax(logits, receiver, cutoff, x.shape[0]).to(ctx0[1].dtype)
             aggregated = fusion0(ctx0[1], ctx0[2], receiver, alpha, x.shape[0],
                                  int(getattr(shared_basis_owner, "_skip_row", -1)))
             return block._apply_scalar_ffn(x + _value_out(aggregated, x))
@@ -682,14 +682,22 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
         ctx = getattr(shared_basis_owner, "_edge_ctx", None) if fusion is not None else None
         if ctx is not None and ctx[0] is edge_len:
             # Tier 4.3a: the aggregation as a fused, alpha-weighted edge-feature sum.
-            alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(ctx[1].dtype)
+            alpha = _softmax(logits, receiver, cutoff, x.shape[0]).to(ctx[1].dtype)
             aggregated = fusion(ctx[1], ctx[2], receiver, alpha, x.shape[0],
                                 int(getattr(shared_basis_owner, "_skip_row", -1)))
         else:
-            alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0]).to(edge_features.dtype)
+            alpha = _softmax(logits, receiver, cutoff, x.shape[0]).to(edge_features.dtype)
             aggregated = edge_features.new_zeros((x.shape[0], heads, edge_features.shape[1]))
             aggregated.index_add_(0, receiver, alpha.unsqueeze(-1) * edge_features.unsqueeze(1))
         return block._apply_scalar_ffn(x + _value_out(aggregated, x))
+
+    def _softmax(logits, receiver, cutoff, num_nodes):
+        if getattr(block, "fused_softmax", False) and logits.is_cuda:
+            # Tier 6 G-2 (2026-11-24): the cutoff softmax as fused kernels with a hand-written backward (exact).
+            from transformers_ace.fused_softmax import fused_cutoff_softmax
+
+            return fused_cutoff_softmax(logits, receiver, cutoff, num_nodes)
+        return _segment_cutoff_softmax(logits, receiver, cutoff, num_nodes)
 
     def _value_out(aggregated, x):
         merged = getattr(block, "merged_value_out", None)
@@ -755,7 +763,8 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
                         generated_cg: bool = False, csr_edges: bool = False,
                         fused_node_chain: bool = False, generated_chain: bool = False,
                         fused_attention: bool = False, symmetric_cg: bool = False,
-                        merged_value_out: bool = False, cg_strategy: str = "x") -> nn.Module:
+                        merged_value_out: bool = False, cg_strategy: str = "x",
+                        fused_softmax: bool = False) -> nn.Module:
     """Return a frozen TRACE copy with export-safe equivariant primitives.
 
     ``species``: the atomic numbers of the deployment's type map. When given, the ACE v2 density's radial weights are
@@ -852,6 +861,8 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
         raise ValueError("share_radial_basis needs the species fold and fold_attention (T2 and T3)")
     if spline_knots is not None and not share_radial_basis:
         raise ValueError("spline_knots needs species, fold_attention and share_radial_basis (T2, T3, T5)")
+    if fused_softmax and not fold_attention:
+        raise ValueError("fused_softmax needs fold_attention")
     if merged_value_out and not (dense_node_maps and fold_attention):
         raise ValueError("merged_value_out needs dense_node_maps and fold_attention")
     if fold_attention:
@@ -897,6 +908,12 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
             raise ValueError("csr_edges needs fuse_edges")
         if fused_attention:
             raise ValueError("fused_attention needs fuse_edges")
+    if fused_softmax:
+        from flashace.model import StrictLocalEquivariantAttentionBlock
+
+        for block in converted.modules():
+            if isinstance(block, StrictLocalEquivariantAttentionBlock):
+                block.fused_softmax = True
     if merged_value_out:
         # Tier 5.7 (2026-11-24): update = [a_0 | a_1 | ...] @ M with M = [V_0; V_1; ...] @ W_out @ diag(s) / heads, built in
         # float64 (exact up to summation order; the folded forward uses it when present).

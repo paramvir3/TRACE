@@ -1,0 +1,137 @@
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+[phy-tcm-pc10:1197807] Warning: could not find environment variable "LD_LIBRARY_PATH"
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+LAMMPS (30 Sep 2026 - Update 1)
+KOKKOS mode with Kokkos version 5.2.1 is enabled
+  using double precision
+  using view layout = legacy
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:334)
+Kokkos::OpenMP::initialize WARNING: OMP_PROC_BIND environment variable not set
+  In general, for best performance with OpenMP 4.0 or better set OMP_PROC_BIND=spread and OMP_PLACES=threads
+  For best performance with OpenMP 3.1 set OMP_PROC_BIND=true
+  For unit testing set OMP_PROC_BIND=false
+
+MPI detected: For OpenMP binding to work as intended, MPI ranks must be bound to exclusive CPU sets.
+
+  using 1 OpenMP thread(s) per MPI task
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.065 seconds
+Replication is creating a 5x1x1 = 5 times larger system...
+  triclinic box = (0 0 0) to (417.368 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  51200 atoms
+  replicate CPU = 0.009 seconds
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Your simulation uses code contributions which should be cited:
+- KOKKOS package: https://doi.org/10.1145/3731599.3767498
+The log file lists these citations in BibTeX format.
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+WARNING: No fixes with time integration, atoms won't move
+For more information see https://docs.lammps.org/err0028 (src/verlet.cpp:60)
+Generated 0 of 3 mixed pair_coeff terms from geometric mixing rule
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 7, bins = 60 11 11
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair lj/cut/kk, perpetual
+      attributes: half, newton on, kokkos_device
+      pair build: half/bin/newton/kk/device
+      stencil: half/bin/3d/tri
+      bin: kk/device
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.001
+Per MPI rank memory allocation (min/avg/max) = 13.21 | 13.21 | 13.21 Mbytes
+   Step         PotEng         Press     
+         0   0              1218.4272    
+        30   0              1218.4272    
+Loop time of 0.00823411 on 1 procs for 30 steps with 51200 atoms
+
+Performance: 314.788 ns/day, 0.076 hours/ns, 3643.382 timesteps/s, 186.541 Matom-step/s
+99.3% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.00054985 | 0.00054985 | 0.00054985 |   0.0 |  6.68
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.0055291  | 0.0055291  | 0.0055291  |   0.0 | 67.15
+Output  | 0.00056539 | 0.00056539 | 0.00056539 |   0.0 |  6.87
+Modify  | 3.233e-06  | 3.233e-06  | 3.233e-06  |   0.0 |  0.04
+Other   |            | 0.001587   |            |       | 19.27
+
+Nlocal:          51200 ave       51200 max       51200 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:          23967 ave       23967 max       23967 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:         731780 ave      731780 max      731780 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 731780
+Ave neighs/atom = 14.292578
+Neighbor list builds = 0
+Dangerous builds = 0
+WARNING: No fixes with time integration, atoms won't move
+For more information see https://docs.lammps.org/err0028 (src/verlet.cpp:60)
+Generated 0 of 3 mixed pair_coeff terms from geometric mixing rule
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.001
+Per MPI rank memory allocation (min/avg/max) = 13.21 | 13.21 | 13.21 Mbytes
+   Step         PotEng         Press     
+         0   0              1218.4272    
+        50   0              1218.4272    
+       100   0              1218.4272    
+Loop time of 0.0242908 on 1 procs for 100 steps with 51200 atoms
+
+Performance: 355.691 ns/day, 0.067 hours/ns, 4116.791 timesteps/s, 210.780 Matom-step/s
+98.8% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.0012729  | 0.0012729  | 0.0012729  |   0.0 |  5.24
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.018097   | 0.018097   | 0.018097   |   0.0 | 74.50
+Output  | 0.0010237  | 0.0010237  | 0.0010237  |   0.0 |  4.21
+Modify  | 9.295e-06  | 9.295e-06  | 9.295e-06  |   0.0 |  0.04
+Other   |            | 0.003888   |            |       | 16.00
+
+Nlocal:          51200 ave       51200 max       51200 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:          23967 ave       23967 max       23967 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:         731780 ave      731780 max      731780 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 731780
+Ave neighs/atom = 14.292578
+Neighbor list builds = 0
+Dangerous builds = 0
+Total wall time: 0:00:00

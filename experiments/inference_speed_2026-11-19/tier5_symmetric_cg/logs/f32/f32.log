@@ -1,0 +1,23 @@
+in.f: 1 newton-off line
+in.water50k.f: 1 newton-off line
+in.cspbi3: 1 newton-off line
+in.water50k.t: 1 newton-off line
+in.cs50k: 1 newton-off line
+in.water50k: 1 newton-off line
+== R1 16:02:25 pc10[] pc38[]
+R1 2gpu-off cs exit=0
+R1 1gpu-off cs exit=0
+R1 2gpu-off wat exit=0
+R1 1gpu-off wat exit=0
+== R3 16:02:42
+rep1 cs newton-on exit=0 loop=1.08374 comm=0.19432/0.19539 pair=0.84815/0.85769 pc10[] pc38[]
+rep1 cs newton-off exit=0 loop=0.992029 comm=0.094956/0.10012 pair=0.87827/0.88211 pc10[] pc38[]
+rep1 wat newton-on exit=0 loop=2.77973 comm=0.55322/0.55891 pair=2.207/2.2221 pc10[] pc38[]
+rep1 wat newton-off exit=0 loop=2.49903 comm=0.25586/0.25591 pair=2.2321/2.2353 pc10[] pc38[]
+rep2 cs newton-on exit=0 loop=1.095 comm=0.201/0.20512 pair=0.85129/0.86288 pc10[] pc38[]
+rep2 cs newton-off exit=0 loop=0.995239 comm=0.097167/0.10387 pair=0.88042/0.88392 pc10[] pc38[]
+rep2 wat newton-on exit=0 loop=2.78223 comm=0.55446/0.5604 pair=2.2087/2.2232 pc10[] pc38[]
+rep2 wat newton-off exit=0 loop=2.50209 comm=0.2584/0.25946 pair=2.2311/2.2363 pc10[] pc38[]
+rep3 cs newton-on exit=0 loop=1.08549 comm=0.19624/0.19855 pair=0.84911/0.85842 pc10[] pc38[]
+rep3 cs newton-off exit=0 loop=1.00591 comm=0.095651/0.10307 pair=0.89083/0.8941 pc10[] pc38[]
+rep3 wat newton-on exit=0 loop=2.7796 comm=0.55198/0.55633 pair=2.2081/2.2217 pc10[] pc38[]

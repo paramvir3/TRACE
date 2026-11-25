@@ -1,0 +1,28 @@
+in.f: 1 newton-off line
+in.water50k.f: 1 newton-off line
+in.cspbi3: 1 newton-off line
+in.water50k.t: 1 newton-off line
+in.cs50k: 1 newton-off line
+in.water50k: 1 newton-off line
+== R1 16:24:10 pc10[] pc38[]
+R1 2gpu-off cs exit=0
+R1 1gpu-off cs exit=0
+R1 2gpu-off wat exit=0
+R1 1gpu-off wat exit=0
+== R3 16:24:23
+rep1 cs newton-on exit=0 loop=1.08305 comm=0.19363/0.19458 pair=0.84793/0.85754 pc10[] pc38[]
+rep1 cs newton-off exit=0 loop=1.06357 comm=0.092915/0.096764 pair=0.94639/0.95338 pc10[] pc38[]
+rep1 wat newton-on exit=0 loop=2.78295 comm=0.55594/0.56333 pair=2.2071/2.2232 pc10[] pc38[]
+rep1 wat newton-off exit=0 loop=2.70271 comm=0.25809/0.25846 pair=2.417/2.4367 pc10[] pc38[]
+rep2 cs newton-on exit=0 loop=1.08146 comm=0.19084/0.19158 pair=0.84877/0.85798 pc10[] pc38[]
+rep2 cs newton-off exit=0 loop=1.07184 comm=0.095705/0.10117 pair=0.95026/0.95614 pc10[] pc38[]
+rep2 wat newton-on exit=0 loop=2.77677 comm=0.54818/0.55164 pair=2.2089/2.2219 pc10[] pc38[]
+rep2 wat newton-off exit=0 loop=2.69288 comm=0.25733/0.25743 pair=2.4104/2.4278 pc10[] pc38[]
+rep3 cs newton-on exit=0 loop=1.08207 comm=0.19187/0.19223 pair=0.84912/0.85759 pc10[] pc38[]
+rep3 cs newton-off exit=0 loop=1.06498 comm=0.095119/0.099195 pair=0.94601/0.95218 pc10[] pc38[]
+rep3 wat newton-on exit=0 loop=2.7962 comm=0.56063/0.56681 pair=2.2141/2.2315 pc10[] pc38[]
+rep3 wat newton-off exit=0 loop=2.68792 comm=0.25644/0.25665 pair=2.4077/2.4236 pc10[] pc38[]
+== R2 16:25:35
+R2 cs exit=0 Loop time of 54.2582 on 2 procs for 5000 steps with 51200 at dangerous0=1 lost=0 pc10[] pc38[]
+R2 wat exit=0 Loop time of 560.855 on 2 procs for 20000 steps with 54000 a dangerous0=1 lost=0 pc10[] pc38[]
+ALLDONE

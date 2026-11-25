@@ -1,0 +1,144 @@
+LAMMPS (30 Sep 2026 - Update 1)
+KOKKOS mode with Kokkos version 5.2.1 is enabled
+  using double precision
+  using view layout = legacy
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:334)
+  using 1 OpenMP thread(s) per MPI task
+package kokkos
+package kokkos newton on neigh half
+# Head-to-head, CsPbI3 NVE (same protocol as tests/run_lammps/benchmark_aot/in.scale). -var ps / pc set the pair style.
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          on
+boundary        p p p
+read_data       ../data.NVT
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.064 seconds
+replicate       ${rx} 1 1
+replicate       5 1 1
+Replication is creating a 5x1x1 = 5 times larger system...
+  triclinic box = (0 0 0) to (417.368 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  51200 atoms
+  replicate CPU = 0.012 seconds
+mass            1 132.905
+mass            2 204.199
+mass            3 126.900
+pair_style      ${ps}
+pair_style      transformers_ace/aot
+pair_coeff      * * ${model} Cs Pb I
+pair_coeff      * * /home/bp443/pa483/tmp/t50/w50_cs.pt2 Cs Pb I
+neighbor        1.0 bin
+neigh_modify    delay 5 every 1
+velocity        all create 400.0 1428 dist gaussian
+fix             1 all nve
+timestep        0.002
+thermo          50
+thermo_style    custom step temp pe ke etotal press
+run             30
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Your simulation uses code contributions which should be cited:
+
+- KOKKOS package: https://doi.org/10.1145/3731599.3767498
+
+@inproceedings{Johansson25,
+ author = {A. Johansson and E. Weinberg and C. Trott and M. McCarthy and S. Moore},
+ title = {{LAMMPS-KOKKOS}: {P}erformance Portable Molecular Dynamics Across Exascale Architectures},
+ year = 2025,
+ booktitle = {Proceedings of the SC '25 Workshops of the International Conference for High Performance Computing,
+  Networking, Storage and Analysis},
+ pages = {1217--1232},
+}
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 7, bins = 60 11 11
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace/aot/kk, perpetual
+      attributes: full, newton on, kokkos_device
+      pair build: full/bin/kk/device
+      stencil: full/bin/3d
+      bin: kk/device
+Per MPI rank memory allocation (min/avg/max) = 13.21 | 13.21 | 13.21 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0   400           -1632234.2      2647.1961     -1629587        6004.9276    
+        30   394.54436     -1632198.1      2611.0907     -1629587        6708.6758    
+Loop time of 0.516279 on 1 procs for 30 steps with 51200 atoms
+
+Performance: 10.041 ns/day, 2.390 hours/ns, 58.108 timesteps/s, 2.975 Matom-step/s
+100.0% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.50885    | 0.50885    | 0.50885    |   0.0 | 98.56
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.0014427  | 0.0014427  | 0.0014427  |   0.0 |  0.28
+Output  | 0.00056132 | 0.00056132 | 0.00056132 |   0.0 |  0.11
+Modify  | 0.0029007  | 0.0029007  | 0.0029007  |   0.0 |  0.56
+Other   |            | 0.002523   |            |       |  0.49
+
+Nlocal:          51200 ave       51200 max       51200 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:          23967 ave       23967 max       23967 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:  1.46356e+06 ave 1.46356e+06 max 1.46356e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 1463560
+Ave neighs/atom = 28.585156
+Neighbor list builds = 0
+Dangerous builds = 0
+reset_timestep  0
+run             100
+Per MPI rank memory allocation (min/avg/max) = 13.21 | 13.21 | 13.21 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0   394.54436     -1632198.1      2611.0907     -1629587        6708.6757    
+        50   401.87218     -1632246.6      2659.5861     -1629587        7897.7361    
+       100   404.62964     -1632264.8      2677.835      -1629587        6422.4436    
+Loop time of 1.72003 on 1 procs for 100 steps with 51200 atoms
+
+Performance: 10.046 ns/day, 2.389 hours/ns, 58.139 timesteps/s, 2.977 Matom-step/s
+99.8% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 1.7011     | 1.7011     | 1.7011     |   0.0 | 98.90
+Neigh   | 0.0046072  | 0.0046072  | 0.0046072  |   0.0 |  0.27
+Comm    | 0.0065562  | 0.0065562  | 0.0065562  |   0.0 |  0.38
+Output  | 0.0011594  | 0.0011594  | 0.0011594  |   0.0 |  0.07
+Modify  | 0.00060984 | 0.00060984 | 0.00060984 |   0.0 |  0.04
+Other   |            | 0.005974   |            |       |  0.35
+
+Nlocal:          51200 ave       51200 max       51200 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:          23876 ave       23876 max       23876 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:  1.46176e+06 ave 1.46176e+06 max 1.46176e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 1461756
+Ave neighs/atom = 28.549922
+Neighbor list builds = 3
+Dangerous builds = 0
+Total wall time: 0:00:04

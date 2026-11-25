@@ -13,8 +13,8 @@ directory that holds its logs, scripts and pass criteria, which were written dow
 | NVE, CsPbI3 10240 atoms, 50 ps | no drift resolved (bound about 1 micro-eV/atom/ns); fluctuation scales as dt^2 (ratio 3.79 for halving dt) |
 | NVE, water 11664 atoms, 10 ps | fluctuation ratio 4.62 for halving dt; drift at 0.5 fs 0.2-0.6 meV/atom/ns over repeated runs (its dt dependence not established) |
 | LAMMPS vs the trained model (float64) | max abs dF 7.4e-6 eV/Å water, 1.4e-6 eV/Å CsPbI3, with the edge-vector fix of 2026-11-24 (before it: up to 1.2e-4 eV/Å in water) |
-| Speed, one idle RTX 5060 Ti | TRACE Kokkos 3.45 ms/step at 10240 atoms of CsPbI3 (50.1 ns/day at 2 fs), 6.63 ms/step at 20480; 9.47 ms/step for 11664 atoms of water (4.6 ns/day at 0.5 fs) (2026-11-24; first measured 4.03, 7.85, 10.27) |
-| Two GPUs on two machines (CsPbI3) | energies and forces match one GPU to float32 round-off (max abs dF 7.1e-7 eV/Å) |
+| Speed, one idle RTX 5060 Ti | TRACE Kokkos 3.25 ms/step at 10240 atoms of CsPbI3 (53.2 ns/day at 2 fs), 6.38 ms/step at 20480; 8.74 ms/step for 11664 atoms of water (4.9 ns/day at 0.5 fs) (2026-11-24; first measured 4.03, 7.85, 10.27) |
+| Two GPUs on two machines | forces match one GPU to float32 round-off; at 50k atoms 1.61x (CsPbI3) and 1.64x (water) faster than one GPU, with NVE drift and fluctuation unchanged |
 
 ## Setup
 
@@ -127,6 +127,9 @@ pc38, idle GPU, median of 3 interleaved repeats (`tier5_symmetric_cg/README.md`,
 
 With 5.1 and 5.7 only (section E): 3.63, 6.98 and 9.69 ms with Kokkos.
 
+With the fused cutoff filter (G-1) and the fused softmax (G-2b; `tier5_symmetric_cg/README.md`, sections G-1 and G-2),
+Kokkos and CPU style (ms per step): CsPbI3 10240 3.25 / 3.95; CsPbI3 20480 6.38 / 7.75; water 8.74 / 9.62.
+
 The table above (2026-11-21/23) is kept as the record of that date.
 
 - The cost per atom is the same at both CsPbI3 sizes: the step time scales linearly with the number of atoms.
@@ -154,6 +157,25 @@ Everything is compared with 1 rank on 1 GPU, at step 0.
   rank 0 on pc10 and rank 1 on pc38, each running on its own GPU.
 - The force differences are 2-6 float32 ulps, the same round-off as between the two pair styles on one GPU.
 - The pass criteria (1e-4 eV, 1e-5 eV/Å, 1e-5) are met with a margin of at least 10x.
+
+**Update 2026-11-25** (`tier5_symmetric_cg/README.md`, sections H-L). With packages sized for one rank (the earlier
+whole-system packages measured their padding), and pc10's GPU free:
+
+| system | atoms | 1 GPU | pc10 + pc38 | speed-up |
+|---|---:|---:|---:|---:|
+| CsPbI3 | 10240 | 3.309 ms | 3.710 ms | 0.89x |
+| CsPbI3 | 20480 | 6.486 ms | 5.294 ms | 1.23x |
+| water | 11664 | 9.054 ms | 7.654 ms | 1.18x |
+| CsPbI3 | 51200 | 17.16 ms | **10.65 ms** | **1.61x** |
+| water | 54000 | 44.13 ms | **26.93 ms** | **1.64x** |
+
+- The 10-20k rows are with the default MPI settings and LAMMPS's own force return.
+- The 50k rows include two exact changes:
+  - the Open MPI eager limit raised to 512 KB (the 113 KB halo messages had gone through the rendezvous protocol);
+  - ghost forces returned as float32 (`newton off`).
+- At 50k atoms each rank does half the model work. What remains is the halo exchange over 1 Gb/s Ethernet, with MPI
+  that is not GPU-aware.
+- 10 ps of NVE at 50k atoms on two GPUs matches one GPU within 2 SE in drift, with fluctuation ratios 0.94-1.00.
 
 ## 4. Agreement with the trained model, end to end (`tier5_symmetric_cg/README.md`, sections A-D)
 
@@ -188,9 +210,8 @@ The reference is the training code's own calculator (`flashace.calculator.Transf
 - **Water.** It has a water-trained model only since 2026-11-23, as described above. A first water NVE run with the
   CsPbI3-only checkpoint, which was never trained on H or O, blew up. It was diagnosed and dropped
   (`benchmark_conservation/README.md`, amendment). The two-GPU correctness check for water has since passed (`benchmark_water/README.md`, section 4; max abs dF 1.9e-6 eV/Å).
-- **Two-GPU speed is not measured.** pc10's GPU was running another user's job, so only the correctness half is
-  done. Kokkos did not detect GPU-aware MPI there, so ghost-atom data goes through host memory over TCP. Expect a
-  communication cost that one-machine numbers do not show.
+- **Two-GPU speed** was first not measurable (pc10's GPU was busy). It was measured on 2026-11-25 (section 3b, update).
+  Kokkos does not detect GPU-aware MPI on these machines, so ghost-atom data goes through host memory over TCP.
 - **Earlier pc10 numbers.** The ones in `kokkos_pair_style/README.md` were taken on a shared machine. They are 4-6%
   slower for TRACE and are superseded by 3a.
 

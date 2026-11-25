@@ -1,0 +1,22 @@
+.........                                                                [100%]
+=============================== warnings summary ===============================
+tests/test_fused_softmax_gpu.py::test_fused_softmax_matches_the_reference[0.0-False]
+  /home/bp443/pa483/trace-speed/tests/test_fused_softmax_gpu.py:58: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+    print(f"shuffle={shuffle} offset={offset}: alpha {float((a2 - a1).abs().max()):.2e} "
+
+tests/test_fused_softmax_gpu.py: 14 warnings
+  /home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+tests/test_fused_softmax_gpu.py::test_fused_softmax_in_the_program_and_its_package
+  /usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+    return cls.__new__(cls, *args)
+
+tests/test_fused_softmax_gpu.py::test_fused_softmax_in_the_program_and_its_package
+  /home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:322: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+9 passed, 17 warnings in 62.34s (0:01:02)
+DONE

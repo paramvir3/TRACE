@@ -1,0 +1,13 @@
+rep1 cs K0 exit=0 loop=1.08036 comm=0.19126 neigh=0.0026184 pair=0.84709 pc10[] pc38[]
+rep1 cs K1 exit=0 loop=1.09307 comm=0.20487 neigh=0.0025971 pair=0.84793 pc10[] pc38[]
+rep1 wat K0 exit=0 loop=2.78674 comm=0.55645 neigh=0 pair=2.21 pc10[] pc38[]
+rep1 wat K1 exit=0 loop=2.77785 comm=0.5508 neigh=0 pair=2.2079 pc10[] pc38[]
+rep2 cs K0 exit=0 loop=1.08262 comm=0.19304 neigh=0.0026041 pair=0.84809 pc10[] pc38[]
+rep2 cs K1 exit=0 loop=1.09394 comm=0.20498 neigh=0.0025912 pair=0.84871 pc10[] pc38[]
+rep2 wat K0 exit=0 loop=2.78549 comm=0.55504 neigh=0 pair=2.2104 pc10[] pc38[]
+rep2 wat K1 exit=0 loop=2.80637 comm=0.56878 neigh=0 pair=2.2169 pc10[] pc38[]
+rep3 cs K0 exit=0 loop=1.08617 comm=0.19517 neigh=0.0026009 pair=0.84926 pc10[] pc38[]
+rep3 cs K1 exit=0 loop=1.09411 comm=0.20604 neigh=0.0026174 pair=0.84906 pc10[] pc38[]
+rep3 wat K0 exit=0 loop=2.78506 comm=0.55561 neigh=0 pair=2.2101 pc10[] pc38[]
+rep3 wat K1 exit=0 loop=2.78788 comm=0.55698 neigh=0 pair=2.2114 pc10[] pc38[]
+ALLDONE

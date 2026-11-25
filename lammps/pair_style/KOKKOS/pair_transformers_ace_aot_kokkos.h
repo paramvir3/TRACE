@@ -34,13 +34,26 @@ class PairTransformersACEAOTKokkos : public PairTransformersACEAOT, public Kokko
   PairTransformersACEAOTKokkos(class LAMMPS *);
   void compute(int, int) override;
   void init_style() override;
+  // 2026-11-25: with `newton off` the pair style returns its ghost forces itself, as float32 (12 bytes per ghost
+  // instead of LAMMPS's 24), through CommKokkos's device path (see compute()).
+  int pack_reverse_comm_kokkos(int, int, DAT::tdual_double_1d &) override;
+  void unpack_reverse_comm_kokkos(int, DAT::tdual_int_1d, DAT::tdual_double_1d &) override;
+  // Host versions: LAMMPS uses them whenever MPI is not GPU-aware and there is more than one rank (kokkos.cpp turns
+  // "comm device" into "comm no" then; found 2026-11-25, when only these were missing and every ghost force was lost).
+  int pack_reverse_comm(int, int, double *) override;
+  void unpack_reverse_comm(int, int *, double *) override;
 
  private:
+  typename ArrayTypes<DeviceType>::t_kkacc_1d_3 d_f_;   // the force view, for the float32 reverse communication
+  bool debug_reverse_ = std::getenv("TRACE_AOT_DEBUG_REVERSE") != nullptr;
+  bool reverse_on_host_ = false;
   Kokkos::View<int64_t *, DeviceType> d_cand_;       // [2 * capacity]: senders, then receivers
   Kokkos::View<int64_t *, DeviceType> d_offsets_;    // per centre atom, prefix sums of numneigh
   Kokkos::View<int64_t *, DeviceType> d_type_to_z_;  // LAMMPS type -> atomic number
   int64_t cand_capacity_ = 0;
   bool z_map_ready_ = false;
+  // 2026-11-24: cutoff filter as one Kokkos scan; TRACE_AOT_TORCH_FILTER=1 restores the ATen path.
+  bool torch_filter_ = std::getenv("TRACE_AOT_TORCH_FILTER") != nullptr;
 };
 
 }  // namespace LAMMPS_NS

@@ -404,3 +404,398 @@ Package and MD (pc38, idle GPU in every run; `logs/t52/t52.log`). Packages `s52`
 | water 11664 | CPU style | 10.084 | 9.880 | -2.0% |
 
 The estimate from the kernel benchmark was 0.14 ms at 10k; 0.18 ms was measured.
+
+## G. Profile of the current program (5.1 + 5.7 + 5.2 + edge-vector fix), and what it ranks next (2026-11-24)
+
+Nsight Systems on a whole LAMMPS Kokkos run, idle pc38, s52 packages (`logs/prof52/`). Per model call, kernel time by
+category:
+
+| category | CsPbI3 10k | water | launches |
+|---|---:|---:|---:|
+| fused edge forward `_fwd` (density W=1, attention W=2) | 0.65 ms | 2.41 ms | 2 |
+| Inductor pointwise (`triton_poi_*`) | 0.53 | 1.66 | 81 |
+| GEMMs (magma / cutlass / cuBLAS) | 0.52 | 0.61 | 17 |
+| fused edge backward `_bwd` | 0.30 | 1.54 | 2 |
+| CG kernels (fwd, ga, gb, both contractions) | 0.59 | 0.67 | 6 |
+| attention logits `_att_fwd` + `_att_bwd` | 0.20 | 1.01 | 2 |
+| Inductor reductions (`triton_red_*`) | 0.08 | 0.32 | 5 |
+| ATen gathers and elementwise (`_scatter_gather`, `elementwise`) and cub select | 0.09 | ~0.77 | ~10 |
+| Kokkos (LAMMPS and the pair style) | 0.05 | 0.11 | 15 |
+
+- GPU busy: 3.10 of 3.74 ms per step at 10k under nsys, and 9.17 of 9.57 for water.
+- Idle between model calls: 0.05 ms per step. Idle inside calls: 0.59 / 0.35 ms (nsys-inflated; at most 0.35 ms at
+  10k without it).
+
+Attribution, from one water step in time order (148 kernels):
+- **Pair-style cutoff filter (ATen, every step):** two gathers of the candidate positions, the squared distances,
+  `nonzero` (cub select) and the gather of the kept edges. About 0.65 ms per step in water.
+- **Softmax glue inside the package:** the cutoff softmax over edges in several passes. The forward has a 139 us gather
+  and a 114 us pointwise kernel; the backward has kernels of 105, 246 and 57 us. About 0.7 ms in water.
+- **Edge-geometry and force/virial glue inside the package:** edge vectors and strain (71 + 72 us), spline indices
+  (~130 us), and the backward assembly (100 + 164 us, a 310 us reduction, 146 us). About 1.0 ms in water.
+
+Ranked next steps (all exact; each per-edge item scales with the edge count, so CsPbI3 gains about 1/5 of water's):
+1. G-1, the cutoff filter as one Kokkos scan (pair style only; in progress).
+2. G-2, the cutoff softmax inside the attention kernels (online softmax per receiver, forward and backward).
+3. G-3, edge geometry and force/virial assembly inside the edge kernels.
+
+### G-1 result: the cutoff filter as one Kokkos scan (2026-11-24)
+
+Change (`lammps/pair_style/KOKKOS/pair_transformers_ace_aot_kokkos.{h,cpp}`): one `Kokkos::parallel_scan` over the
+candidates computes the float32 squared distance, tests it against the margin and writes the kept (sender,
+receiver) pairs, in order, into the model's edge buffer. It replaces 12 ATen kernels and the host sync of
+`torch::nonzero`. `TRACE_AOT_TORCH_FILTER=1` restores the ATen path. The previous binary is kept as
+`build-kk-aot/lmp.fix2-20261124` on pc38. Logs in `logs/t6f/`.
+
+Pre-registered and measured (idle GPU in every run):
+- **G1**: step-0 forces and energy of the new binary against the previous one, max abs dF <= 1e-5 eV/A. Water frame
+  393: 1.9e-6 eV/A, |dE| 7.3e-7 eV for the cell. Rattled CsPbI3: 4.2e-7 eV/A, |dE| 1.0e-6 eV. **Pass** (atomic-add
+  noise).
+- **G2**: the section C end-to-end check, s52 packages, Kokkos. All 10 runs pass; worst max abs dF 7.1e-6 eV/A, |dE|
+  1.0e-6 eV/atom, pressure 6.6e-6 relative. Unchanged. **Pass.**
+- **G3**: water MD with Kokkos >= 4% faster, CsPbI3 not slower. ms per step, median of 3 interleaved repeats:
+
+| system | previous | fused filter | change |
+|---|---:|---:|---:|
+| CsPbI3 10240 | 3.451 | **3.310** | -4.1% (-0.14 ms) |
+| CsPbI3 20480 | 6.619 | **6.494** | -1.9% (-0.13 ms) |
+| water 11664 | 9.466 | **8.975** | -5.2% (-0.49 ms) |
+
+**Pass.** The 10k gain (0.14 ms) is larger than the filter's kernel time there (about 0.09 ms). The removed host
+sync of `nonzero` is the likely reason; that has not been checked.
+
+### G-2: the attention's cutoff softmax as fused kernels (2026-11-24/25)
+
+Physics. alpha_e = c_e exp(l_e) / (1 + sum_k c_k exp(l_k)). The 1 is the null channel: with it, the attention update
+and its first two radial derivatives vanish with the C2 envelope. It is evaluated with the exact shift m_i = max(0,
+max l). `transformers_ace/fused_softmax.py` computes the same alpha:
+- forward: three edge passes (segment max, segment sum, normalisation);
+- backward: two passes with the exact derivatives, dL/dl = alpha (g - G_i) and dL/dc = exp(l - m)/S (g - G_i), with
+  G_i = sum alpha g. The clamp of the denominator at 1e-12 is reproduced.
+- Opt-in: `--fused-softmax`.
+
+Tests (`tests/test_fused_softmax_gpu.py`, 9 passed on pc38):
+- Pre-registered: alpha to 1e-6 and both gradients to 1e-5 relative (max-normalised), for receiver-sorted and
+  shuffled edges, logits near 100, zero cutoff weights and receivers without edges; and the program and its package
+  against the program without. Measured: alpha <= 6.6e-7, d/dl <= 1.3e-6, d/dc <= 7.9e-7.
+- A stricter element-wise check added afterwards failed at first. Against the float64 truth (`softmax_vs_f64.py`), the
+  current torch implementation's d/dl is off by 2-3e-2 element-wise (99.9th percentile: autograd through the max
+  shift, cancelling terms in float32). The fused kernel's is off by 1.2-2.2e-5 (about 1000x better). Max-normalised
+  errors are equal, about 1e-6.
+- The test now requires the fused kernel to be no less accurate than the reference against float64. It passes.
+- With logits near 100 a receiver with all cutoff weights zero hits the clamp, where d/dc reaches 1.7e12. Both
+  implementations agree there.
+
+Speed. Pre-registered: water Kokkos MD >= 3% faster than the s52 packages, CsPbI3 not slower.
+- **G-2 (kernels at the default launch, BLOCK 64, 4 warps; `logs/t6s/t6s.log`): fails.** Water 8.964 -> 8.994 ms
+  (+0.3%); CsPbI3 -0.5%.
+  - A profile of the package showed the fused kernels in place, 14 fewer kernels per step. But `_sm_max`, `_sm_sum`
+    and `_sm_bwd_g` took about 146 us each, against a memory floor of about 40 us.
+  - The backward glue fell from 420 to 228 us, but the forward rose from 294 to about 400 us.
+- **Launch sweep** (`tools/speed/bench_fused_softmax.py`; `logs/t6s/sweep_*.log`):
+  - Water size: the five kernels take 268 us at (BLOCK 64, 1 warp) against 538 us at the default.
+  - CsPbI3 size: bimodal (the same kernel at about 20 or about 65 us, clock states). (64, 1) sat at the 20 us floor.
+- **G-2b (64, 1 for every kernel; `logs/t6s/t6t.log`), ms per MD step, median of 3 interleaved repeats, idle GPU:**
+
+| system | style | s52 | s6t (G-2b) | change |
+|---|---|---:|---:|---:|
+| CsPbI3 10240 | Kokkos | 3.309 | 3.249 | -1.8% |
+| CsPbI3 20480 | Kokkos | 6.495 | 6.377 | -1.8% |
+| water 11664 | Kokkos | 8.979 | **8.738** | **-2.7%** |
+| CsPbI3 10240 | CPU style | 4.025 | 3.948 | -1.9% |
+| CsPbI3 20480 | CPU style | 7.833 | 7.752 | -1.0% |
+| water 11664 | CPU style | 9.865 | 9.624 | -2.4% |
+
+- Accuracy (check B against the exact float64 model): all 8 pass, unchanged (worst max abs dF 7.1e-6 eV/A, water).
+  Against s52, forces differ by 2.8e-7 / 5.3e-7.
+- **G-2b misses the water bar: 2.7% against 3%.** It is faster on every system and both styles, and its repeats agree
+  within 0.2%. The gain is 0.24 ms per water step, against the 0.5 ms estimated from the profile. Whether to adopt it
+  is the user's decision.
+
+## H. Step 5.6: two GPUs on two machines with packages sized for one rank (2026-11-25)
+
+The user asked for the two-GPU work once pc10's GPU was free ("start the 2 gpu work and make sure you perform every
+test precisely"). The earlier attempt (`../benchmark_multigpu_timing/`) gave each rank the whole-system package and
+so measured the padding, not the GPUs.
+
+Set-up (`logs/t56/`):
+- Both sides use the 5.2 packages (5.1 + 5.7 + 5.2; G-2b is not adopted) and the fused-filter Kokkos binary.
+- 1 GPU: the whole-system packages `s52_*`.
+- 2 ranks: per-rank packages `r52_*`, sized from the measured per-rank maxima (`../benchmark_multigpu_timing/logs/`)
+  plus about 10%:
+
+| system | max_local | max_atoms | max_edges | measured per rank (owned / ghosts) |
+|---|---:|---:|---:|---|
+| CsPbI3 10k | 5376 | 10752 | 107520 | 5121 / 4592 |
+| CsPbI3 20k | 11264 | 18432 | 215040 | 10245 / 6708 |
+| water | 6144 | 16896 | 600064 | 5841 / 9620 |
+
+- Network: 1 Gb/s Ethernet on both machines (`eno1`, `enp5s0`). Kokkos without GPU-aware MPI, so ghost data goes
+  GPU -> host -> TCP.
+- Estimate before the runs: about 110 KB of ghost positions and as much in ghost forces per step at CsPbI3 10k,
+  i.e. about 1.8 ms of communication, comparable to half the model's time.
+- Every run checked both GPUs idle first (`apps10:[] apps38:[]` in every line of `run.log`).
+- Rank placement in `where`.
+- The first launch failed in Open MPI ("Too many open files" at pc10's default soft limit of 1024;
+  `failed_ulimit_20261125/`). `ulimit -n 65536` in the script fixed it. Why the same command had worked on 2026-11-24
+  is not known.
+
+T1, correctness (pre-registered: |dE| <= 1e-4 eV, max abs dF <= 1e-5 eV/A, step 0, pc10 + pc38 with per-rank
+packages against 1 GPU with the whole package). **Pass:**
+
+| system | abs dE (whole cell) | max abs dF | max abs F |
+|---|---:|---:|---:|
+| CsPbI3 10k | 4.0e-6 eV | 4.5e-7 eV/A | 1.68 |
+| CsPbI3 20k | 3.0e-6 eV | 5.8e-7 eV/A | 1.68 |
+| water | 1.6e-5 eV | 1.9e-6 eV/A | 3.20 |
+
+T2, timing (a measurement, no pass bar). LAMMPS Kokkos, ms per step, median of 3 interleaved repeats, and the LAMMPS
+breakdown of the median run (avg / max over ranks):
+
+| system | configuration | ms/step | vs 1 GPU | Pair | Comm |
+|---|---|---:|---:|---:|---:|
+| CsPbI3 10k | 1 GPU (pc38) | 3.309 | 1.00x | 3.21 | 0.05 |
+| CsPbI3 10k | 1 GPU (pc10) | 3.215 | 1.03x | 3.14 | 0.03 |
+| CsPbI3 10k | 2 ranks on one GPU | 4.949 | 0.67x | 3.89 / 4.03 | 0.74 / 0.89 |
+| CsPbI3 10k | **pc10 + pc38** | **3.710** | **0.89x** | 1.90 / 1.95 | 1.54 / 1.57 |
+| CsPbI3 20k | 1 GPU (pc38) | 6.486 | 1.00x | 6.37 | 0.05 |
+| CsPbI3 20k | 1 GPU (pc10) | 6.390 | 1.02x | 6.30 | 0.04 |
+| CsPbI3 20k | 2 ranks on one GPU | 8.382 | 0.77x | 7.41 | 0.65 |
+| CsPbI3 20k | **pc10 + pc38** | **5.294** | **1.23x** | 3.44 / 3.49 | 1.58 / 1.61 |
+| water | 1 GPU (pc38) | 9.054 | 1.00x | 8.97 | 0.04 |
+| water | 1 GPU (pc10) | 8.856 | 1.02x | 8.80 | 0.02 |
+| water | 2 ranks on one GPU | 11.411 | 0.79x | 10.94 | 0.31 |
+| water | **pc10 + pc38** | **7.654** | **1.18x** | 4.96 / 5.03 | 2.52 / 2.53 |
+
+Reading:
+- **With rank-sized packages, two GPUs beat one on CsPbI3 20k (1.23x) and water (1.18x).** At CsPbI3 10k they lose
+  (0.89x): the communication (1.54 ms) costs more than half the model saves.
+- Model work per rank (Pair) is 0.59 of the one-GPU time at 10k (1.90 / 3.21), 0.54 at 20k and 0.55 for water.
+  That matches the estimate of (owned + ghosts) / all, about 0.57, since the ghosts cost edges and rows.
+- Comm is 1.5-1.6 ms at CsPbI3 10k and 20k and 2.5 ms in water. It grows with the ghost count (4600, 6700, 9500),
+  about 0.2-0.3 ms per 1000 ghost atoms, consistent with 1 Gb/s for positions out and forces back (a reading, not a
+  separate measurement of the link). Comm includes the wait for the slower rank. pc10's GPU is 2-3% faster than
+  pc38's (P against A), so part of it is load imbalance.
+- Two ranks on one GPU always lose (0.67-0.79x): the GPU is shared, and Pair per rank does not halve.
+- The ceiling follows from the physics of the decomposition. Compute scales with each rank's volume, ghosts and
+  communication with its surface. So two GPUs pay off more as systems grow, and less on this 1 Gb/s link than on a fast
+  interconnect or with GPU-aware MPI (neither is available here).
+
+## I. Multi-GPU at 50k atoms; the communication path found and tuned (2026-11-25)
+
+The user asked for large systems first, then code and setting changes, as a researcher would ("try 50K atoms MD").
+G-2b is adopted from here on: exact, more accurate in the backward, faster everywhere (the user: "you should be able
+to decide and accept steps based on the most accurate and faster speed").
+
+Systems:
+- CsPbI3 `data.NVT` x 5x1x1: 51,200 atoms, 417 x 77 x 71 A, NVE from 400 K.
+- Water x 5x5x5: 54,000 atoms, 80 x 81 x 80 A, frozen positions (force evaluation, as in the water timing).
+
+Exact counts from the data files (`count50k.py`), for 1 domain and for 2 ranks splitting x:
+
+| system | 1 GPU: owned / ghosts / edges | per rank: owned / ghosts / edges |
+|---|---|---|
+| CsPbI3 | 51,200 / 18,521 / 976,550 | 25,601 / 10,182 / 488,330 |
+| water | 54,000 / 37,057 / 5,012,750 | 27,000 / 33,548 / 2,507,625 |
+
+Packages (full flag set, including `--fused-softmax`), capacities from these counts + ~9%:
+- whole system: CsPbI3 51200 / 75776 / 1,064,960; water 54000 / 98304 / 5,447,680 (local / atoms / edges);
+- per rank: CsPbI3 27648 / 39936 / 532,480; water 28672 / 65536 / 2,738,176.
+- All four exports pass their verification. GPU memory peaks at about 1.9 GB (water, one GPU).
+
+One incident. The first launch hung for about 4 hours before any run (`logs/t50/hung_20261125/`). The memory sampler
+started on pc38 over ssh kept the ssh session open (its stderr was inherited), so the script blocked. The 4 hung
+processes (mine) were stopped by PID. The sampler is now fully detached, and a test showed the detached form returns
+at once.
+
+T1, correctness (step 0, pc10 + pc38 per-rank packages against 1 GPU; bars 1e-4 eV and 1e-5 eV/A). **Pass:**
+- CsPbI3: |dE| 3.0e-5 eV (whole cell), max abs dF 4.8e-7 eV/A.
+- water: |dE| 2.4e-5 eV, max abs dF 1.9e-6 eV/A.
+
+T2, timing (LAMMPS Kokkos, median of 3 interleaved repeats; both GPUs idle in every run; every run exit 0 with 0
+dangerous builds):
+
+| system | 1 GPU (pc38) | 1 GPU (pc10) | pc10 + pc38 | speed-up | Pair per rank (avg/max) | Comm |
+|---|---:|---:|---:|---:|---:|---:|
+| CsPbI3 51,200 | 17.162 ms | 16.955 | 10.870 | 1.58x | 8.48 / 8.57 | 1.96 |
+| water 54,000 | 44.134 | 43.852 | 29.525 | 1.49x | 22.08 / 22.20 | 7.23 |
+
+- Model work per rank is now exactly half the one-GPU time (8.48 / 16.98, 22.08 / 44.04). Ghosts no longer cost
+  model time at this size.
+- Load imbalance is 0.1 ms.
+- Communication is the limit in water.
+
+Where the communication time goes (each a test that could have refuted the reading before it):
+1. **Not our pair style.** The same boxes, decomposition and 7 A ghost shell, with a pair style that computes nothing
+   (`lj/cut/kk`, epsilon 0; `in.zero`, `zero.log`), give Comm 1.62 ms (CsPbI3) and **9.09 ms (water)**, with 2 ranks
+   over the network. On 1 GPU the same exchange is a local copy: 0.18 and 0.95 ms. With TRACE, water's Comm was lower
+   (7.23 ms), so part of the exchange overlaps the model.
+2. **The link.** Raw TCP pc10 -> pc38: 500 MB in 5.47 s = 731 Mb/s (nc). Water exchanges about 9.4k x-face ghosts
+   (positions out, forces back, 24 bytes each), 4 messages of about 113 KB per step. The bound at 91 MB/s is about
+   5.0 ms; 9.1 ms was measured.
+3. **Open MPI's TCP protocol.** Sweep on the communication-only water case (`mca.log`; Comm per step, 3 repeats):
+
+| Open MPI setting | Comm (ms per step) |
+|---|---|
+| M0: defaults (64 KB eager limit, 128 KB max send) | 9.19 / 9.21 / 9.09 |
+| M1: 4 MB socket buffers | 9.38 / 9.62 / 9.25 |
+| **M2: M1 + eager limit, rendezvous eager limit and max send size 512 KB** | **5.90 / 5.84 / 5.84** |
+| M3: M2 + 2 TCP links | 5.89 / 5.86 / 5.94 |
+
+The 113 KB halo messages were above the 64 KB eager limit, so each went through the rendezvous protocol (an extra
+round trip) in 128 KB fragments. M2 sends each in one piece and lands near the 5.0 ms bound.
+
+4. **TRACE with M2** (`m2.log`; interleaved with the defaults, 3 repeats):
+
+| system | defaults | M2 | speed-up vs 1 GPU |
+|---|---:|---:|---:|
+| CsPbI3 51,200 | 10.881 ms (Comm 2.00) | 10.861 ms (Comm 1.95) | 1.58x |
+| water 54,000 | 29.557 ms (Comm 7.24) | **27.873 ms (Comm 5.56)** | 1.49x -> **1.58x** |
+
+- Step-0 check with M2 (water): |dE| 2.5e-5 eV and max abs dF 2.3e-6 eV/A against 1 GPU, unchanged.
+- CsPbI3 is unchanged, as predicted: its x-face messages (about 1.7k atoms x 24 bytes, ~41 KB) were below the eager
+  limit already.
+- **Adopted for multi-node runs:** `--mca btl_tcp_sndbuf 4194304 --mca btl_tcp_rcvbuf 4194304 --mca
+  btl_tcp_eager_limit 524288 --mca btl_tcp_rndv_eager_limit 524288 --mca btl_tcp_max_send_size 524288`. It is a
+  transport setting and cannot change the physics.
+
+What is left (water, 2 GPUs): Comm 5.6 ms of 27.9, against a bound of about 5.0 ms at the measured link speed. With
+the current halo, the remaining options are:
+- send fewer bytes (e.g. a thinner skin: ghost cutoff 7 -> 6.5 A, about 7% fewer, against more frequent rebuilds);
+- hide the exchange behind computation (split each step's model call into interior receivers, which need no ghosts,
+  and boundary receivers, computed once the ghosts arrive);
+- faster hardware (GPU-aware MPI or a faster link; not available on these machines).
+
+## J. Energy conservation on two GPUs at 50k atoms (2026-11-25)
+
+The one multi-GPU correctness test still missing: a long NVE run across the two machines, so that atom migration
+between ranks and neighbour rebuilds across the boundary are exercised.
+
+Set-up (`logs/t50nve/`):
+- 1 GPU (pc38, whole-system package) against pc10 + pc38 (per-rank packages, Open MPI M2 transport).
+- Same inputs (the `benchmark_conservation` NVE inputs with `replicate 5 1 1` / `5 5 5`), same seed and the same
+  starting velocities (`velocity create`, loop all).
+- CsPbI3 51,200 atoms: 400 K, 2 fs, 10 ps. Water 54,000 atoms: 300 K, 0.5 fs, 10 ps.
+- Scored with `../benchmark_conservation/analyse_nve.py`, the first 1 ps discarded.
+
+Pre-registered:
+- N1: stability (complete, 0 dangerous builds, no lost atoms, no capacity overflow);
+- N2: 2-GPU fluctuation within 20% of 1-GPU;
+- N3: drifts agree within 2 combined SE (one repeat of each if N3 failed, decided in advance; not needed).
+
+| system | configuration | drift +- SE (micro-eV/atom/ns) | fluctuation (micro-eV/atom) | ms per MD step |
+|---|---|---:|---:|---:|
+| CsPbI3 51,200 | 1 GPU | -2.01 +- 1.30 | 0.0491 | 17.39 |
+| CsPbI3 51,200 | pc10 + pc38 | -1.83 +- 1.30 | 0.0491 | 10.97 (1.59x) |
+| water 54,000 | 1 GPU | +445.7 +- 23.7 | 1.452 | 45.26 |
+| water 54,000 | pc10 + pc38 | +457.8 +- 19.8 | 1.344 | 29.09 (1.56x) |
+
+- **N1 pass** (all four runs: exit 0, 0 dangerous builds, no lost atoms).
+- **N2 pass** (fluctuation ratios 1.000 and 0.925).
+- **N3 pass** (drift differences 0.19 and 12.1 against 2 SE of 3.7 and 61.8).
+
+The identical CsPbI3 fluctuation was checked rather than accepted, by comparing the two trajectories over time:
+- The runs differ from step 0 (dPE 2e-10 eV/atom).
+- In the crystal the difference grows about 10x per ps: temperature differs by 8.9e-7 K at 1 ps, 1.0e-4 K at 5 ps
+  and 1.1e-2 K at 10 ps. The two trajectories stay nearly identical over 10 ps.
+- Water (a liquid) decorrelates within about 1 ps: 0.19 K at 1 ps, 1.15 K at 10 ps.
+- The logs confirm 1 and 2 processes.
+
+Water's drift at 0.5 fs, +446 to +458 micro-eV/atom/ns, is resolved here (SE about 20, 901 samples). It lies within
+the run-to-run spread found at 11,664 atoms (+187 to +568; section D).
+
+Multi-GPU status after this section:
+- correctness at step 0 (sections H, I) and over 10 ps of NVE (this section) on two machines;
+- 1.56-1.59x on two GPUs at 50k atoms in real MD;
+- the communication path tuned to about 10% above the measured link bound.
+
+Not done: overlapping communication with computation, and systems beyond 50k atoms.
+
+## K. Multi-GPU: Kokkos communication options and load balance, measured, no gain (2026-11-25)
+
+TRACE on 2 GPUs (pc10 + pc38), 50k atoms, Open MPI M2 transport; interleaved, 3 repeats each (`logs/t50kb/`).
+
+(1) Kokkos packing on the device (`comm device`, the default) against the host (`comm host`). Run without the
+balance command (`k.log`), ms per step:
+
+| system | comm device | comm host | change |
+|---|---:|---:|---:|
+| CsPbI3 51,200 | 10.83 (10.80, 10.83, 10.86) | 10.94 (10.93, 10.94, 10.94) | +1.0% |
+| water 54,000 | 27.85 (27.87, 27.85, 27.85) | 27.88 (27.78, 28.06, 27.88) | +0.1% (noise) |
+
+The default stays. GPU-aware MPI is off, as LAMMPS detects (`Turning off GPU-aware MPI since it is not detected`).
+
+(4) Load balance (`kb.log`).
+- pc10's GPU is 0.6-1.2% faster than pc38's (section I, single-GPU runs). So the x cut was moved towards rank 0
+  (pc10): 0.503 and 0.510 for CsPbI3.
+- Water failed: LAMMPS puts its cubic box on a 1 x 2 x 1 grid, so an x cut does not exist ("Unknown balance keyword
+  0.5"). Not repeated, given the CsPbI3 result below.
+- CsPbI3 with the cut moved: 12.10 and 12.09 ms against 12.17 ms for the same input at cut 0.5 (-0.6%), as expected
+  from the imbalance.
+- **But the balance command itself costs about 1.3 ms per step.** With an unchanged cut (imbalance 1.00004),
+  Neigh rose from 0.0026 s to 0.135 s per 100 steps, for the same 3 neighbour builds (about 45 ms per build against
+  about 0.9 ms). All balanced runs are therefore slower than the 10.86 ms without the command.
+- Hypothesis, not checked in the LAMMPS source: the non-uniform layout `balance` sets sends neighbour building to a
+  slower path.
+- **Dropped:** the method costs more than ten times the imbalance it corrects.
+
+Remaining multi-GPU ideas: float32 reverse communication of the ghost forces (exact; about 1.4 ms per water step
+expected), and hiding the halo exchange behind the interior computation (largest, most invasive).
+
+## L. Multi-GPU: ghost forces returned as float32 (2026-11-25), adopted for multi-GPU runs
+
+The idea. The package returns forces in float32, so every ghost force LAMMPS sends back to its owner is a float32
+number, sent as 3 doubles (24 bytes). With `newton off` LAMMPS sends nothing back, and the pair style returns the
+ghost forces itself: 3 float32 per ghost, packed into 1.5 doubles (12 bytes).
+- First-hop values are sent bit-exactly.
+- A corner ghost that received contributions in a later swap carries their double sum, rounded once to float32
+  (<= 0.5 ulp, ~6e-8 relative). That is about 16x below the package's own float32 error against float64.
+- Code: `lammps/pair_style/KOKKOS/pair_transformers_ace_aot_kokkos.{h,cpp}`. `newton on` (the default) is unchanged.
+- The previous binary is kept as `lmp.g1-20261125`.
+
+Bugs found on the way, each by measurement (`logs/f32/`):
+1. **First build: all ghost forces lost on 2 ranks.** max abs dF 0.84 eV/A (CsPbI3), 1.34 (water); 1 rank correct.
+   - The error sat on every atom that receives ghost contributions, near any face (x, y, z), and on no interior atom
+     (0 of 31,191). Identical on 2 ranks on one GPU and on two machines (4.8e-7 apart), so not the network.
+   - Debug prints (`TRACE_AOT_DEBUG_REVERSE=1`): on 2 ranks the device pack and unpack were never called.
+     `reverse_pair_comm_legacy = 1` and `gpu_aware = 0`, against 0 and 1 on 1 rank (`out.D1`, `out.D2`).
+   - `KOKKOS/kokkos.cpp`: with more than one rank and no GPU-aware MPI, LAMMPS turns "comm device" into "comm no".
+     All communication (atom, pair, fix, compute) then takes the host path, which calls the pair's host
+     `pack_reverse_comm`. That was not implemented, so the base version sent nothing.
+   - The job was stopped (by PID) before its MD stage.
+2. **Second build: Kokkos abort** ("Concurrent modification of host and device views in DualView atom:f"). After
+   compute(), VerletKokkos marks the pair's `datamask_modify` modified on the device, while the host copy was marked
+   newer. Fix: sync the forces back to the device right after the host exchange. LAMMPS's own legacy force return
+   makes the same copies.
+- A consequence for all multi-GPU runs here: every halo exchange already goes through host arrays (no GPU-aware MPI).
+  That is part of why the bare exchange cost more than the link bound (section I).
+
+Tests on the final build:
+- **R1** (step 0; bar max abs dF <= 1e-5 eV/A against 1 GPU). Pass:
+  - CsPbI3: 5.4e-7 (2 ranks on one GPU) and 6.0e-7 (pc10 + pc38) eV/A, against 4.8e-7 for the newton-on 2-GPU path.
+  - water: 2.4e-6 and 2.1e-6, against 1.9e-6.
+  - |dE| <= 5.6e-5 eV. The net force is the same as with 1 GPU.
+- **R3** (2 GPUs, interleaved with newton on, 3 repeats; ms per step):
+
+| system | newton on | float32 return | change |
+|---|---:|---:|---:|
+| CsPbI3 51,200 | 10.821 (Comm 1.92, Pair 8.49) | **10.650** (Comm 0.95, Pair 9.46) | -1.6% |
+| water 54,000 | 27.829 (Comm 5.56, Pair 22.07) | **26.929** (Comm 2.57, Pair 24.10) | -3.2% |
+
+  - Comm is halved; only the forward exchange is left in it.
+  - Pair now contains the force return and the host round trip of the force array (about +1-2 ms).
+  - Net saving: 0.9 ms per water step, against the 1.4 ms estimated.
+- **R2** (10 ps NVE on 2 GPUs against the 1-GPU runs of section J; drift +- SE in micro-eV/atom/ns, fluctuation in
+  micro-eV/atom):
+
+| system | 1 GPU | 2 GPUs, float32 return | N2 fluct ratio | N3 |
+|---|---|---|---:|---|
+| CsPbI3 | -2.01 +- 1.30, 0.0491 | -1.96 +- 1.29, 0.0491 | 1.000 | 0.05 vs 2 SE 3.66: pass |
+| water | +445.7 +- 23.7, 1.452 | +387.9 +- 21.7, 1.359 | 0.936 | 57.9 vs 2 SE 64.2: pass |
+
+  N1 passes too: stable, 0 dangerous builds, no lost atoms.
+
+**Adopted for multi-GPU runs** (`newton off` in the input, `-pk kokkos newton off`). One-GPU runs keep `newton on`:
+newton off on one rank uses the device path, and its timing was not measured.
+
+Two GPUs against one at 50k atoms, now: CsPbI3 17.16 -> 10.65 ms (1.61x), water 44.13 -> 26.93 ms (1.64x).

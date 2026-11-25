@@ -1,0 +1,13 @@
+in.cs50k:1
+in.water50k:1
+15:02:54 start cs A pc10[] pc38[]
+15:04:56 cs A exit=0 Loop time of 86.9673 on 1 procs for 5000 steps with 51200 at dangerous0=1 lost=0 pc10[] pc38[]
+15:04:57 start cs C pc10[] pc38[]
+15:05:55 cs C exit=0 Loop time of 54.8567 on 2 procs for 5000 steps with 51200 at dangerous0=1 lost=0 pc10[] pc38[]
+15:05:56 start wat A pc10[] pc38[]
+15:21:05 wat A exit=0 Loop time of 905.14 on 1 procs for 20000 steps with 54000 at dangerous0=1 lost=0 pc10[] pc38[]
+15:21:05 start wat C pc10[] pc38[]
+15:30:51 wat C exit=0 Loop time of 581.857 on 2 procs for 20000 steps with 54000 a dangerous0=1 lost=0 pc10[] pc38[]
+ALLDONE
+
+[exited with code 0]

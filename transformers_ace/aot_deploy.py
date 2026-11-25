@@ -75,6 +75,7 @@ def compile_lammps_aot_model(
     symmetric_cg: bool = False,
     merged_value_out: bool = False,
     cg_strategy: str = "x",
+    fused_softmax: bool = False,
 ) -> Path:
     """Create an architecture-specific AOTI shared library on the target GPU host."""
     # AOT kernels are architecture- and toolkit-specific, so a production
@@ -133,6 +134,8 @@ def compile_lammps_aot_model(
         merged_value_out=merged_value_out,
         # Tier 5.2 (2026-11-24): per-path evaluation order of the generated CG kernels (exact; with --generated-cg).
         cg_strategy=cg_strategy,
+        # Tier 6 G-2 (2026-11-24): the attention's cutoff softmax as fused kernels (exact; with fold_attention).
+        fused_softmax=fused_softmax,
     ).to(device).eval()
     atomic_energy_tensor = calculator.atomic_energy_tensor
     if atomic_energy_tensor is not None:
@@ -231,6 +234,8 @@ def parse_args() -> argparse.Namespace:
                         help="ACE node chain with one stacked order-mix product (exact; needs --dense-node-maps).")
     parser.add_argument("--csr-edges", action="store_true",
                         help="Receiver-major fused edge sums without atomics (needs --fuse-edges; edges sorted by receiver).")
+    parser.add_argument("--fused-softmax", action="store_true",
+                        help="The attention's cutoff softmax as fused Triton kernels with a hand-written backward (exact).")
     parser.add_argument("--cg-strategy", default="x", choices=("x", "auto"),
                         help="Order of the generated CG kernels' paths: x (Tier 4.4b) or auto (cheapest per path; exact).")
     parser.add_argument("--merged-value-out", action="store_true",
@@ -282,6 +287,7 @@ def main() -> None:
         symmetric_cg=args.symmetric_cg,
         merged_value_out=args.merged_value_out,
         cg_strategy=args.cg_strategy,
+        fused_softmax=args.fused_softmax,
     )
     print(f"Wrote TRACE AOTI force program: {output}")
     print(f"Wrote metadata: {output.with_suffix(output.suffix + '.metadata.txt')}")

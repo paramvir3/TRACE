@@ -1,0 +1,67 @@
+11:08:22 start
+  verify energy  max |delta| = 0.000e+00 eV   [ok]
+  verify forces  max |delta| = 4.768e-07 eV/A   [ok]
+  verify virial  max |delta| = 2.384e-07 eV   [ok]
+  verify energy  max |delta| = 0.000e+00 eV   [ok]
+  verify forces  max |delta| = 4.768e-07 eV/A   [ok]
+  verify virial  max |delta| = 2.384e-07 eV   [ok]
+  verify energy  max |delta| = 0.000e+00 eV   [ok]
+  verify forces  max |delta| = 4.470e-08 eV/A   [ok]
+  verify virial  max |delta| = 1.192e-07 eV   [ok]
+== s6s vs s52
+energy  relative max |A - B| = 2.18e-11
+forces  relative max |A - B| = 2.84e-07
+virial  relative max |A - B| = 7.26e-09
+energy  relative max |A - B| = 4.87e-09
+forces  relative max |A - B| = 4.61e-07
+virial  relative max |A - B| = 1.01e-07
+== vs exact float64
+cspbi3_10240.pt: |dE| 9.73e-07 eV/atom  max |dF| 1.61e-06 eV/A (max |F| 1.68)  virial 1.60e-06 rel  PASS
+cspbi3_640.pt: |dE| 1.06e-06 eV/atom  max |dF| 9.50e-07 eV/A (max |F| 0.36)  virial 4.93e-06 rel  PASS
+ALL PASS
+train_frame150_768at.pt: |dE| 4.94e-08 eV/atom  max |dF| 5.69e-06 eV/A (max |F| 5.22)  virial 5.64e-07 rel  PASS
+train_frame207_3at.pt: |dE| 1.29e-07 eV/atom  max |dF| 1.82e-06 eV/A (max |F| 4.82)  virial 1.70e-07 rel  PASS
+train_frame266_12at.pt: |dE| 7.64e-08 eV/atom  max |dF| 3.45e-06 eV/A (max |F| 1.92)  virial 1.08e-06 rel  PASS
+train_frame345_1536at.pt: |dE| 5.65e-08 eV/atom  max |dF| 4.72e-06 eV/A (max |F| 4.14)  virial 4.93e-06 rel  PASS
+train_frame393_768at.pt: |dE| 4.36e-08 eV/atom  max |dF| 6.65e-06 eV/A (max |F| 6.07)  virial 4.48e-06 rel  PASS
+train_frame55_768at.pt: |dE| 6.50e-08 eV/atom  max |dF| 4.68e-06 eV/A (max |F| 2.58)  virial 5.51e-06 rel  PASS
+ALL PASS
+rep1 cs10k kk s52 0.331159 E0=-326446.84 apps:[]
+rep1 cs10k kk s6s 0.329315 E0=-326446.84 apps:[]
+rep1 cs10k cpu s52 0.400429 E0=-326446.84 apps:[]
+rep1 cs10k cpu s6s 0.398862 E0=-326446.84 apps:[]
+rep1 cs20k kk s52 0.649683 E0=-652893.68 apps:[]
+rep1 cs20k kk s6s 0.646254 E0=-652893.68 apps:[]
+rep1 cs20k cpu s52 0.786916 E0=-652893.68 apps:[]
+rep1 cs20k cpu s6s 0.782879 E0=-652893.68 apps:[]
+rep1 water kk s52 0.896835 E0=-4818.1974 apps:[]
+rep1 water kk s6s 0.898964 E0=-4818.1978 apps:[]
+rep1 water cpu s52 1.01049 E0=-4818.1975 apps:[]
+rep1 water cpu s6s 0.988978 E0=-4818.1977 apps:[]
+rep2 cs10k kk s52 0.330942 E0=-326446.84 apps:[]
+rep2 cs10k kk s6s 0.329662 E0=-326446.84 apps:[]
+rep2 cs10k cpu s52 0.445156 E0=-326446.84 apps:[]
+rep2 cs10k cpu s6s 0.399589 E0=-326446.84 apps:[]
+rep2 cs20k kk s52 0.649356 E0=-652893.68 apps:[]
+rep2 cs20k kk s6s 0.6469 E0=-652893.68 apps:[]
+rep2 cs20k cpu s52 0.784329 E0=-652893.68 apps:[]
+rep2 cs20k cpu s6s 0.782609 E0=-652893.68 apps:[]
+rep2 water kk s52 0.896418 E0=-4818.1972 apps:[]
+rep2 water kk s6s 0.899396 E0=-4818.1978 apps:[]
+rep2 water cpu s52 0.985498 E0=-4818.1973 apps:[]
+rep2 water cpu s6s 0.986055 E0=-4818.1978 apps:[]
+rep3 cs10k kk s52 0.331227 E0=-326446.84 apps:[]
+rep3 cs10k kk s6s 0.335156 E0=-326446.84 apps:[]
+rep3 cs10k cpu s52 0.401117 E0=-326446.84 apps:[]
+rep3 cs10k cpu s6s 0.401888 E0=-326446.84 apps:[]
+rep3 cs20k kk s52 0.649122 E0=-652893.68 apps:[]
+rep3 cs20k kk s6s 0.646321 E0=-652893.68 apps:[]
+rep3 cs20k cpu s52 0.784801 E0=-652893.68 apps:[]
+rep3 cs20k cpu s6s 0.781748 E0=-652893.68 apps:[]
+rep3 water kk s52 0.896349 E0=-4818.1972 apps:[]
+rep3 water kk s6s 0.915531 E0=-4818.1972 apps:[]
+rep3 water cpu s52 0.986301 E0=-4818.1973 apps:[]
+rep3 water cpu s6s 0.989617 E0=-4818.198 apps:[]
+ALLDONE
+
+[exited with code 0]

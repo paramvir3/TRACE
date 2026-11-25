@@ -1,0 +1,21 @@
+E = 1084845, H = 2, 93 edges per receiver
+BLOCK  32 warps 1: max   72.1  sum   71.9  norm   35.5  bwd_g   69.4  bwd_e  101.1  total  350.1 us
+BLOCK  32 warps 2: max   82.6  sum   83.2  norm   29.0  bwd_g   80.6  bwd_e  100.5  total  375.9 us
+BLOCK  32 warps 4: max  128.9  sum  135.3  norm   40.9  bwd_g  132.7  bwd_e  122.3  total  560.1 us
+BLOCK  32 warps 8: max  258.9  sum  262.9  norm   82.2  bwd_g  258.2  bwd_e  182.3  total 1044.5 us
+BLOCK  64 warps 1: max   46.8  sum   50.0  norm   22.0  bwd_g   47.2  bwd_e  102.5  total  268.5 us
+BLOCK  64 warps 2: max   78.3  sum   78.1  norm   20.5  bwd_g   77.4  bwd_e  103.0  total  357.4 us
+BLOCK  64 warps 4: max  137.1  sum  134.8  norm   30.0  bwd_g  134.4  bwd_e  101.2  total  537.6 us
+BLOCK  64 warps 8: max  268.0  sum  260.0  norm   42.8  bwd_g  256.2  bwd_e  122.9  total  949.9 us
+BLOCK 128 warps 1: max   61.4  sum   66.3  norm   20.3  bwd_g   60.2  bwd_e  102.7  total  310.9 us
+BLOCK 128 warps 2: max   70.5  sum   68.1  norm   20.4  bwd_g   67.6  bwd_e  101.7  total  328.3 us
+BLOCK 128 warps 4: max   92.4  sum   96.3  norm   20.4  bwd_g   97.1  bwd_e  103.5  total  409.8 us
+BLOCK 128 warps 8: max  167.3  sum  168.7  norm   23.7  bwd_g  164.8  bwd_e  100.5  total  625.0 us
+BLOCK 256 warps 1: max   95.3  sum  127.3  norm   26.4  bwd_g   95.2  bwd_e  101.7  total  445.9 us
+BLOCK 256 warps 2: max  105.4  sum  148.8  norm   20.6  bwd_g  134.5  bwd_e  101.8  total  511.1 us
+BLOCK 256 warps 4: max  106.5  sum  119.4  norm   20.5  bwd_g  117.2  bwd_e  101.6  total  465.1 us
+BLOCK 256 warps 8: max  136.2  sum  154.7  norm   20.5  bwd_g  155.2  bwd_e  102.7  total  569.3 us
+BLOCK 512 warps 1: max  148.4  sum  161.5  norm   33.3  bwd_g  120.8  bwd_e  102.6  total  566.6 us
+BLOCK 512 warps 2: max  113.0  sum  173.9  norm   25.3  bwd_g  121.2  bwd_e  101.2  total  534.6 us
+BLOCK 512 warps 4: max  133.4  sum  191.6  norm   21.3  bwd_g  178.6  bwd_e  101.8  total  626.6 us
+BLOCK 512 warps 8: max  122.0  sum  152.6  norm   20.7  bwd_g  150.1  bwd_e  100.8  total  546.2 us

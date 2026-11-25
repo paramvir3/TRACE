@@ -1,0 +1,13 @@
+rep1 M0 exit=0 comm=0.96903/0.98056 loop=1.05699
+rep1 M1 exit=0 comm=0.93843/0.98946 loop=1.02655
+rep1 M2 exit=0 comm=0.58997/0.59188 loop=0.631395
+rep1 M3 exit=0 comm=0.58887/0.59096 loop=0.628597
+rep2 M0 exit=0 comm=0.92048/0.9719 loop=1.00497
+rep2 M1 exit=0 comm=0.96152/0.96948 loop=1.05097
+rep2 M2 exit=0 comm=0.58351/0.5871 loop=0.623709
+rep2 M3 exit=0 comm=0.5862/0.58831 loop=0.625879
+rep3 M0 exit=0 comm=0.90917/0.95711 loop=0.991071
+rep3 M1 exit=0 comm=0.92498/0.98434 loop=1.01201
+rep3 M2 exit=0 comm=0.58357/0.5867 loop=0.623505
+rep3 M3 exit=0 comm=0.59413/0.59617 loop=0.638632
+ALLDONE

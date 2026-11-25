@@ -16,6 +16,7 @@
 #include "domain.h"
 
 #include <torch/cuda.h>
+#include <typeinfo>
 #include <c10/cuda/CUDAStream.h>
 
 #include <string>
@@ -33,12 +34,18 @@ PairTransformersACEAOTKokkos<DeviceType>::PairTransformersACEAOTKokkos(LAMMPS *l
   datamask_modify = F_MASK;
   // The CPU style's device-edge path is the one this class always uses.
   device_edges_mode_ = true;
+  // newton off: own reverse communication of the ghost forces, 3 float32 per ghost packed into 1.5 doubles; the
+  // buffer is sized for 2 doubles per atom.
+  comm_reverse = 2;
 }
 
 template <class DeviceType>
 void PairTransformersACEAOTKokkos<DeviceType>::init_style()
 {
-  if (force->newton_pair == 0) error->all(FLERR, "pair_style transformers_ace/aot/kk requires newton pair on");
+  // newton on: LAMMPS returns the ghost forces (3 doubles each). newton off (2026-11-25): this style returns them as
+  // float32 in compute(); both settings (pair and bond) must be off, so that Verlet does no reverse communication.
+  if (force->newton_pair == 0 && force->newton_bond != 0)
+    error->all(FLERR, "pair_style transformers_ace/aot/kk with newton pair off needs newton bond off too (`newton off`)");
   if (!std::is_same_v<DeviceType, LMPDeviceType>)
     error->all(FLERR, "pair_style transformers_ace/aot/kk runs on the Kokkos device only");
   auto request = neighbor->add_request(this, NeighConst::REQ_FULL);
@@ -154,7 +161,38 @@ void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
 
   // Cutoff filter and order-preserving compaction (the CPU style's tier 4.13 device path, on Kokkos's candidates).
   int64_t nedges = 0;
-  if (ncand_ > 0) {
+  if (ncand_ > 0 && !torch_filter_) {
+    // 2026-11-24: the cutoff test and the order-preserving compaction as one Kokkos scan over the candidates, writing
+    // the kept (sender, receiver) pairs straight into the model's edge buffer. It replaces 12 ATen kernels and the host
+    // sync of torch::nonzero (measured on water: ~0.65 ms per step, tier5_symmetric_cg/README.md, section G). Same
+    // float32 test on the same coordinates; the compiler may contract the squares into FMAs, which can move only pairs
+    // within one rounding of the margin, i.e. beyond r_c, where edges contribute exactly zero.
+    const double margin = cutoff_ + (float32_edges_legacy_ ? 1.0e-4 : filter_margin());
+    const float m2 = static_cast<float>(margin * margin);
+    const int64_t nc = ncand_, me = max_edges_;
+    auto cand = d_cand_;
+    int64_t *ed = device_edges_.data_ptr<int64_t>();
+    const float *p = device_pos_.data_ptr<float>();
+    int64_t total = 0;
+    Kokkos::parallel_scan(
+        "trace:filter", Kokkos::RangePolicy<DeviceType, Kokkos::IndexType<int64_t>>(0, nc),
+        KOKKOS_LAMBDA(const int64_t c, int64_t &update, const bool final) {
+          const int64_t s = cand(c), r = cand(nc + c);
+          const float d0 = p[3 * s + 0] - p[3 * r + 0], d1 = p[3 * s + 1] - p[3 * r + 1], d2 = p[3 * s + 2] - p[3 * r + 2];
+          const bool keep = (d0 * d0 + d1 * d1) + d2 * d2 < m2;
+          if (final && keep && update < me) {
+            ed[update] = s;
+            ed[me + update] = r;
+          }
+          update += keep ? 1 : 0;
+        },
+        total);
+    nedges = total;
+    if (nedges > max_edges_)
+      error->one(FLERR, "TRACE/AOT: edge count " + std::to_string(nedges) + " exceeds the compiled capacity of " +
+                            std::to_string(max_edges_) + ". Re-export with a larger --max-edges.");
+  } else if (ncand_ > 0) {
+    // TRACE_AOT_TORCH_FILTER=1: the previous ATen path (kept for comparison).
     auto options = torch::TensorOptions().dtype(torch::kInt64).device(device_);
     auto cand_t = torch::from_blob(d_cand_.data(), {2, ncand_}, options);
     auto xd = device_pos_.narrow(0, 0, nall);
@@ -214,12 +252,50 @@ void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
 
   const auto forces = outputs[1].detach().contiguous();
   const float *fo = forces.data_ptr<float>();
-  Kokkos::parallel_for(
-      "trace:forces", Kokkos::RangePolicy<DeviceType>(0, nall), KOKKOS_LAMBDA(const int i) {
-        d_f(i, 0) += fo[3 * i + 0];
-        d_f(i, 1) += fo[3 * i + 1];
-        d_f(i, 2) += fo[3 * i + 2];
-      });
+  if (force->newton_pair) {
+    Kokkos::parallel_for(
+        "trace:forces", Kokkos::RangePolicy<DeviceType>(0, nall), KOKKOS_LAMBDA(const int i) {
+          d_f(i, 0) += fo[3 * i + 0];
+          d_f(i, 1) += fo[3 * i + 1];
+          d_f(i, 2) += fo[3 * i + 2];
+        });
+  } else {
+    // newton off (2026-11-25): LAMMPS clears only the local forces, so ghost rows are assigned, not added; then the
+    // ghost forces go back to their owners through this style's float32 reverse communication.
+    Kokkos::parallel_for(
+        "trace:forces", Kokkos::RangePolicy<DeviceType>(0, nall), KOKKOS_LAMBDA(const int i) {
+          if (i < nlocal) {
+            d_f(i, 0) += fo[3 * i + 0];
+            d_f(i, 1) += fo[3 * i + 1];
+            d_f(i, 2) += fo[3 * i + 2];
+          } else {
+            d_f(i, 0) = fo[3 * i + 0];
+            d_f(i, 1) = fo[3 * i + 1];
+            d_f(i, 2) = fo[3 * i + 2];
+          }
+        });
+    Kokkos::fence();
+    d_f_ = d_f;
+    // host path (legacy pair comm): the forces must be on the host before, and are newer there after
+    reverse_on_host_ = lmp->kokkos->reverse_pair_comm_legacy;
+    if (reverse_on_host_) {
+      atomKK->modified(execution_space, F_MASK);
+      atomKK->sync(Host, F_MASK);
+    }
+    if (debug_reverse_)
+      fprintf(stderr, "TRACE-DBG rank %d reverse_comm start nlocal %d nall %d exec_space %d (Host %d HostKK %d) "
+              "reverse_comm_device %d legacy %d gpu_aware %d comm class %s nprocs %d\n", comm->me, nlocal, nall,
+              (int) execution_space, (int) Host, (int) HostKK, reverse_comm_device,
+              lmp->kokkos->reverse_pair_comm_legacy, lmp->kokkos->gpu_aware_flag, typeid(*comm).name(), comm->nprocs);
+    comm->reverse_comm(this);
+    if (reverse_on_host_) {
+      // back to the device at once: VerletKokkos marks the pair's datamask_modify as modified on the device after
+      // compute(), which with a pending host modification aborts ("Concurrent modification of host and device views
+      // in DualView atom:f", measured 2026-11-25)
+      atomKK->modified(Host, F_MASK);
+      atomKK->sync(execution_space, F_MASK);
+    }
+  }
   eng_vdwl = outputs[0].detach().to(torch::kCPU).item<double>();
   if (vflag) {
     const auto virial_t = outputs[2].detach().to(torch::kCPU);
@@ -228,6 +304,82 @@ void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
   }
   Kokkos::fence();
   atomKK->modified(execution_space, datamask_modify);
+}
+
+template <class DeviceType>
+int PairTransformersACEAOTKokkos<DeviceType>::pack_reverse_comm_kokkos(int n, int first, DAT::tdual_double_1d &buf)
+{
+  // Ghost forces as float32, three per atom, packed contiguously into the double buffer; returns the doubles used, so
+  // MPI sends 12 bytes per ghost. First-hop values are float32 numbers already (the package's output); a corner ghost
+  // that received contributions in a later swap carries their double sum, rounded once here to float32 (<= 0.5 ulp).
+  auto d_buf = buf.template view<DeviceType>();
+  float *fb = reinterpret_cast<float *>(d_buf.data());
+  auto f = d_f_;
+  Kokkos::parallel_for(
+      "trace:pack_reverse_f32", Kokkos::RangePolicy<DeviceType>(0, n), KOKKOS_LAMBDA(const int i) {
+        fb[3 * i + 0] = static_cast<float>(f(first + i, 0));
+        fb[3 * i + 1] = static_cast<float>(f(first + i, 1));
+        fb[3 * i + 2] = static_cast<float>(f(first + i, 2));
+      });
+  if (debug_reverse_) {   // TRACE_AOT_DEBUG_REVERSE=1 (2026-11-25, diagnosis): what each swap carries
+    double sum = 0.0;
+    Kokkos::parallel_reduce("trace:dbg_pack", Kokkos::RangePolicy<DeviceType>(0, 3 * n),
+                            KOKKOS_LAMBDA(const int k, double &acc) { acc += fabs(fb[k]); }, sum);
+    fprintf(stderr, "TRACE-DBG rank %d pack   n %d first %d return %d sum|f| %.6e nlocal %d nghost %d\n", comm->me, n,
+            first, (3 * n + 1) / 2, sum, atom->nlocal, atom->nghost);
+  }
+  return (3 * n + 1) / 2;
+}
+
+template <class DeviceType>
+void PairTransformersACEAOTKokkos<DeviceType>::unpack_reverse_comm_kokkos(int n, DAT::tdual_int_1d list,
+                                                                          DAT::tdual_double_1d &buf)
+{
+  auto d_buf = buf.template view<DeviceType>();
+  const float *fb = reinterpret_cast<const float *>(d_buf.data());
+  auto d_list = list.template view<DeviceType>();
+  auto f = d_f_;
+  Kokkos::parallel_for(
+      "trace:unpack_reverse_f32", Kokkos::RangePolicy<DeviceType>(0, n), KOKKOS_LAMBDA(const int i) {
+        const int j = d_list(i);
+        f(j, 0) += fb[3 * i + 0];
+        f(j, 1) += fb[3 * i + 1];
+        f(j, 2) += fb[3 * i + 2];
+      });
+  if (debug_reverse_) {
+    double sum = 0.0;
+    int jmin = 0, jmax = 0;
+    Kokkos::parallel_reduce("trace:dbg_unpack", Kokkos::RangePolicy<DeviceType>(0, 3 * n),
+                            KOKKOS_LAMBDA(const int k, double &acc) { acc += fabs(fb[k]); }, sum);
+    Kokkos::parallel_reduce("trace:dbg_min", Kokkos::RangePolicy<DeviceType>(0, n),
+                            KOKKOS_LAMBDA(const int i, int &m) { m = d_list(i) < m ? d_list(i) : m; }, Kokkos::Min<int>(jmin));
+    Kokkos::parallel_reduce("trace:dbg_max", Kokkos::RangePolicy<DeviceType>(0, n),
+                            KOKKOS_LAMBDA(const int i, int &m) { m = d_list(i) > m ? d_list(i) : m; }, Kokkos::Max<int>(jmax));
+    fprintf(stderr, "TRACE-DBG rank %d unpack n %d sum|f| %.6e list [%d, %d]\n", comm->me, n, sum, jmin, jmax);
+  }
+}
+
+template <class DeviceType>
+int PairTransformersACEAOTKokkos<DeviceType>::pack_reverse_comm(int n, int first, double *buf)
+{
+  // host path: the same float32 packing as pack_reverse_comm_kokkos, from the host copy of the forces
+  float *fb = reinterpret_cast<float *>(buf);
+  double **f = atom->f;
+  for (int i = 0; i < n; i++)
+    for (int k = 0; k < 3; k++) fb[3 * i + k] = static_cast<float>(f[first + i][k]);
+  if (debug_reverse_)
+    fprintf(stderr, "TRACE-DBG rank %d host pack   n %d first %d return %d\n", comm->me, n, first, (3 * n + 1) / 2);
+  return (3 * n + 1) / 2;
+}
+
+template <class DeviceType>
+void PairTransformersACEAOTKokkos<DeviceType>::unpack_reverse_comm(int n, int *list, double *buf)
+{
+  const float *fb = reinterpret_cast<const float *>(buf);
+  double **f = atom->f;
+  for (int i = 0; i < n; i++)
+    for (int k = 0; k < 3; k++) f[list[i]][k] += fb[3 * i + k];
+  if (debug_reverse_) fprintf(stderr, "TRACE-DBG rank %d host unpack n %d\n", comm->me, n);
 }
 
 namespace LAMMPS_NS {

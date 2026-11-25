@@ -1,0 +1,19 @@
+# Step 2 (2026-11-22): NVE energy conservation, liquid water 11664 atoms (3x3x3 of water.lammps-data), 300 K start.
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          on
+boundary        p p p
+read_data       /home/bp443/pa483/symmetrix-h2h/water.lammps-data
+replicate       5 5 5
+pair_style      ${ps}
+pair_coeff      * * ${model} H O
+neighbor        1.0 bin
+neigh_modify    delay 0 every 1 check yes
+velocity        all create 300.0 1428 dist gaussian mom yes rot yes
+fix             1 all nve
+timestep        ${dt}
+thermo          ${th}
+thermo_style    custom step time temp pe ke etotal press
+thermo_modify   format float %.12g norm no
+run             ${n}
