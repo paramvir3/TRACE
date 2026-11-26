@@ -1,0 +1,43 @@
+== V1 06:03:09 pc10[] pc38[]
+V1 cs50 A_on exit=0
+V1 cs50 C_on exit=0
+V1 cs50 C_off exit=0
+V1 cs50 A_off exit=0
+V1 wat50 A_on exit=0
+V1 wat50 C_on exit=0
+V1 wat50 C_off exit=0
+V1 wat50 A_off exit=0
+V1 cs10 A_on exit=0
+V1 cs10 C_on exit=0
+V1 cs10 C_off exit=0
+V1 cs20 A_on exit=0
+V1 cs20 C_on exit=0
+V1 cs20 C_off exit=0
+V1 wat12 A_on exit=0
+V1 wat12 C_on exit=0
+V1 wat12 C_off exit=0
+== T-small 06:04:08
+rep1 cs10 newton-on exit=0 loop=0.370877 comm=0.15546 pair=0.18961 pc10[] pc38[]
+rep1 cs10 newton-off exit=0 loop=0.353983 comm=0.07668 pair=0.25805 pc10[] pc38[]
+rep1 cs20 newton-on exit=0 loop=0.535132 comm=0.1604 pair=0.34666 pc10[] pc38[]
+rep1 cs20 newton-off exit=0 loop=0.508977 comm=0.07768 pair=0.41142 pc10[] pc38[]
+rep1 wat12 newton-on exit=0 loop=0.765734 comm=0.25249 pair=0.49591 pc10[] pc38[]
+rep1 wat12 newton-off exit=0 loop=0.734872 comm=0.11818 pair=0.59629 pc10[] pc38[]
+rep2 cs10 newton-on exit=0 loop=0.370612 comm=0.15428 pair=0.18949 pc10[] pc38[]
+rep2 cs10 newton-off exit=0 loop=0.352929 comm=0.077528 pair=0.25755 pc10[] pc38[]
+rep2 cs20 newton-on exit=0 loop=0.529815 comm=0.15938 pair=0.34367 pc10[] pc38[]
+rep2 cs20 newton-off exit=0 loop=0.512764 comm=0.078137 pair=0.41476 pc10[] pc38[]
+rep2 wat12 newton-on exit=0 loop=0.767641 comm=0.25243 pair=0.49744 pc10[] pc38[]
+rep2 wat12 newton-off exit=0 loop=0.733054 comm=0.11993 pair=0.59422 pc10[] pc38[]
+rep3 cs10 newton-on exit=0 loop=0.369182 comm=0.15325 pair=0.18958 pc10[] pc38[]
+rep3 cs10 newton-off exit=0 loop=0.351456 comm=0.074966 pair=0.25799 pc10[] pc38[]
+rep3 cs20 newton-on exit=0 loop=0.527061 comm=0.15597 pair=0.34411 pc10[] pc38[]
+rep3 cs20 newton-off exit=0 loop=0.510382 comm=0.078075 pair=0.4125 pc10[] pc38[]
+rep3 wat12 newton-on exit=0 loop=0.763437 comm=0.25009 pair=0.49602 pc10[] pc38[]
+rep3 wat12 newton-off exit=0 loop=0.73144 comm=0.11911 pair=0.59287 pc10[] pc38[]
+== NPT 06:05:30
+NPT cs50 A_on exit=0 Loop time of 43.5228 on 1 procs for 2500 steps with 512 dangerous0=1 pc10[] pc38[]
+NPT cs50 C_off exit=0 Loop time of 27.9284 on 2 procs for 2500 steps with 512 dangerous0=1 pc10[] pc38[]
+NPT wat50 A_on exit=0 Loop time of 453.997 on 1 procs for 10000 steps with 54 dangerous0=1 pc10[] pc38[]
+NPT wat50 C_off exit=0 Loop time of 285.091 on 2 procs for 10000 steps with 54 dangerous0=1 pc10[] pc38[]
+ALLDONE

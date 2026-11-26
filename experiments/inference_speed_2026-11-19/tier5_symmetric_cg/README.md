@@ -799,3 +799,58 @@ Tests on the final build:
 newton off on one rank uses the device path, and its timing was not measured.
 
 Two GPUs against one at 50k atoms, now: CsPbI3 17.16 -> 10.65 ms (1.61x), water 44.13 -> 26.93 ms (1.64x).
+
+## M. The remaining multi-GPU tests: pressure tensor, small sizes, NPT (2026-11-26)
+
+The user asked whether every multi-GPU test had been done. Three were missing: the virial / pressure on 2 GPUs
+(the step-0 checks had compared energy and forces only, and newton off changes the virial bookkeeping), the float32
+force return below 50k atoms, and a pressure-coupled run. Logs in `logs/t60/`; Open MPI M2 transport throughout.
+
+**V1, step 0** (`in.v`). Energy, forces and the full pressure tensor against 1 GPU with newton on. Configurations:
+2 GPUs with newton on (LAMMPS's force return), 2 GPUs with newton off (float32 return), and 1 GPU with newton off
+(50k only). Bars: each pressure component within 1e-5 x max|P|, max abs dF <= 1e-5 eV/A, |dE| <= 1e-4 eV.
+**All 12 comparisons pass.**
+
+| system | configuration | max abs dP / max abs P | max abs dF (eV/A) | abs dE (eV) |
+|---|---|---:|---:|---:|
+| CsPbI3 51,200 | 2 GPU newton on / float32 return / 1 GPU newton off | 5.1e-8 / 2.6e-8 / 2.4e-9 | 4.7e-7 / 5.0e-7 / 5.1e-7 | 4.4e-6 / 9.2e-6 / 2.8e-6 |
+| water 54,000 | same | 3.8e-7 / 3.5e-7 / 5.8e-8 | 1.9e-6 / 2.1e-6 / 2.2e-6 | 3.0e-5 / 8.9e-6 / 7.9e-6 |
+| CsPbI3 10,240 | 2 GPU newton on / float32 return | 6.4e-8 / 6.4e-8 | 4.8e-7 / 5.4e-7 | 6.0e-7 / 1.4e-6 |
+| CsPbI3 20,480 | same | 3.2e-8 / 1.3e-7 | 4.9e-7 / 4.8e-7 | 1.8e-5 / 5.0e-6 |
+| water 11,664 | same | 2.0e-7 / 2.0e-7 | 2.4e-6 / 1.7e-6 | 1.6e-5 / 5.9e-6 |
+
+**T-small**: float32 return against LAMMPS's own force return, 2 GPUs, rank packages `r52_*` (section H), median of 3
+interleaved repeats, ms per step:
+
+| system | newton on | float32 return | change | vs 1 GPU (section H) |
+|---|---:|---:|---:|---:|
+| CsPbI3 10,240 | 3.706 | **3.530** | -4.8% | 0.94x |
+| CsPbI3 20,480 | 5.298 | **5.104** | -3.7% | 1.27x |
+| water 11,664 | 7.656 | **7.331** | -4.3% | 1.24x |
+
+The float32 return helps at every size. At 10k atoms two GPUs are still slightly slower than one.
+
+**NPT** (`in.npt`; Nose-Hoover, isotropic, 1 bar; CsPbI3 400 K, 2 fs, 2500 steps; water 300 K, 0.5 fs, 10,000
+steps; 5 ps each). 2 GPUs (float32 return) against 1 GPU (newton on), same seed.
+- Bars, before the runs: CsPbI3, |dV|/V <= 1e-5 at 1 ps (the crystal's trajectories stay close, section J); both
+  systems, last-half means of V, P, PE and T within 3 combined block SE.
+
+| system | dV/V at 0.2 / 1 / 2 / 5 ps | last-half means (1 GPU vs 2 GPU) | speed |
+|---|---|---|---|
+| CsPbI3 | 4.2e-12 / **1.7e-11** / 1.1e-10 / 4.2e-10 | V 2384094.387 vs .388 A^3 (3 SE 1244); P -2.06 vs -2.06 bar; PE and T equal to the printed digits | 17.41 -> 11.17 ms (1.56x) |
+| water | 3.1e-10 / 1.0e-5 / 1.4e-3 / 3.6e-3 (decorrelated, a liquid) | V 517487 vs 517418 (3 SE 606); P -1.7 vs -21.2 bar (3 SE 129); PE -7052.2 vs -7049.1 eV (3 SE 8.7); T 300.02 vs 300.00 K | 45.40 -> 28.51 ms (1.59x) |
+
+- **Pass.** The CsPbI3 box started at 6005 bar and expanded by 5% to about 0 bar. The 2-GPU run follows the 1-GPU
+  trajectory to 1.7e-11 in volume at 1 ps, so the virial on two GPUs drives the barostat correctly.
+- The runs are distinct computations: temperature differs by 3.4e-8 K at 0.2 ps, growing with time.
+- The per-rank capacities held through the expansion: 0 dangerous builds in all four runs.
+
+Multi-GPU status after this section, all on pc10 + pc38:
+- step-0 energy, forces and pressure tensor at 10k-54k atoms;
+- 10 ps NVE and 5 ps NPT at 50k atoms, both force-return paths (NVE) and the float32 path (NPT).
+
+Not done:
+- a direct single comparison of 2 GPUs against the float64 training model (it holds only by transitivity: 2 GPUs =
+  1 GPU at float32 round-off, and 1 GPU = the float64 model, section C);
+- longer runs and other seeds;
+- more than 2 GPUs (not available).
