@@ -14,7 +14,7 @@ directory that holds its logs, scripts and pass criteria, which were written dow
 | NVE, water 11664 atoms, 10 ps | fluctuation ratio 4.62 for halving dt; drift at 0.5 fs 0.2-0.6 meV/atom/ns over repeated runs (its dt dependence not established) |
 | LAMMPS vs the trained model (float64) | max abs dF 7.4e-6 eV/Å water, 1.4e-6 eV/Å CsPbI3, with the edge-vector fix of 2026-11-24 (before it: up to 1.2e-4 eV/Å in water) |
 | Speed, one idle RTX 5060 Ti | TRACE Kokkos 3.25 ms/step at 10240 atoms of CsPbI3 (53.2 ns/day at 2 fs), 6.38 ms/step at 20480; 8.74 ms/step for 11664 atoms of water (4.9 ns/day at 0.5 fs) (2026-11-24; first measured 4.03, 7.85, 10.27) |
-| Two GPUs on two machines | forces match one GPU to float32 round-off; at 50k atoms 1.61x (CsPbI3) and 1.64x (water) faster than one GPU, with NVE drift and fluctuation unchanged |
+| Two GPUs on two machines | agree with the float64 trained model as closely as one GPU (max abs dF 7.6e-6 eV/Å water, 1.5e-6 CsPbI3); at 50k atoms 1.61x (CsPbI3) and 1.64x (water) faster than one GPU; NVE (four seeds, up to 50 ps) and NPT unchanged |
 
 ## Setup
 
@@ -177,6 +177,44 @@ whole-system packages measured their padding), and pc10's GPU free:
   that is not GPU-aware.
 - 10 ps of NVE at 50k atoms on two GPUs matches one GPU within 2 SE in drift, with fluctuation ratios 0.94-1.00.
 
+**Update 2026-11-26/27** (`tier5_symmetric_cg/README.md`, sections M-O). The remaining two-GPU checks, all on
+pc10 + pc38 with the float32 force return and the Open MPI eager limit of 512 KB; all pre-registered bars pass.
+
+- **Pressure tensor at step 0** (section M), 1 GPU against 2 GPUs, both force-return paths, 10k-54k atoms:
+
+| system | max abs dP / max abs P | max abs dF (eV/Å) | abs dE, whole cell (eV) |
+|---|---:|---:|---:|
+| CsPbI3 51,200 | <= 5.1e-8 | <= 5.1e-7 | <= 9.2e-6 |
+| water 54,000 | <= 3.8e-7 | <= 2.2e-6 | <= 3.0e-5 |
+| CsPbI3 10,240 / 20,480 | <= 1.3e-7 | <= 5.4e-7 | <= 1.8e-5 |
+| water 11,664 | <= 2.0e-7 | <= 2.4e-6 | <= 1.6e-5 |
+
+- **Smaller systems with the float32 return** (section M), ms per step: CsPbI3 10,240 3.53 (0.94x of one GPU), CsPbI3
+  20,480 5.10 (1.27x), water 11,664 7.33 (1.24x). The float32 return saves 3.7-4.8% at these sizes, 1.6-3.2% at 50k.
+- **NPT**, 5 ps, Nose-Hoover at 1 bar, 50k atoms (section M):
+  - CsPbI3: the volume follows the one-GPU run to 1.7e-11 relative at 1 ps, through a 5% expansion from 6000 bar.
+  - Water: the last-half means of V, P, PE and T agree within 3 block SE.
+  - Speed: 1.56x and 1.59x.
+- **NVE, three more seeds and longer runs** (section N). CsPbI3 51,200 for 50 ps at 2 fs and water 54,000 for 25 ps
+  at 0.5 fs, seeds 7, 2027 and 31415:
+
+| system | drift, 1 GPU (micro-eV/atom/ns) | drift, 2 GPUs | largest difference | fluctuation ratio | ms per step, 1 GPU / 2 GPUs |
+|---|---:|---:|---:|---:|---:|
+| CsPbI3, 50 ps | -0.65 to -0.85 | -0.70 to -0.84 | 0.42 SE | 1.00-1.02 | 17.4 / 10.9 (1.60x) |
+| water, 25 ps | +285 to +317 | +296 to +308 | 0.68 SE | 0.98-1.02 | 45.3 / 28.1 (1.61x) |
+
+  - Over the three seeds the mean paired drift difference is -0.03 +- 0.02 (CsPbI3) and +4.8 +- 7.2 (water)
+    micro-eV/atom/ns.
+  - Water's drift varies with the seed by more than one run's SE (+285 to +317 here, +446 for seed 1428 at 10 ps).
+    A water drift is therefore quoted over seeds.
+  - Two runs cut by a reboot of pc10 were repeated in full; their partial logs are kept and not scored.
+- **Two GPUs against the float64 trained model, directly** (section O):
+  - the section 4 structures and bars, four configurations (two rank packages, both force-return paths), 40 runs;
+  - worst max abs dF 7.6e-6 eV/Å for water (one GPU 7.4e-6), 1.5e-6 for CsPbI3 (1.4e-6), 4.1e-6 for the clusters at
+    150 Å (4.3e-6);
+  - worst pressure 6.6e-6 relative, worst energy 1.0e-6 eV/atom;
+  - the clusters ran with one rank holding no atom.
+
 ## 4. Agreement with the trained model, end to end (`tier5_symmetric_cg/README.md`, sections A-D)
 
 The reference is the training code's own calculator (`flashace.calculator.TransformersACECalculator`) in float64. LAMMPS
@@ -212,6 +250,8 @@ The reference is the training code's own calculator (`flashace.calculator.Transf
   (`benchmark_conservation/README.md`, amendment). The two-GPU correctness check for water has since passed (`benchmark_water/README.md`, section 4; max abs dF 1.9e-6 eV/Å).
 - **Two-GPU speed** was first not measurable (pc10's GPU was busy). It was measured on 2026-11-25 (section 3b, update).
   Kokkos does not detect GPU-aware MPI on these machines, so ghost-atom data goes through host memory over TCP.
+- **More than two GPUs** was not tested (two machines with one GPU each). Communication is not overlapped with
+  computation, and at 10,240 CsPbI3 atoms two GPUs are slightly slower than one (0.94x).
 - **Earlier pc10 numbers.** The ones in `kokkos_pair_style/README.md` were taken on a shared machine. They are 4-6%
   slower for TRACE and are superseded by 3a.
 

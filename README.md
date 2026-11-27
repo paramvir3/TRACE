@@ -250,12 +250,22 @@ less than the neighbour count.
   | CsPbI3 | 51,200 | 17.16 ms/step | 10.65 ms/step | 1.61x |
   | liquid water | 54,000 | 44.13 ms/step | 26.93 ms/step | 1.64x |
 
-  - Forces agree with one GPU to float32 round-off (6.0e-7 eV/Å on CsPbI3, 2.1e-6 eV/Å on water).
-  - Over 10 ps of NVE the drift and fluctuation match the one-GPU runs within their standard errors.
-  - At 10-20k atoms two GPUs gain less (0.89x at 10,240 CsPbI3 atoms, 1.23x at 20,480): the halo exchange is
-    then comparable to the halved model time.
-  - Two settings made the difference: an Open MPI eager limit raised to 512 KB, and ghost forces returned as float32
-    (`newton off`, `-pk kokkos newton off`).
+  - **Accuracy.** Two GPUs agree with the float64 training model as closely as one GPU does, in a direct check:
+    - structures: CsPbI3 640 atoms (as is and rattled), six water frames, and two clusters 150 Å from the origin;
+    - worst force 7.6e-6 eV/Å (one GPU: 7.4e-6), energy 1.0e-6 eV/atom, pressure 6.6e-6 relative;
+    - this includes a run in which one rank held no atom.
+  - **Against one GPU.** Energy, forces and the full pressure tensor at step 0 agree at 10k-54k atoms to float32
+    round-off (forces <= 2.4e-6 eV/Å, pressure <= 3.8e-7 relative).
+  - **NVE.** Four velocity seeds, 10-50 ps (CsPbI3) and 10-25 ps (water) at 50k atoms. Drift and fluctuation match
+    one GPU for every seed: largest drift difference 0.68 SE, fluctuation ratios 0.93-1.02. CsPbI3's drift is
+    −0.65 to −0.85 µeV/atom/ns over 50 ps.
+  - **NPT.** 5 ps of NPT (Nose-Hoover, 1 bar) at 50k atoms follows the one-GPU run. For CsPbI3 the volume differs by
+    1.7e-11 relative after 1 ps.
+  - **Smaller systems** gain less, because the halo exchange is then comparable to the halved model time:
+    0.94x at 10,240 CsPbI3 atoms, 1.27x at 20,480 and 1.24x for 11,664 water atoms.
+  - **Settings.** Two made the difference: an Open MPI eager limit raised to 512 KB, and ghost forces returned as
+    float32 (`newton off` in the input and `-pk kokkos newton off`). The speed-ups above use both. In production
+    NVE, 50k atoms run 1.60x (CsPbI3) and 1.61x (water) faster than on one GPU.
 
 The two tables differ in both GPU and code version (the H100 numbers predate the Kokkos style and the later
 optimisations of the AOT package), so dividing one by the other measures no single change. Method, logs and pass
@@ -292,6 +302,22 @@ neighborhood and lets LAMMPS reverse-communicate ghost force components. With
 ```bash
 mpirun -np 4 /path/to/lammps/build/lmp -in in.transformers_ace
 ```
+
+With the AOT Kokkos style (`transformers_ace/aot/kk`), export one package per rank:
+- `--max-atoms` covers that rank's local plus ghost atoms, not the whole system;
+- the package is the same for every rank.
+
+The two-GPU runs above used one rank per GPU and ghost forces returned in float32. That needs `newton off` in the
+input, which sets newton bond off too; the style refuses newton pair off with newton bond on:
+
+```bash
+mpirun -np 2 --host nodeA:1,nodeB:1 \
+  --mca btl_tcp_eager_limit 524288 --mca btl_tcp_rndv_eager_limit 524288 --mca btl_tcp_max_send_size 524288 \
+  /path/to/lammps/build/lmp -k on g 1 -sf kk -pk kokkos newton off neigh half -in in.trace
+```
+
+The Open MPI settings matter only over TCP (they moved the halo messages off the rendezvous protocol). With
+`newton on` the runs agree to float32 round-off and are 1.6-4.8% slower (largest at 10-20k atoms).
 
 Install PLUMED first:
 
