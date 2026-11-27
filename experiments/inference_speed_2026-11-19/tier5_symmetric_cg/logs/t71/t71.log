@@ -1,0 +1,5 @@
+17:50:48 start cs50 seed 7 C_off
+17:51:20 cs50 seed 7 C_off exit=0 Loop time of 27.8371 on 2 procs for 2500 steps with 51200 at dangerous0=1 lost=0 pc10[] pc38[]
+17:51:22 start wat50 seed 7 C_off
+17:53:48 wat50 seed 7 C_off exit=0 Loop time of 142.399 on 2 procs for 5000 steps with 54000 at dangerous0=1 lost=0 pc10[] pc38[]
+ALLDONE

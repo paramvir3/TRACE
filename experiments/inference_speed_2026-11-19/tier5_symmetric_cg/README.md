@@ -1012,3 +1012,9 @@ Checks after all fixes (final sources):
 - Section O repeated on pc10 + pc38 with the fixed binaries (tags `fx_`, 40 runs, all pass; `logs/e2e_mg/score_fixed.log`): worst max abs dF 7.4e-6
   eV/A (section O 7.6e-6), pressure 6.8e-6 (6.6e-6), energies equal to the printed digits.
 - Scripts and logs: `logs/review_fixes/` (test runner, speed check, the two package rebuilds).
+- Short NVE on 2 GPUs with the fixed binaries (newton off, float32 return, seed 7), against section N's same-seed
+  run over the same steps (`logs/t71/`, `score_t71.py`; bars pre-registered there). CsPbI3 51,200, 5 ps: step-0
+  energies bit-identical, detrended TotEng fluctuation ratio 1.001; water 54,000, 2.5 ps: step-0 TotEng +2.5e-5 eV
+  (bar 5.3e-3), ratio 1.113; both complete, 0 dangerous builds, no lost atoms; the first 20 thermo rows agree to
+  0.001 ueV/atom. All pass. (Per-step time 11.1 / 28.5 ms against 10.9 / 28.1 ms in section N's 50 ps runs; not an
+  interleaved comparison, and the interleaved single-GPU check above shows no change.)
