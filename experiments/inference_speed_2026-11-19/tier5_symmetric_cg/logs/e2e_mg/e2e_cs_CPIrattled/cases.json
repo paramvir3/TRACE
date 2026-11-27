@@ -1,0 +1,15 @@
+{
+ "species": [
+  55,
+  82,
+  53
+ ],
+ "checkpoint": "/private/tmp/claude-501/-Users-paramvir-Documents-Claude-TRACE/6796c997-a341-4400-9b8a-34045e7ec99f/scratchpad/acc/model_h100.pt",
+ "cases": [
+  {
+   "name": "data",
+   "n": 640,
+   "min_pair": 2.72484785307992
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "species": [
+  1,
+  8
+ ],
+ "checkpoint": "/private/tmp/claude-501/-Users-paramvir-Documents-Claude-TRACE/11aa0259-b8a2-412e-9c6c-50567e7b5c7e/scratchpad/water/water_ccsd_june_projected.pt",
+ "cases": [
+  {
+   "name": "frame0_12at",
+   "n": 12,
+   "min_pair": 0.9309885176520658
+  },
+  {
+   "name": "frame1_3at",
+   "n": 3,
+   "min_pair": 0.9931714423547388
+  }
+ ]
+}

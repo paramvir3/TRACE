@@ -1,0 +1,11 @@
+09:23:02 start wat50 seed 2027 C_off
+09:46:40 wat50 seed 2027 C_off exit=0 Loop time of 1402.45 on 2 procs for 50000 steps with 54000 a dangerous0=1 lost=0 pc10[] pc38[]
+09:46:41 start cs50 seed 31415 A_on
+09:53:59 cs50 seed 31415 A_on exit=0 Loop time of 435.368 on 1 procs for 25000 steps with 51200 a dangerous0=1 lost=0 pc10[] pc38[]
+09:54:01 start cs50 seed 31415 C_off
+09:58:36 cs50 seed 31415 C_off exit=0 Loop time of 272.295 on 2 procs for 25000 steps with 51200 a dangerous0=1 lost=0 pc10[] pc38[]
+09:58:37 start wat50 seed 31415 A_on
+10:36:24 wat50 seed 31415 A_on exit=0 Loop time of 2263.36 on 1 procs for 50000 steps with 54000 a dangerous0=1 lost=0 pc10[] pc38[]
+10:36:25 start wat50 seed 31415 C_off
+10:59:51 wat50 seed 31415 C_off exit=0 Loop time of 1402.99 on 2 procs for 50000 steps with 54000 a dangerous0=1 lost=0 pc10[] pc38[]
+ALLDONE

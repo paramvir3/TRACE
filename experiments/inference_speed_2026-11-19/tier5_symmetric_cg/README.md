@@ -854,3 +854,116 @@ Not done:
   1 GPU at float32 round-off, and 1 GPU = the float64 model, section C);
 - longer runs and other seeds;
 - more than 2 GPUs (not available).
+
+## N. Multi-GPU: longer NVE runs with three new seeds (2026-11-27)
+
+The user asked for the longer multi-GPU runs with other seeds (section M, "Not done"). Logs in `logs/t70/`
+(`t70.sh`, `in.nve`). Packages and binary are those of sections J and M (`t50/w50_*`, `t50/r50_*`).
+
+Set-up, written before the runs:
+- 1 GPU (pc38, whole-system package, newton on) against 2 GPUs (pc10 + pc38, per-rank packages, float32 force
+  return, newton off; Open MPI M2 transport).
+- Velocity seeds 7, 2027 and 31415 (section J used 1428); the same seed for both configurations.
+- CsPbI3 51,200 atoms: 400 K, 2 fs, 25,000 steps = 50 ps (5x section J). Water 54,000 atoms: 300 K, 0.5 fs,
+  50,000 steps = 25 ps (2.5x section J).
+- Scored with the estimator of `../benchmark_conservation/analyse_nve.py` (OLS drift, SE inflated by the block
+  statistical inefficiency), the first 1 ps discarded.
+- Before each run the script waits until neither GPU has a compute process.
+
+Pre-registered bars:
+- N1: stability, all 12 runs (exit 0, 0 dangerous builds, no lost atoms).
+- N2: per seed, 2-GPU fluctuation within 20% of 1-GPU.
+- N3: per seed, the drifts of the two configurations agree within 2 combined SE. Six comparisons are made, so one
+  failure at 2 SE that lies within 3 SE is expected by chance at about 25% and is reported, not counted as a defect;
+  a failure beyond 3 SE, or two failures, fails N3.
+- N4: over the three seeds, the mean drift of 2 GPUs and of 1 GPU agree within 2 SE of their difference, the SE taken
+  from the seed-to-seed scatter of the paired differences.
+- N5 (speed, reported, no bar): ms per step of each run.
+
+Run history: pc10 shut down for a reboot at about 09:00 GMT during the two-GPU water run of seed 2027. That run, and
+the one-GPU CsPbI3 run of seed 31415 that pc10's script had launched on pc38, were cut (at steps ~13,000 of 50,000 and
+11,320 of 25,000). Their partial logs are kept as `*.interrupted` and are not scored. After the reboot both runs were
+repeated from the start with identical settings, together with the rest of the queue (`t70_resume.sh`,
+`t70_resume.log`). The script waited about 30 minutes once for another user's GPU jobs on both machines.
+
+Results (`score_t70.py`, exit 0):
+
+| system | seed | drift +- SE, 1 GPU (micro-eV/atom/ns) | drift +- SE, 2 GPUs | difference / combined SE | fluctuation 1 GPU / 2 GPUs (micro-eV/atom) | ms per step 1 GPU / 2 GPUs |
+|---|---:|---:|---:|---:|---:|---:|
+| CsPbI3 51,200, 50 ps | 7 | -0.65 +- 0.11 | -0.70 +- 0.08 | -0.36 | 0.0323 / 0.0329 | 17.39 / 10.84 (1.60x) |
+| | 2027 | -0.66 +- 0.09 | -0.72 +- 0.11 | -0.42 | 0.0328 / 0.0332 | 17.39 / 10.87 (1.60x) |
+| | 31415 | -0.85 +- 0.07 | -0.84 +- 0.09 | +0.08 | 0.0334 / 0.0334 | 17.41 / 10.89 (1.60x) |
+| water 54,000, 25 ps | 7 | +295.2 +- 13.4 | +308.2 +- 13.4 | +0.68 | 1.355 / 1.379 | 45.25 / 28.12 (1.61x) |
+| | 2027 | +285.1 +- 13.5 | +296.0 +- 9.2 | +0.67 | 1.371 / 1.342 | 45.30 / 28.05 (1.61x) |
+| | 31415 | +317.3 +- 18.0 | +307.8 +- 14.1 | -0.42 | 1.399 / 1.376 | 45.27 / 28.06 (1.61x) |
+
+- **N1 pass.** All 12 runs complete, 0 dangerous builds, no lost atoms.
+- **N2 pass.** Fluctuation ratios 0.979 to 1.017.
+- **N3 pass.** No difference beyond 2 SE (largest 0.68 SE).
+- **N4 pass.**
+  - CsPbI3: mean paired difference -0.03 +- 0.02. This is 1.5 SE of a three-sample scatter, below the 2 SE bar,
+    and 4% of the drift itself.
+  - Water: +4.8 +- 7.2.
+
+What the longer runs add to section J:
+- CsPbI3's drift is resolved to about 0.1 micro-eV/atom/ns at 50 ps: -0.65 to -0.85 for three seeds on either
+  configuration. It lies within the -2.0 +- 1.3 of section J's 10 ps run.
+- Water's drift at 0.5 fs is +285 to +317 for the three new seeds. That is below section J's +446 to +458 (seed
+  1428, 10 ps) and inside the +187 to +568 range found at 11,664 atoms (section D). The seed-to-seed spread exceeds the
+  per-run SE, so a water drift should be quoted over seeds, not from one run.
+- Mean temperatures: CsPbI3 403.7 K and water 264.2 K, the same on both configurations. Water's velocities were
+  created at 300 K; why it settles at 264 K in NVE was not examined here, since it does not affect the comparison.
+- The CsPbI3 trajectories stay close for longer than section J measured: |dT| 1e-7 K at 1 ps, 1e-4 K at 10 ps,
+  about 1 K at 25 to 50 ps. The water trajectories decorrelate within 1 to 5 ps, as in section J.
+- Speed is reproducible to 0.2% across seeds: 1.60x for CsPbI3 and 1.61x for water on two GPUs.
+
+Multi-GPU status after this section:
+- Done: energy conservation over 50 ps (CsPbI3) and 25 ps (water) for three seeds at 50k atoms, on the float32
+  return path. Together with sections J and M, energy, forces, pressure, NVE and NPT agree with 1 GPU.
+- Not done: a direct comparison of 2 GPUs against the float64 training model (it holds by transitivity), and more
+  than 2 GPUs (not available).
+
+## O. Multi-GPU: two GPUs against the float64 training model, directly (2026-11-27)
+
+The last multi-GPU check not yet made directly. Until now "2 GPUs = the float64 model" held only by transitivity:
+2 GPUs = 1 GPU (sections H, I, M) and 1 GPU = the float64 model (sections C, D).
+
+Set-up, written before the runs:
+- References: the float64 `TransformersACECalculator` results of sections C and D, unchanged (`e2e_*/<case>.ref.npz`
+  on pc38). Ten structures:
+  - CsPbI3 640 atoms (`data.CPI`), as is and rattled by 0.1 A;
+  - the six water frames;
+  - the 12- and 3-atom clusters translated by (150, 150, 150) A.
+- LAMMPS `run 0` on pc10 + pc38 (2 MPI ranks, Kokkos style), Open MPI M2 transport.
+- Four configurations:
+  - rank packages `t50/r50_*` (those of sections J, M, N) and `t56/r52_*` (section H);
+  - each with newton on (LAMMPS's force return) and newton off (float32 return).
+- The input is `in.e2e` of section C with `newton ${nw}`. Scored with `tools/speed/lammps_end_to_end.py score`.
+- Pre-registered bars, those of section C: |dE| <= 1e-5 eV/atom, max |dF| <= 1e-4 eV/A, pressure <= 1e-5 relative.
+- Also reported (no bar): the worst values against section D's 1-GPU results (F1 water 7.37e-6, F2 CsPbI3 1.40e-6,
+  F3 clusters 4.26e-6 eV/A).
+- The two clusters sit in large boxes, so with two ranks one subdomain may hold no atom. A rank with no local atom is
+  a case the pair style has not been tested on. A crash there is reported as a defect, not excluded.
+
+Result: **all 40 runs pass** (`logs/e2e_mg/score.log`; scripts `e2e_mg.sh`, `in.e2e2`). Every run used 2 processes.
+
+| structure | worst over the 4 configurations: abs dE (eV/atom) / max abs dF (eV/A) / pressure (rel) | 1 GPU, section D: max abs dF |
+|---|---|---:|
+| CsPbI3 640 | 1.02e-6 / 8.4e-7 / 5.8e-6 | |
+| CsPbI3 640 rattled | 9.7e-7 / 1.54e-6 / 1.4e-6 | 1.40e-6 (F2, worst of both) |
+| water, 6 frames | 1.3e-7 / 7.63e-6 / 6.6e-6 | 7.37e-6 (F1) |
+| clusters translated by 150 A | 1.3e-7 / 4.13e-6 / 1.2e-6 | 4.26e-6 (F3) |
+
+- **The 2-GPU results agree with the float64 training model as closely as 1 GPU does.**
+  - The worst force is 7.6e-6 eV/A on two GPUs against 7.4e-6 on one, both about 1e-6 of max |F|.
+  - The bar was 1e-4.
+- The two force-return paths (newton on, float32 return) and the two rank-package families agree to round-off.
+- The domains were split in every case (rank `Nlocal` min / max): CsPbI3 320 / 320, water 1536 atoms 654 / 882.
+- The translated clusters ran with one rank holding no local atom (`Nlocal` min 0). The pair style handles an empty
+  rank correctly, and the defect anticipated in the pre-registration did not occur.
+
+Multi-GPU status after this section:
+- Two GPUs now agree directly with the float64 training model in energy, forces and pressure, including with an
+  empty rank.
+- They agree with 1 GPU at step 0, over 10-50 ps of NVE for four seeds, and over 5 ps of NPT.
+- Not done: more than 2 GPUs (not available).
