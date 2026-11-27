@@ -78,6 +78,8 @@ class PairTransformersACEAOT : public Pair {
   bool sorted_receivers_ = false;
   // Optional per-section timers (TRACE_AOT_PROFILE=1): tag map, edge filter, host fill, H2D, model run, D2H, fold.
   bool profile_ = std::getenv("TRACE_AOT_PROFILE") != nullptr;
+  // TRACE_AOT_DEBUG_ENERGY=1 (2026-11-27, diagnosis): one stderr line per force call (step, ago, nall, energy).
+  bool debug_energy_ = std::getenv("TRACE_AOT_DEBUG_ENERGY") != nullptr;
   double profile_ms_[7] = {0, 0, 0, 0, 0, 0, 0};
   long profile_calls_ = 0;
   long profile_skip_ = std::getenv("TRACE_AOT_PROFILE_SKIP") ? std::atol(std::getenv("TRACE_AOT_PROFILE_SKIP")) : 32;
@@ -95,6 +97,7 @@ class PairTransformersACEAOT : public Pair {
   torch::Tensor host_z_t_, host_pos_t_, host_mask_t_, host_edges_t_;
   torch::Tensor device_z_, device_pos_, device_mask_, device_edges_;
   std::vector<int> force_owner_;
+  std::vector<int> cached_type_;   // the types z was built from (2026-11-27: types can change without a rebuild)
   std::vector<int64_t> edge_count_;
   int cached_nall_ = -1, cached_nlocal_ = -1;
   int64_t cached_nedges_ = 0;

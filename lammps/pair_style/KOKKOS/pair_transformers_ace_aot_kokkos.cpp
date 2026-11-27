@@ -13,6 +13,7 @@
 #include "neigh_list_kokkos.h"
 #include "neigh_request.h"
 #include "neighbor.h"
+#include "update.h"
 #include "domain.h"
 
 #include <torch/cuda.h>
@@ -54,6 +55,13 @@ void PairTransformersACEAOTKokkos<DeviceType>::init_style()
 }
 
 template <class DeviceType>
+void PairTransformersACEAOTKokkos<DeviceType>::coeff(int narg, char **arg)
+{
+  PairTransformersACEAOT::coeff(narg, arg);
+  z_map_ready_ = false;   // lammps_type_to_z_ may have changed; compute() rebuilds d_type_to_z_ from it
+}
+
+template <class DeviceType>
 void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
 {
   ev_init(eflag, vflag, 0);
@@ -72,7 +80,23 @@ void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
   const int inum = k_list->inum;
   const int nlocal = atom->nlocal;
   const int nall = atom->nlocal + atom->nghost;
-  if (nlocal <= 0) return;
+  if (nlocal <= 0) {
+    // 2026-11-27: a rank without local atoms has no edges (receivers are local), so no model call; with newton off it
+    // must still take part in the reverse communication, with zero ghost forces, or its neighbours wait for it.
+    if (!force->newton_pair) {
+      Kokkos::parallel_for(
+          "trace:zero_ghost_forces", Kokkos::RangePolicy<DeviceType>(0, nall), KOKKOS_LAMBDA(const int i) {
+            d_f(i, 0) = 0.0;
+            d_f(i, 1) = 0.0;
+            d_f(i, 2) = 0.0;
+          });
+      Kokkos::fence();
+      d_f_ = d_f;
+      reverse_ghost_forces(nlocal, nall);
+      atomKK->modified(execution_space, datamask_modify);
+    }
+    return;
+  }
   if (max_local_ > 0 && nlocal > max_local_)
     error->one(FLERR, "TRACE/AOT: " + std::to_string(nlocal) + " local atoms exceeds the compiled local capacity of " +
                           std::to_string(max_local_) + ". Re-export with a larger --max-local.");
@@ -128,6 +152,10 @@ void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
             cand(nc + o + jj) = i;                           // receiver
           }
         });
+  }
+  {
+    // Every step, not only on a rebuild (2026-11-27): types may change without one (fix atom/swap swaps types and
+    // calls compute() with neighbor->ago != 0). One device pass over max_atoms rows.
     int64_t *z = device_z_.data_ptr<int64_t>();
     float *mask = device_mask_.data_ptr<float>();
     auto type_to_z = d_type_to_z_;
@@ -276,27 +304,12 @@ void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
         });
     Kokkos::fence();
     d_f_ = d_f;
-    // host path (legacy pair comm): the forces must be on the host before, and are newer there after
-    reverse_on_host_ = lmp->kokkos->reverse_pair_comm_legacy;
-    if (reverse_on_host_) {
-      atomKK->modified(execution_space, F_MASK);
-      atomKK->sync(Host, F_MASK);
-    }
-    if (debug_reverse_)
-      fprintf(stderr, "TRACE-DBG rank %d reverse_comm start nlocal %d nall %d exec_space %d (Host %d HostKK %d) "
-              "reverse_comm_device %d legacy %d gpu_aware %d comm class %s nprocs %d\n", comm->me, nlocal, nall,
-              (int) execution_space, (int) Host, (int) HostKK, reverse_comm_device,
-              lmp->kokkos->reverse_pair_comm_legacy, lmp->kokkos->gpu_aware_flag, typeid(*comm).name(), comm->nprocs);
-    comm->reverse_comm(this);
-    if (reverse_on_host_) {
-      // back to the device at once: VerletKokkos marks the pair's datamask_modify as modified on the device after
-      // compute(), which with a pending host modification aborts ("Concurrent modification of host and device views
-      // in DualView atom:f", measured 2026-11-25)
-      atomKK->modified(Host, F_MASK);
-      atomKK->sync(execution_space, F_MASK);
-    }
+    reverse_ghost_forces(nlocal, nall);
   }
   eng_vdwl = outputs[0].detach().to(torch::kCPU).item<double>();
+  if (debug_energy_)
+    fprintf(stderr, "TRACE-E rank %d step %ld ago %d nall %d energy %.10f\n", comm->me, (long) update->ntimestep,
+            neighbor->ago, nall, eng_vdwl);
   if (vflag) {
     const auto virial_t = outputs[2].detach().to(torch::kCPU);
     auto v = virial_t.accessor<float, 1>();
@@ -304,6 +317,32 @@ void PairTransformersACEAOTKokkos<DeviceType>::compute(int eflag, int vflag)
   }
   Kokkos::fence();
   atomKK->modified(execution_space, datamask_modify);
+}
+
+template <class DeviceType>
+void PairTransformersACEAOTKokkos<DeviceType>::reverse_ghost_forces(int nlocal, int nall)
+{
+  // newton off: return the ghost rows of d_f_ to their owners (float32 reverse communication). Every rank must call
+  // this every step, also one without local atoms: the exchange is point-to-point with the neighbouring ranks.
+  // host path (legacy pair comm): the forces must be on the host before, and are newer there after
+  reverse_on_host_ = lmp->kokkos->reverse_pair_comm_legacy;
+  if (reverse_on_host_) {
+    atomKK->modified(execution_space, F_MASK);
+    atomKK->sync(Host, F_MASK);
+  }
+  if (debug_reverse_)
+    fprintf(stderr, "TRACE-DBG rank %d reverse_comm start nlocal %d nall %d exec_space %d (Host %d HostKK %d) "
+            "reverse_comm_device %d legacy %d gpu_aware %d comm class %s nprocs %d\n", comm->me, nlocal, nall,
+            (int) execution_space, (int) Host, (int) HostKK, reverse_comm_device,
+            lmp->kokkos->reverse_pair_comm_legacy, lmp->kokkos->gpu_aware_flag, typeid(*comm).name(), comm->nprocs);
+  comm->reverse_comm(this);
+  if (reverse_on_host_) {
+    // back to the device at once: VerletKokkos marks the pair's datamask_modify as modified on the device after
+    // compute(), which with a pending host modification aborts ("Concurrent modification of host and device views
+    // in DualView atom:f", measured 2026-11-25)
+    atomKK->modified(Host, F_MASK);
+    atomKK->sync(execution_space, F_MASK);
+  }
 }
 
 template <class DeviceType>

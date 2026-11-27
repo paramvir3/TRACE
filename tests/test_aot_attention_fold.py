@@ -71,3 +71,52 @@ def test_value_and_key_projections_no_longer_run_per_edge():
     for h in hooks:
         h.remove()
     assert rows and all(kind == "value" and n == n_rows for kind, n in rows), (rows, n_rows, n_edges)
+
+
+def _trainable_model(perturb: bool):
+    # radial_trainable=True: the descriptor's and every attention block's radial basis carry their own Parameters.
+    # Training moves them apart; perturb=True stands in for that.
+    torch.manual_seed(0)
+    model = TransformersACE(r_max=R_MAX, l_max=2, num_radial=4, hidden_dim=8, num_layers=2, correlation_order=3,
+                            correlation_channels=8, attention_num_heads=2, radial_trainable=True).double().eval()
+    blocks = [b for b in model.layers if getattr(b, "radial_bias", None) is not None]
+    assert blocks and any(True for b in blocks for _ in b.radial_basis.parameters())    # the case under test occurs
+    if perturb:
+        with torch.no_grad():
+            for p in blocks[0].radial_basis.parameters():
+                p.mul_(1.05)
+    return model
+
+
+def test_auto_shares_the_radial_basis_only_where_it_is_the_same():
+    import pytest
+
+    inputs = _inputs()
+    for perturb in (False, True):
+        model = _trainable_model(perturb)
+        _assert_same(_program(model, species=SPECIES, fold_attention=True, share_radial_basis="auto")(*inputs),
+                     _program(model)(*inputs))
+    with pytest.raises(ValueError, match="radial basis differs"):
+        make_aot_compatible(_trainable_model(True), species=SPECIES, fold_attention=True, share_radial_basis=True)
+
+
+def test_the_deploy_default_shares_the_radial_basis_only_where_exact():
+    from transformers_ace.aot_deploy import default_rewrites
+
+    options = default_rewrites(("Cs", "Pb", "I", "I"), architecture_version=2)
+    assert options == dict(species=[55, 82, 53, 53], fold_attention=True, share_radial_basis="auto")
+    assert default_rewrites(("H", "O"), architecture_version=3) == dict(species=None, fold_attention=True,
+                                                                          share_radial_basis=False)
+
+
+def test_auto_does_share_an_identical_radial_basis():
+    # The default model's attention bases equal the descriptor's: "auto" must share them (no per-block evaluation).
+    program = _program(_model(), species=SPECIES, fold_attention=True, share_radial_basis="auto")
+    blocks = [b for b in program.energy_model.layers if getattr(b, "radial_bias", None) is not None]
+    assert blocks
+    calls = []
+    hooks = [b.radial_basis.register_forward_hook(lambda m, a, o: calls.append(1)) for b in blocks]
+    program(*_inputs())
+    for h in hooks:
+        h.remove()
+    assert calls == []

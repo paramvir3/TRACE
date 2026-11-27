@@ -51,6 +51,21 @@ def _metadata(
     )
 
 
+def default_rewrites(type_map: Sequence[str], architecture_version: int, species_fold: bool = True,
+                     fold_attention: bool = True) -> dict:
+    """The exact rewrites every export applies by default (make_aot_compatible keywords).
+
+    - species fold of the density's radial weights (T2, 2026-11-19), for the v2 descriptor it covers; a type map may
+      repeat an element (two LAMMPS types of one element), the fold is over distinct species;
+    - key fold and values after aggregation in the attention (T3, 2026-11-19);
+    - the descriptor's radial basis shared with the attention blocks only where it is the same ("auto", 2026-11-27:
+      sharing it unconditionally refused models whose bases differ, e.g. radial_trainable).
+    """
+    species = [atomic_numbers[symbol] for symbol in type_map] if species_fold and architecture_version == 2 else None
+    share = "auto" if species is not None and fold_attention else False
+    return dict(species=species, fold_attention=fold_attention, share_radial_basis=share)
+
+
 def compile_lammps_aot_model(
     checkpoint: Path,
     output: Path,
@@ -105,12 +120,8 @@ def compile_lammps_aot_model(
         raise ValueError("AOT LAMMPS deployment currently supports l_max <= 3")
 
     source_model = calculator.model.eval()
-    # Exact per-species fold of the density's radial weights (T2, 2026-11-19), for the v2 descriptor it covers.
-    species = [atomic_numbers[symbol] for symbol in type_map] if species_fold and architecture_version == 2 else None
-    # Exact attention rewrites (T3, 2026-11-19): key fold and values after aggregation.
     export_model = make_aot_compatible(
-        source_model, species=species, fold_attention=fold_attention,
-        share_radial_basis=species is not None and fold_attention,
+        source_model, **default_rewrites(type_map, architecture_version, species_fold, fold_attention),
         # Tier 3 (2026-11-19): per-species cubic splines of the per-edge radial functions. Approximation; opt-in.
         spline_knots=spline_knots,
         # Tier 4.1 (2026-11-19): per-atom equivariant maps as dense matrix products (exact up to summation order).

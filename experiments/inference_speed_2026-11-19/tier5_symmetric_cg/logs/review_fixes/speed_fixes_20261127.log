@@ -1,0 +1,25 @@
+rep1 cs10k kk old 0.751348 apps:[] load:0.64
+rep1 cs10k kk new 0.75137 apps:[] load:0.64
+rep1 cs10k cpu old 0.827555 apps:[] load:0.75
+rep1 cs10k cpu new 0.829184 apps:[] load:0.75
+rep1 water kk old 2.1621 apps:[] load:0.69
+rep1 water kk new 2.15379 apps:[] load:0.80
+rep1 water cpu old 2.34492 apps:[] load:0.81
+rep1 water cpu new 2.36485 apps:[] load:0.83
+rep2 cs10k kk old 0.753897 apps:[] load:0.76
+rep2 cs10k kk new 0.753713 apps:[] load:0.70
+rep2 cs10k cpu old 0.829503 apps:[] load:0.70
+rep2 cs10k cpu new 0.830693 apps:[] load:0.81
+rep2 water kk old 2.15242 apps:[] load:0.82
+rep2 water kk new 2.15399 apps:[] load:0.84
+rep2 water cpu old 2.25754 apps:[] load:0.93
+rep2 water cpu new 2.25999 apps:[] load:0.93
+rep3 cs10k kk old 0.752546 apps:[] load:0.93
+rep3 cs10k kk new 0.753225 apps:[] load:1.02
+rep3 cs10k cpu old 0.830367 apps:[] load:1.02
+rep3 cs10k cpu new 0.8393 apps:[] load:1.10
+rep3 water kk old 2.15312 apps:[] load:1.09
+rep3 water kk new 2.15345 apps:[] load:1.08
+rep3 water cpu old 2.29361 apps:[] load:1.16
+rep3 water cpu new 2.2584 apps:[] load:1.14
+ALLDONE

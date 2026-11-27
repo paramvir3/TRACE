@@ -123,3 +123,27 @@ def test_fused_softmax_in_the_program_and_its_package(tmp_path):
     compiled = load_aot_force_program(package, device_index=0)(*inputs)
     for name, p, e in zip(("energy", "forces", "virial"), compiled, produced):
         assert float((p - e).abs().max()) <= 1e-5 * max(1.0, float(e.abs().max())), name
+
+
+def test_fused_softmax_alone_in_the_program_and_its_package(tmp_path):
+    # 2026-11-27: --fused-softmax without any other Triton option (the case the test above never exercised, because
+    # fuse_edges=True there also switched the force program to torch.autograd.grad).
+    from test_aot_fused_edges import _inputs, _model
+    from transformers_ace.aot import compile_aot_force_program, load_aot_force_program, make_aot_compatible
+    from transformers_ace.deploy import LAMMPSAOTForceModel, LAMMPSEnergyModel
+
+    model = _model().float().cuda()
+    inputs = tuple(t.float().cuda() if t.is_floating_point() else t.cuda() for t in _inputs())
+
+    def program(**kw):
+        converted = make_aot_compatible(model, species=(55, 82, 53), fold_attention=True, **kw).eval()
+        return LAMMPSAOTForceModel(LAMMPSEnergyModel(converted).cuda().eval())
+
+    fused, plain = program(fused_softmax=True), program()
+    expected, produced = plain(*inputs), fused(*inputs)
+    for name, p, e in zip(("energy", "forces", "virial"), produced, expected):
+        assert float((p - e).abs().max()) <= 1e-5 * max(1.0, float(e.abs().max())), name
+    package = compile_aot_force_program(fused, inputs, tmp_path / "fsm_alone.pt2")
+    compiled = load_aot_force_program(package, device_index=0)(*inputs)
+    for name, p, e in zip(("energy", "forces", "virial"), compiled, produced):
+        assert float((p - e).abs().max()) <= 1e-5 * max(1.0, float(e.abs().max())), name

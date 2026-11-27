@@ -266,8 +266,11 @@ double PairTransformersACEAOT::filter_margin() const
   // 2 sqrt(3) u max|x|. 8 u max|x| (max|x| over the box plus the ghost shell) plus 1e-4 A keeps the kept set a superset
   // of the edges inside r_c in any box; edges beyond r_c contribute exactly zero. (The fixed 1e-4 A of Tier 4.13 was
   // below that rounding for coordinates beyond ~800 A.)
+  // 2026-11-27: the bounding box of a triclinic cell (boxlo/hi_bound include the tilt, set only when triclinic).
+  const double *lo = domain->triclinic ? domain->boxlo_bound : domain->boxlo;
+  const double *hi = domain->triclinic ? domain->boxhi_bound : domain->boxhi;
   double extent = 0.0;
-  for (int k = 0; k < 3; k++) extent = std::max({extent, std::fabs(domain->boxlo[k]), std::fabs(domain->boxhi[k])});
+  for (int k = 0; k < 3; k++) extent = std::max({extent, std::fabs(lo[k]), std::fabs(hi[k])});
   extent += 2.0 * (cutoff_ + neighbor->skin);
   return 1.0e-4 + 8.0 * 5.9604644775390625e-08 * extent;
 }
@@ -304,6 +307,7 @@ void PairTransformersACEAOT::allocate_static_inputs()
   device_mask_ = torch::zeros({max_atoms_}, options);
   device_edges_ = torch::zeros({2, max_edges_}, torch::TensorOptions().dtype(torch::kInt64).device(device_));
   cached_nall_ = cached_nlocal_ = -1;
+  cached_type_.clear();   // a new pair_coeff may map the types to other species
   cached_nedges_ = 0;
   device_edges_mode_ = device_edges_mode_ && device_.is_cuda();
   ncand_ = -1;
@@ -576,7 +580,12 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   // (2 r_c, 0, 0) and the one before it at the origin, so every padded edge has
   // length 2 r_c and the compact envelope gives f_c = 0 identically.
   float *pos = host_pos_t_.data_ptr<float>();
-  if (topology_changed) {
+  // 2026-11-27: species follow the atom types, which may change without a list rebuild (fix atom/swap swaps types
+  // and calls compute() with neighbor->ago != 0). One comparison over nall types per step; re-sent only on a change.
+  bool species_changed = topology_changed || static_cast<int>(cached_type_.size()) != nall;
+  for (int i = 0; i < nall && !species_changed; i++) species_changed = type[i] != cached_type_[i];
+  if (species_changed) cached_type_.assign(type, type + nall);
+  if (species_changed) {
     int64_t *zs = host_z_t_.data_ptr<int64_t>();
     float *mask = host_mask_t_.data_ptr<float>();
     std::fill(zs, zs + max_atoms_, int64_t(1));
@@ -708,6 +717,9 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   }
 
   eng_vdwl = energy.item<double>();
+  if (debug_energy_)
+    fprintf(stderr, "TRACE-E rank %d step %ld ago %d nall %d energy %.10f\n", comm->me, (long) update->ntimestep,
+            neighbor->ago, nall, eng_vdwl);
   lap(6);
 
   if (vflag) {

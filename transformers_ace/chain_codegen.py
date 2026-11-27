@@ -229,7 +229,9 @@ def build_chain(specs: list, cache_dir: str | None = None):
         os.environ.get("TORCHINDUCTOR_CACHE_DIR", os.path.expanduser("~/.cache")), "trace_cg")))
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{name}.py"
-    path.write_text(code)
+    from transformers_ace.cg_codegen import publish_source
+
+    publish_source(path, code)
     loader = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(loader)
     sys.modules[name] = module

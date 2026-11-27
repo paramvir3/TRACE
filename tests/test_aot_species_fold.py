@@ -72,3 +72,15 @@ def test_species_fold_refuses_an_architecture_it_does_not_cover():
     v3 = TransformersACEV3(r_max=R_MAX, l_max=1, num_radial=4, hidden_dim=8, num_layers=1).double().eval()
     with pytest.raises(ValueError, match="species fold"):
         make_aot_compatible(v3, species=SPECIES)
+
+
+def test_species_fold_accepts_a_type_map_that_repeats_an_element():
+    # Two LAMMPS types of one element need a repeated symbol in the package's type map (the pair style wants one
+    # entry per LAMMPS type), so the export passes repeated atomic numbers. The fold is over distinct species.
+    model, inputs = _model(), _inputs()
+    expected = _program(model)(*inputs)
+    produced = _program(model, species=(55, 82, 53, 53))(*inputs)
+    for name, p, e in zip(("energy", "forces", "virial"), produced, expected):
+        scale = float(e.abs().max())
+        assert scale > 0, name
+        assert float((p - e).abs().max()) <= 1e-12 * scale, name

@@ -443,9 +443,11 @@ class SpeciesFoldedDensity(nn.Module):
             raise ValueError("species fold needs a linear last radial layer")
         if len(tp.input1_blocks) != 1 or tp.input1_blocks[0][1] != 0 or tp.internal_weights or tp.shared_weights:
             raise ValueError("species fold needs a scalar first input and per-edge weights")
-        species = [int(z) for z in species]
-        if len(set(species)) != len(species) or not species:
-            raise ValueError("species fold needs a non-empty list of distinct atomic numbers")
+        # A type map may repeat an element (two LAMMPS types of one element); the fold is over distinct species,
+        # first occurrence first (2026-11-27).
+        species = list(dict.fromkeys(int(z) for z in species))
+        if not species:
+            raise ValueError("species fold needs a non-empty list of atomic numbers")
         dtype = last.weight.dtype
         x = embedding.weight.detach()[torch.tensor(species, device=embedding.weight.device)].to(dtype)   # [S, U]
         matrix = (last.weight.detach() / (last.h_in * last.var_in / last.var_out) ** 0.5).to(dtype)        # [K, P]
@@ -747,8 +749,10 @@ def _script_function_memo(model: nn.Module) -> dict:
 
 
 def _same_radial_basis(a: nn.Module, b: nn.Module) -> bool:
+    # Compared by value: the converted copy is frozen at the end of make_aot_compatible, so trainable parameters
+    # (radial_trainable) are shared exactly when their values agree (2026-11-27; requires_grad refused them all).
     sa, sb = a.state_dict(), b.state_dict()
-    if type(a) is not type(b) or sa.keys() != sb.keys() or any(p.requires_grad for p in b.parameters()):
+    if type(a) is not type(b) or sa.keys() != sb.keys():
         return False
     device = next(iter(sa.values())).device if sa else torch.device("cpu")
     probe = torch.linspace(0.05, 2.0 * float(getattr(a, "r_max", 6.0) or 6.0), 257, dtype=torch.float64, device=device)
@@ -857,6 +861,15 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
         converted.ace.species_fold = SpeciesFoldedDensity(converted.ace, converted.emb, species)
         # An instance attribute shadows the class method, for this converted copy only.
         object.__setattr__(converted.ace, "_density", _species_folded_density_method(converted.ace))
+    if share_radial_basis == "auto":
+        # 2026-11-27: share only where exact, i.e. where every attention block with a radial bias has the descriptor's
+        # radial basis; otherwise keep each block's own basis (the deploy default, transformers_ace.aot_deploy).
+        from flashace.model import StrictLocalEquivariantAttentionBlock
+
+        share_radial_basis = species is not None and fold_attention and all(
+            _same_radial_basis(converted.ace.radial_basis, b.radial_basis)
+            for b in converted.modules()
+            if isinstance(b, StrictLocalEquivariantAttentionBlock) and b.radial_bias is not None)
     if share_radial_basis and (species is None or not fold_attention):
         raise ValueError("share_radial_basis needs the species fold and fold_attention (T2 and T3)")
     if spline_knots is not None and not share_radial_basis:
@@ -900,6 +913,7 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
                 raise ValueError("fused_attention needs query-key attention with radial bias and distance scale")
             for b in blocks:
                 b.fused_attention = True
+                b.uses_triton = True      # Triton op with a registered backward: the force program must take torch.autograd.grad (2026-11-27)
             converted.ace.fused_attention_all = True
         # Tier 4.8 (2026-11-19): receiver-major edge sums without atomics; needs edges sorted by receiver.
         converted.ace.edge_fusion.csr = bool(csr_edges)
@@ -914,6 +928,7 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
         for block in converted.modules():
             if isinstance(block, StrictLocalEquivariantAttentionBlock):
                 block.fused_softmax = True
+                block.uses_triton = True  # Triton op with a registered backward: the force program must take torch.autograd.grad (2026-11-27)
     if merged_value_out:
         # Tier 5.7 (2026-11-24): update = [a_0 | a_1 | ...] @ M with M = [V_0; V_1; ...] @ W_out @ diag(s) / heads, built in
         # float64 (exact up to summation order; the folded forward uses it when present).

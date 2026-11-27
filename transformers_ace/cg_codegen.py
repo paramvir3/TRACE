@@ -501,6 +501,24 @@ def reference_bilinear(blocks_a, blocks_b, blocks_o, paths, x: torch.Tensor, y: 
 _REGISTERED: dict = {}
 
 
+def publish_source(path: Path, code: str) -> None:
+    """Write a generated kernel source to the shared cache by one atomic replace (2026-11-27): the cache is shared
+    between processes and hosts (pc10 and pc38 share one home), and an export importing the file while another
+    rewrites it in place could read a truncated source. A unique temporary file in the same directory, then
+    os.replace, so a reader sees the old or the new file, never a partial one."""
+    import tempfile
+
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as handle:
+            handle.write(code)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
 def kernel_name(spec: dict) -> str:
     key = (spec["input1_blocks"], spec["input2_blocks"], spec["output_blocks"],
            [(s["i1"], s["i2"], s["io"], s["u"], s["v"], s["w"], s["C"].tolist()) for s in spec["paths"]])
@@ -535,7 +553,7 @@ def build(spec: dict, cache_dir: str | None = None):
         os.environ.get("TORCHINDUCTOR_CACHE_DIR", os.path.expanduser("~/.cache")), "trace_cg")))
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{name}.py"
-    path.write_text(code)
+    publish_source(path, code)
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module

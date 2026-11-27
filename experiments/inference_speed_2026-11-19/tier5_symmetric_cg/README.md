@@ -961,9 +961,54 @@ Result: **all 40 runs pass** (`logs/e2e_mg/score.log`; scripts `e2e_mg.sh`, `in.
 - The domains were split in every case (rank `Nlocal` min / max): CsPbI3 320 / 320, water 1536 atoms 654 / 882.
 - The translated clusters ran with one rank holding no local atom (`Nlocal` min 0). The pair style handles an empty
   rank correctly, and the defect anticipated in the pre-registration did not occur.
+  - **Correction (2026-11-27, section P):** that empty rank held no ghost atoms either (`Nghost` 0 on both ranks), so
+    this run did not test the case. With `newton off` and an empty rank that holds ghosts, the Kokkos style hung
+    (measured in section P) and is fixed there. The claim above holds only for an empty rank without ghosts.
 
 Multi-GPU status after this section:
 - Two GPUs now agree directly with the float64 training model in energy, forces and pressure, including with an
   empty rank.
 - They agree with 1 GPU at step 0, over 10-50 ps of NVE for four seeds, and over 5 ps of NPT.
 - Not done: more than 2 GPUs (not available).
+
+## P. Code review of the branch and its fixes, each test-first (2026-11-27)
+
+A review of the whole branch (3a4d282..a2578a5; the two pair styles, the deploy wrapper and the export rewrites read in
+full, the generated-CG code in part, tools/ and tests/ not reviewed) reported six defects and three minor points.
+Every fix was preceded by a test that failed on the unfixed code for the stated reason; the C++ fixes were deployed one at a
+time (3, then 1, then 2), each rebuilt and re-tested. The LAMMPS builds gained the MC and MANYBODY packages for the
+tests (`lmp.a2578a5` kept beside each binary).
+
+| # | defect | failing test (measured on the unfixed code) | after the fix |
+|---|---|---|---|
+| 1 | Kokkos, `newton off`: a rank with no local atoms but with ghosts skipped the float32 reverse communication | 2 ranks, water cluster owned by rank 1, rank 0 ghosts only: hung, aborted by `mpirun --timeout 120` | energy and forces equal 1 rank; the empty rank's debug line shows nlocal 0, nall > 0 |
+| 2 | both styles: species re-sent only on a list rebuild | `fix sgcmc` at 1e9 K (all flips accepted, list 5 steps old): last trial energy -19919.455 eV (the unflipped one) against a fresh evaluation of the final configuration of -19806.18 (kk) / -19669.43 eV (cpu) | equal to the fresh evaluation within 8 eps32 abs(E) |
+| 3 | Kokkos: a second `pair_coeff` kept the first type -> Z table | energy after re-coeff -4302.71 eV against a fresh run's -2627.55 eV | equal within 8 eps32 abs(E) |
+| 4 | export: a type map repeating an element (`O O H`) was refused by the species fold | ValueError "distinct atomic numbers" | the fold is over distinct species; equal to the unfolded program to 1e-12 |
+| 5 | export: the default shared the radial basis unconditionally, refusing `radial_trainable` models | ValueError, also for an unperturbed trainable model (requires_grad test) | `share_radial_basis="auto"`: shared only where equal by value; a test also fails if an identical basis is not shared |
+| 6 | `--fused-softmax` alone: the force program used torch.func, which refuses its custom backward | GPU, pc38: RuntimeError (setup_context) | blocks with Triton ops are marked `uses_triton`; program and package match |
+| 7 | generated kernel sources written in place in the shared cache | the published file was opened for writing | one temporary file, then `os.replace` |
+| 8 | the filter margin's extent ignored the triclinic tilt | none possible: the old margin was still a superset (factor 2.3 over the bound) | bounding box used for triclinic cells |
+| 9 | two stale comments in the Kokkos header | - | corrected |
+
+Corrections to the review itself, found by the failing-test step:
+- The review named `fix atom/swap` as the trigger of defect 2. It is not: in this LAMMPS it rebuilds the list (exchange,
+  borders, build) at the start of every swap round, so `ago == 0` at each trial and the species were refreshed anyway.
+  Its test (composition kept, Cs <-> Pb at 1 K, none accepted) passed on the unfixed styles and is kept as a guard.
+  The real trigger is `fix sgcmc` (post_force, no rebuild).
+- A first sgcmc test counted acceptances at 1 K expecting none. sgcmc changes the composition, so with Delta mu = 0
+  flips can be downhill; it was replaced by the ground-truth energy check above. Per-call energies come from a new
+  opt-in debug line, `TRACE_AOT_DEBUG_ENERGY=1`.
+- One energy bar (1e-9 relative) was a round number; it failed by run-to-run float32 atomics (1.1e-9). Bars are now
+  8 eps32 abs(E), derived from float32 per-atom energies.
+
+Checks after all fixes (final sources):
+- Mac suite: 2238 passed, 64 skipped, 2 xfailed (2232 / 55 / 2 at a2578a5; +6 new tests, +9 GPU or LAMMPS tests
+  skipped there).
+- GPU tests on pc38: 40 passed (39 at a2578a5, plus the fused softmax alone).
+- LAMMPS regressions (`tests/test_lammps_pair_regressions.py`, pc38): 8 passed.
+- Speed, 3 interleaved repeats, idle GPU, `Loop time` (s), a2578a5 -> fixed: CsPbI3 10k kk 0.7526 -> 0.7528,
+  cpu 0.8292 -> 0.8331; water kk 2.1559 -> 2.1538, cpu 2.2987 -> 2.2944. No change beyond the run-to-run spread.
+- Section O repeated on pc10 + pc38 with the fixed binaries (tags `fx_`, 40 runs, all pass; `logs/e2e_mg/score_fixed.log`): worst max abs dF 7.4e-6
+  eV/A (section O 7.6e-6), pressure 6.8e-6 (6.6e-6), energies equal to the printed digits.
+- Scripts and logs: `logs/review_fixes/` (test runner, speed check, the two package rebuilds).

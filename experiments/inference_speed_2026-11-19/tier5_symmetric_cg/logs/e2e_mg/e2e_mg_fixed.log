@@ -1,0 +1,43 @@
+start 17:22:00 pc10[] pc38[]
+cs_CPI data fx_r50_on exit=0 procs=1
+cs_CPI data fx_r50_off exit=0 procs=1
+cs_CPI data fx_r52_on exit=0 procs=1
+cs_CPI data fx_r52_off exit=0 procs=1
+cs_CPIrattled data fx_r50_on exit=0 procs=1
+cs_CPIrattled data fx_r50_off exit=0 procs=1
+cs_CPIrattled data fx_r52_on exit=0 procs=1
+cs_CPIrattled data fx_r52_off exit=0 procs=1
+water frame150_768at fx_r50_on exit=0 procs=1
+water frame150_768at fx_r50_off exit=0 procs=1
+water frame150_768at fx_r52_on exit=0 procs=1
+water frame150_768at fx_r52_off exit=0 procs=1
+water frame207_3at fx_r50_on exit=0 procs=1
+water frame207_3at fx_r50_off exit=0 procs=1
+water frame207_3at fx_r52_on exit=0 procs=1
+water frame207_3at fx_r52_off exit=0 procs=1
+water frame266_12at fx_r50_on exit=0 procs=1
+water frame266_12at fx_r50_off exit=0 procs=1
+water frame266_12at fx_r52_on exit=0 procs=1
+water frame266_12at fx_r52_off exit=0 procs=1
+water frame345_1536at fx_r50_on exit=0 procs=1
+water frame345_1536at fx_r50_off exit=0 procs=1
+water frame345_1536at fx_r52_on exit=0 procs=1
+water frame345_1536at fx_r52_off exit=0 procs=1
+water frame393_768at fx_r50_on exit=0 procs=1
+water frame393_768at fx_r50_off exit=0 procs=1
+water frame393_768at fx_r52_on exit=0 procs=1
+water frame393_768at fx_r52_off exit=0 procs=1
+water frame55_768at fx_r50_on exit=0 procs=1
+water frame55_768at fx_r50_off exit=0 procs=1
+water frame55_768at fx_r52_on exit=0 procs=1
+water frame55_768at fx_r52_off exit=0 procs=1
+trans frame0_12at fx_r50_on exit=0 procs=1
+trans frame0_12at fx_r50_off exit=0 procs=1
+trans frame0_12at fx_r52_on exit=0 procs=1
+trans frame0_12at fx_r52_off exit=0 procs=1
+trans frame1_3at fx_r50_on exit=0 procs=1
+trans frame1_3at fx_r50_off exit=0 procs=1
+trans frame1_3at fx_r52_on exit=0 procs=1
+trans frame1_3at fx_r52_off exit=0 procs=1
+end 17:24:23 pc10[] pc38[]
+ALLDONE
