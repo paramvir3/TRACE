@@ -199,3 +199,10 @@ Not timing runs (they write files). `aot/kk`, 100 NVE steps from the exact repli
   packages, the TorchScript model, inputs and checkpoints, the trajectories, both LAMMPS binaries with their
   CMakeCache, the patched pair-style sources, the code snapshot `trace_64672f8.tar.gz` and the pinned requirements.
   All 1,076 files were verified against the H100's sha256 manifest after the transfer (0 mismatches).
+
+### Correction after the push (2026-11-28 ~13:05 UTC)
+
+The first commit of this folder (`617e933`) included pytest's seven `...current` symlinks under `logs/out/lmp_regress*/`,
+which point to absolute paths on the H100 (`/root/trace-h100/...`). On GitHub's runner `actions/setup-python` failed
+on them before any test ran (`EACCES ... stat .../test_a_second_pair_coeff_takescurrent`, run 46147549062). They are
+removed from git; the numbered folders they pointed to, which hold the test inputs and logs, stay.
