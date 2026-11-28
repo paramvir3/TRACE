@@ -29,6 +29,18 @@ if [[ -f pair_transformers_ace_aot.cpp && -f pair_transformers_ace_aot.h ]]; the
   cp pair_transformers_ace_aot.h "$lammps_dir/src/"
 fi
 
+# Kokkos variant (pair_style transformers_ace/aot/kk). LAMMPS builds the files in
+# src/KOKKOS only when -DPKG_KOKKOS=on, so copying them is harmless otherwise.
+if [[ -f KOKKOS/pair_transformers_ace_aot_kokkos.cpp && -f KOKKOS/pair_transformers_ace_aot_kokkos.h ]]; then
+  if [[ -d "$lammps_dir/src/KOKKOS" ]]; then
+    echo "Copying pair_style transformers_ace/aot/kk into $lammps_dir/src/KOKKOS"
+    cp KOKKOS/pair_transformers_ace_aot_kokkos.cpp "$lammps_dir/src/KOKKOS/"
+    cp KOKKOS/pair_transformers_ace_aot_kokkos.h "$lammps_dir/src/KOKKOS/"
+  else
+    echo "No $lammps_dir/src/KOKKOS; skipping the Kokkos pair style"
+  fi
+fi
+
 python3 - "$lammps_dir/cmake/CMakeLists.txt" <<'PY'
 from pathlib import Path
 import sys
