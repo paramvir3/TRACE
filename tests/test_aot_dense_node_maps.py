@@ -84,4 +84,13 @@ def test_dense_tensor_product_multiplies_with_the_transposed_table():
     assert tuple(tp.table_t.shape) == (tp.table_t.shape[0], tp.d1 * tp.d2)
     first, second = torch.randn(5, tp.d1, dtype=torch.float64), torch.randn(5, tp.d2, dtype=torch.float64)
     outer = (first.unsqueeze(-1) * second.unsqueeze(-2)).reshape(5, -1)
-    assert torch.allclose(tp(first, second), outer @ tp.table_t.t(), rtol=1e-13, atol=0)
+    # Both sides are the same length-n dot products, summed in an order the BLAS kernel chooses. Each carries at most
+    # gamma_n * (|outer| @ |T|) of rounding (Higham, Accuracy and Stability of Numerical Algorithms, 2nd ed., §3.1), so
+    # their difference is bounded by twice that. A fixed rtol (formerly 1e-13, atol=0) is not: elements that cancel to
+    # ~1e-3 against O(1) terms reached 7e-14 under a mere reordering, and the merge run on main failed on 2026-11-28.
+    table = tp.table_t.t()
+    n = outer.shape[1]
+    eps = torch.finfo(torch.float64).eps
+    gamma_n = n * eps / (1 - n * eps)
+    bound = 2 * gamma_n * (outer.abs() @ table.abs())
+    assert bool(((tp(first, second) - outer @ table).abs() <= bound).all())
