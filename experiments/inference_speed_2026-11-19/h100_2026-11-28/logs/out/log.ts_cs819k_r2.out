@@ -1,0 +1,102 @@
+LAMMPS (30 Sep 2026 - Update 1)
+  using 2 OpenMP thread(s) per MPI task
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.066 seconds
+Replication is creating a 10x8x1 = 80 times larger system...
+  triclinic box = (0 0 0) to (834.736 613.184 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  819200 atoms
+  replicate CPU = 0.076 seconds
+Transformers-ACE: loading /root/trace-h100/pkg/model.transformers_ace.pt on cuda:0
+Transformers-ACE: CUDA uses the validated LibTorch interface; the current path transfers host tensors and is not the GPU-resident million-atom backend.
+Transformers-ACE type mapping:
+  LAMMPS type 1 -> Cs (Z=55)
+  LAMMPS type 2 -> Pb (Z=82)
+  LAMMPS type 3 -> I (Z=53)
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 3.5, bins = 239 176 21
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace, perpetual
+      attributes: full, newton on, ghost
+      pair build: full/bin/ghost
+      stencil: full/ghost/bin/3d
+      bin: standard
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Exception: The following operation failed in the TorchScript interpreter.
+Traceback of TorchScript, serialized code (most recent call last):
+  File "code/__torch__.py", line 74, in forward
+    input = torch.sum(torch.mul(_40, _42), [1])
+    distances = torch.linalg_vector_norm(input, 2, [1])
+    _43 = (ace).forward(edge_index, distances, input, (emb).forward(z, ), )
+           ~~~~~~~~~~~~ <--- HERE
+    _44, _45, _46, = _43
+    receiver = torch.select(edge_index, 0, 1)
+  File "code/__torch__/flashace/physics.py", line 39, in forward
+    _3 = (radial_basis).forward(distances, )
+    _4 = (sh).forward(input, )
+    _5 = (radial_net).forward(_3, )
+          ~~~~~~~~~~~~~~~~~~~ <--- HERE
+    _6 = annotate(List[Optional[Tensor]], [sender])
+    x = torch.index(argument_4, _6)
+  File "code/__torch__/e3nn/nn/_fc.py", line 12, in forward
+    layer1 = self.layer1
+    layer0 = self.layer0
+    _0 = (layer1).forward((layer0).forward(argument_1, ), )
+          ~~~~~~~~~~~~~~~ <--- HERE
+    return _0
+class _Layer(Module):
+  File "code/__torch__/e3nn/nn/_fc/___torch_mangle_1.py", line 11, in forward
+    weight = self.weight
+    w = torch.div(weight, CONSTANTS.c12)
+    return torch.matmul(argument_1, w)
+           ~~~~~~~~~~~~ <--- HERE
+
+Traceback of TorchScript, original code (most recent call last):
+/root/venv/lib/python3.12/site-packages/e3nn/nn/_fc.py(47): forward
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1769): _slow_forward
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1790): _call_impl
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1779): _wrapped_call_impl
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/container.py(253): forward
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1769): _slow_forward
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1790): _call_impl
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1779): _wrapped_call_impl
+/root/trace-h100/src/flashace/physics.py(424): _density
+/root/trace-h100/src/flashace/physics.py(444): forward
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1769): _slow_forward
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1790): _call_impl
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1779): _wrapped_call_impl
+/root/trace-h100/src/transformers_ace/deploy.py(141): forward
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1769): _slow_forward
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1790): _call_impl
+/root/venv/lib/python3.12/site-packages/torch/nn/modules/module.py(1779): _wrapped_call_impl
+/root/venv/lib/python3.12/site-packages/torch/jit/_trace.py(1216): trace_module
+/root/venv/lib/python3.12/site-packages/torch/jit/_trace.py(707): _trace_impl
+/root/venv/lib/python3.12/site-packages/torch/jit/_trace.py(1022): trace
+/root/trace-h100/src/transformers_ace/deploy.py(346): export_lammps_model
+/root/trace-h100/src/transformers_ace/deploy.py(402): main
+/root/trace-h100/src/transformers_ace/deploy.py(412): <module>
+<frozen runpy>(88): _run_code
+<frozen runpy>(198): _run_module_as_main
+RuntimeError: CUDA out of memory. Tried to allocate 104.31 GiB. GPU 0 has a total capacity of 79.17 GiB of which 69.74 GiB is free. Including non-PyTorch memory, this process has 9.42 GiB memory in use. Of the allocated memory 8.48 GiB is allocated by PyTorch, and 364.29 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+
+--------------------------------------------------------------------------
+MPI_ABORT was invoked on rank 0 in communicator MPI_COMM_WORLD
+with errorcode 1.
+
+NOTE: invoking MPI_ABORT causes Open MPI to kill all MPI processes.
+You may or may not see output from other processes, depending on
+exactly when Open MPI kills them.
+--------------------------------------------------------------------------

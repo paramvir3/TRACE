@@ -1,0 +1,17 @@
+LAMMPS (30 Sep 2026 - Update 1)
+  using 2 OpenMP thread(s) per MPI task
+Reading data file ...
+ERROR: Unknown identifier in data file: 0
+For more information see https://docs.lammps.org/err0001 (src/read_data.cpp:1510)
+Last input line: read_data ${data}
+--------------------------------------------------------------------------
+Primary job  terminated normally, but 1 process returned
+a non-zero exit code. Per user-direction, the job has been aborted.
+--------------------------------------------------------------------------
+--------------------------------------------------------------------------
+mpirun detected that one or more processes exited with non-zero status, thus causing
+the job to be terminated. The first process to do so was:
+
+  Process name: [[32782,1],0]
+  Exit code:    1
+--------------------------------------------------------------------------

@@ -1,0 +1,555 @@
+[  0%] Generating includes/lammps/fix.h
+[  0%] Generating includes/lammps/citeme.h
+[  0%] Generating includes/lammps/nlohmann/json.hpp
+[  0%] Generating includes/lammps/angle.h
+[  0%] Generating includes/lammps/comm.h
+[  0%] Generating includes/lammps/atom.h
+-- Git Directory: /root/trace-h100/lammps/.git
+[  1%] Generating includes/lammps/command.h
+[  1%] Generating includes/lammps/compute.h
+[  1%] Generating includes/lammps/error.h
+[  1%] Generating includes/lammps/exceptions.h
+[  1%] Generating includes/lammps/bond.h
+[  1%] Generating includes/lammps/group.h
+[  1%] Generating includes/lammps/improper.h
+[  1%] Generating includes/lammps/json.h
+[  1%] Generating includes/lammps/dihedral.h
+[  2%] Generating includes/lammps/modify.h
+[  2%] Generating includes/lammps/kspace.h
+[  2%] Generating includes/lammps/info.h
+[  3%] Generating includes/lammps/library.h
+[  3%] Generating includes/lammps/force.h
+[  3%] Generating includes/lammps/domain.h
+[  4%] Generating includes/lammps/input.h
+[  4%] Generating includes/lammps/update.h
+[  4%] Generating includes/lammps/lammps.h
+[  4%] Generating includes/lammps/lattice.h
+[  4%] Generating includes/lammps/lmptype.h
+[  5%] Generating includes/lammps/memory.h
+[  5%] Generating includes/lammps/json_fwd.h
+[  5%] Generating includes/lammps/utils.h
+[  5%] Generating includes/lammps/lmppython.h
+[  5%] Generating includes/lammps/output.h
+[  5%] Generating includes/lammps/region.h
+[  5%] Generating includes/lammps/pointers.h
+[  5%] Generating includes/lammps/fmt/core.h
+[  7%] Generating includes/lammps/pair.h
+[  7%] Generating includes/lammps/neighbor.h
+[  7%] Generating includes/lammps/fmt/format.h
+[  7%] Generating includes/lammps/platform.h
+[  9%] Generating includes/lammps/variable.h
+[  9%] Generating includes/lammps/timer.h
+[  9%] Generating includes/lammps/neigh_list.h
+[  9%] Generating includes/lammps/nlohmann/json_fwd.hpp
+[  9%] Generating includes/lammps/universe.h
+[  9%] Built target citeme.h
+[  9%] Built target command.h
+[  9%] Built target error.h
+[  9%] Built target comm.h
+[  9%] Built target compute.h
+[  9%] Built target angle.h
+[  9%] Built target input.h
+[  9%] Built target bond.h
+[  9%] Built target json_json.hpp
+[  9%] Built target atom.h
+[  9%] Built target group.h
+[  9%] Built target domain.h
+[  9%] Built target dihedral.h
+[  9%] Built target fix.h
+[  9%] Built target exceptions.h
+[  9%] Built target force.h
+[  9%] Built target improper.h
+[  9%] Built target kspace.h
+[  9%] Built target info.h
+[  9%] Built target json.h
+[  9%] Built target modify.h
+[  9%] Built target lattice.h
+[  9%] Built target lmppython.h
+[  9%] Built target lmptype.h
+[  9%] Built target json_fwd.h
+[  9%] Built target lammps.h
+[  9%] Built target utils.h
+[  9%] Built target update.h
+[  9%] Built target memory.h
+[  9%] Built target region.h
+[  9%] Built target fmt_core.h
+[  9%] Built target pointers.h
+[  9%] Built target library.h
+[  9%] Built target neighbor.h
+[  9%] Built target pair.h
+[  9%] Built target variable.h
+[  9%] Built target output.h
+[  9%] Built target json_json_fwd.hpp
+[  9%] Built target fmt_format.h
+[  9%] Built target timer.h
+[  9%] Built target platform.h
+[  9%] Built target neigh_list.h
+[  9%] Built target universe.h
+-- Generating lmpgitversion.h...
+[  9%] Built target gitversion
+[  9%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/angle.cpp.o
+[  9%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/angle_deprecated.cpp.o
+[  9%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/angle_hybrid.cpp.o
+[  9%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/angle_write.cpp.o
+[ 10%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/arg_info.cpp.o
+[ 10%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/angle_zero.cpp.o
+[ 11%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom_vec_atomic.cpp.o
+[ 11%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom.cpp.o
+[ 11%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom_vec_body.cpp.o
+[ 11%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom_vec.cpp.o
+[ 11%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom_map.cpp.o
+[ 12%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom_vec_line.cpp.o
+[ 12%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom_vec_sphere.cpp.o
+[ 12%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom_vec_ellipsoid.cpp.o
+[ 12%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/change_box.cpp.o
+[ 12%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/bond_zero.cpp.o
+[ 12%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/body.cpp.o
+[ 12%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom_vec_hybrid.cpp.o
+[ 12%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom_vec_charge.cpp.o
+[ 12%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/atom_vec_tri.cpp.o
+[ 13%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/bond_deprecated.cpp.o
+[ 13%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/bond.cpp.o
+[ 13%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/bond_hybrid.cpp.o
+[ 13%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_angle_local.cpp.o
+[ 13%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/balance.cpp.o
+[ 13%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/comm_brick.cpp.o
+[ 14%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/comm.cpp.o
+[ 14%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/citeme.cpp.o
+[ 15%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_angle.cpp.o
+[ 15%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_aggregate_atom.cpp.o
+[ 15%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/comm_tiled.cpp.o
+[ 15%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute.cpp.o
+[ 15%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_bond_local.cpp.o
+[ 16%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_angmom_chunk.cpp.o
+[ 16%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_bond.cpp.o
+[ 16%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_cluster_atom.cpp.o
+[ 16%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_centroid_stress_atom.cpp.o
+[ 16%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_chunk.cpp.o
+[ 16%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_centro_atom.cpp.o
+[ 17%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_chunk_atom.cpp.o
+[ 17%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_chunk_spread_atom.cpp.o
+[ 17%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_cna_atom.cpp.o
+[ 17%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_com.cpp.o
+[ 18%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_com_chunk.cpp.o
+[ 18%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_dihedral.cpp.o
+[ 18%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_coord_atom.cpp.o
+[ 18%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_count_type.cpp.o
+[ 18%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_deprecated.cpp.o
+[ 19%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_dihedral_local.cpp.o
+[ 19%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_dipole.cpp.o
+[ 19%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_dipole_chunk.cpp.o
+[ 19%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_displace_atom.cpp.o
+[ 19%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_erotate_sphere.cpp.o
+[ 20%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_erotate_sphere_atom.cpp.o
+[ 20%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_fragment_atom.cpp.o
+[ 20%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_global_atom.cpp.o
+[ 20%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_group_group.cpp.o
+[ 20%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_gyration.cpp.o
+[ 21%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_gyration_chunk.cpp.o
+[ 21%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_heat_flux.cpp.o
+[ 21%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_improper.cpp.o
+[ 21%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_improper_local.cpp.o
+[ 21%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_inertia.cpp.o
+[ 22%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_inertia_chunk.cpp.o
+[ 22%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_ke.cpp.o
+[ 22%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_ke_atom.cpp.o
+[ 22%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_msd.cpp.o
+[ 22%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_msd_chunk.cpp.o
+[ 23%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_omega_chunk.cpp.o
+[ 23%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_orientorder_atom.cpp.o
+[ 23%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_pair.cpp.o
+[ 23%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_pair_local.cpp.o
+[ 23%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_pe.cpp.o
+[ 24%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_pe_atom.cpp.o
+[ 24%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_pressure.cpp.o
+[ 24%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_property_atom.cpp.o
+[ 24%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_property_chunk.cpp.o
+[ 24%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_property_grid.cpp.o
+[ 25%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_property_local.cpp.o
+[ 25%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_rdf.cpp.o
+[ 25%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_reduce.cpp.o
+[ 25%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_reduce_region.cpp.o
+[ 25%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_reduce_chunk.cpp.o
+[ 26%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_slice.cpp.o
+[ 26%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_stress_atom.cpp.o
+[ 26%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_temp.cpp.o
+[ 26%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_temp_chunk.cpp.o
+[ 26%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_temp_com.cpp.o
+[ 27%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_temp_deform.cpp.o
+[ 27%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_temp_partial.cpp.o
+[ 27%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_temp_profile.cpp.o
+[ 27%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_temp_ramp.cpp.o
+[ 28%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_temp_region.cpp.o
+[ 28%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_temp_sphere.cpp.o
+[ 28%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_torque_chunk.cpp.o
+[ 28%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_vacf.cpp.o
+[ 28%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_vacf_chunk.cpp.o
+[ 29%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/compute_vcm_chunk.cpp.o
+[ 29%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/create_atoms.cpp.o
+[ 29%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/create_bonds.cpp.o
+[ 29%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/create_box.cpp.o
+[ 29%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/creator_registry.cpp.o
+[ 30%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/delete_atoms.cpp.o
+[ 30%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/delete_bonds.cpp.o
+[ 30%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/deprecated.cpp.o
+[ 30%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dihedral.cpp.o
+[ 30%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dihedral_deprecated.cpp.o
+[ 31%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dihedral_hybrid.cpp.o
+[ 31%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dihedral_write.cpp.o
+[ 31%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/displace_atoms.cpp.o
+[ 31%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dihedral_zero.cpp.o
+[ 31%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/domain.cpp.o
+[ 32%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dump.cpp.o
+[ 32%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dump_atom.cpp.o
+[ 32%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dump_cfg.cpp.o
+[ 32%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dump_custom.cpp.o
+[ 32%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dump_deprecated.cpp.o
+[ 33%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dump_grid.cpp.o
+[ 33%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dump_grid_vtk.cpp.o
+[ 33%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dump_local.cpp.o
+[ 33%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/dump_xyz.cpp.o
+[ 33%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/error.cpp.o
+[ 34%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/finish.cpp.o
+[ 34%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix.cpp.o
+[ 34%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_adapt.cpp.o
+[ 34%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_addforce.cpp.o
+[ 34%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_ave_atom.cpp.o
+[ 35%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_ave_chunk.cpp.o
+[ 35%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_ave_correlate.cpp.o
+[ 35%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_ave_grid.cpp.o
+[ 35%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_ave_histo.cpp.o
+[ 35%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_ave_histo_weight.cpp.o
+[ 36%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_ave_time.cpp.o
+[ 36%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_aveforce.cpp.o
+[ 36%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_balance.cpp.o
+[ 36%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_bond_history.cpp.o
+[ 36%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_box_relax.cpp.o
+[ 37%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_deform.cpp.o
+[ 37%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_deposit.cpp.o
+[ 37%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_deprecated.cpp.o
+[ 37%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_dt_reset.cpp.o
+[ 37%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_dummy.cpp.o
+[ 38%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_efield.cpp.o
+[ 38%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_enforce2d.cpp.o
+[ 38%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_evaporate.cpp.o
+[ 38%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_external.cpp.o
+[ 38%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_gravity.cpp.o
+[ 39%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_group.cpp.o
+[ 39%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_halt.cpp.o
+[ 39%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_heat.cpp.o
+[ 39%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_indent.cpp.o
+[ 39%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_langevin.cpp.o
+[ 40%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_lineforce.cpp.o
+[ 40%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_minimize.cpp.o
+[ 40%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_momentum.cpp.o
+[ 40%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_move.cpp.o
+[ 41%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_neigh_history.cpp.o
+[ 41%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nh.cpp.o
+[ 41%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nh_sphere.cpp.o
+[ 41%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nph.cpp.o
+[ 41%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nph_sphere.cpp.o
+[ 42%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_npt.cpp.o
+[ 42%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_npt_sphere.cpp.o
+[ 42%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nve.cpp.o
+[ 42%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nve_limit.cpp.o
+[ 43%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nve_sphere.cpp.o
+[ 43%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nve_noforce.cpp.o
+[ 43%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nvt.cpp.o
+[ 43%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nvt_sllod.cpp.o
+[ 43%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_nvt_sphere.cpp.o
+[ 43%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_pair.cpp.o
+[ 44%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_planeforce.cpp.o
+[ 44%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_press_berendsen.cpp.o
+[ 44%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_press_langevin.cpp.o
+[ 44%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_print.cpp.o
+[ 44%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_property_atom.cpp.o
+[ 45%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_read_restart.cpp.o
+[ 45%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_restrain.cpp.o
+[ 45%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_recenter.cpp.o
+[ 45%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_respa.cpp.o
+[ 45%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_set.cpp.o
+[ 46%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_setforce.cpp.o
+[ 46%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_spring.cpp.o
+[ 46%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_spring_self.cpp.o
+[ 46%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_spring_chunk.cpp.o
+[ 46%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_store_atom.cpp.o
+[ 47%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_store_force.cpp.o
+[ 47%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_store_global.cpp.o
+[ 47%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_store_local.cpp.o
+[ 47%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_store_state.cpp.o
+[ 47%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_temp_berendsen.cpp.o
+[ 48%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_temp_rescale.cpp.o
+[ 48%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_thermal_conductivity.cpp.o
+[ 48%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_vector.cpp.o
+[ 48%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_viscous.cpp.o
+[ 48%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_wall.cpp.o
+[ 50%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_wall_harmonic.cpp.o
+[ 50%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_wall_harmonic_outside.cpp.o
+[ 50%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_wall_lj1043.cpp.o
+[ 50%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_wall_lj126.cpp.o
+[ 50%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_wall_lj93.cpp.o
+[ 51%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_wall_morse.cpp.o
+[ 51%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_wall_region.cpp.o
+[ 51%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_wall_reflect.cpp.o
+[ 51%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fix_wall_table.cpp.o
+[ 51%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fmtlib_format.cpp.o
+[ 52%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/fmtlib_os.cpp.o
+[ 52%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/force.cpp.o
+[ 52%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/grid2d.cpp.o
+[ 52%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/grid3d.cpp.o
+[ 52%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/group.cpp.o
+[ 53%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/imbalance.cpp.o
+[ 53%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/imbalance_group.cpp.o
+[ 53%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/imbalance_neigh.cpp.o
+[ 53%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/imbalance_store.cpp.o
+[ 54%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/imbalance_time.cpp.o
+[ 54%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/imbalance_var.cpp.o
+[ 54%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/improper.cpp.o
+[ 54%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/improper_hybrid.cpp.o
+[ 54%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/improper_deprecated.cpp.o
+[ 55%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/improper_zero.cpp.o
+[ 55%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/info.cpp.o
+[ 55%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/input.cpp.o
+[ 55%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/integrate.cpp.o
+[ 55%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/irregular.cpp.o
+[ 56%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/kspace.cpp.o
+[ 56%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/kspace_deprecated.cpp.o
+[ 56%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/kspace_zero.cpp.o
+[ 56%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/label_map.cpp.o
+[ 56%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/lammps.cpp.o
+[ 57%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/lattice.cpp.o
+[ 57%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/library.cpp.o
+[ 57%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/lmppython.cpp.o
+[ 57%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/math_eigen.cpp.o
+[ 57%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/math_extra.cpp.o
+[ 58%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/math_special.cpp.o
+[ 58%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/memory.cpp.o
+[ 58%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/min.cpp.o
+[ 58%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/min_cg.cpp.o
+[ 58%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/min_deprecated.cpp.o
+[ 59%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/min_fire.cpp.o
+[ 59%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/min_hftn.cpp.o
+[ 59%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/min_linesearch.cpp.o
+[ 59%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/min_quickmin.cpp.o
+[ 59%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/min_sd.cpp.o
+[ 60%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/minimize.cpp.o
+[ 60%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/modify.cpp.o
+[ 60%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/molecule.cpp.o
+[ 60%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/my_page.cpp.o
+[ 60%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/my_pool_chunk.cpp.o
+[ 61%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/nbin.cpp.o
+[ 61%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/nbin_manual.cpp.o
+[ 61%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/nbin_multi.cpp.o
+[ 61%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/nbin_standard.cpp.o
+[ 61%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/neigh_list.cpp.o
+[ 62%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/neigh_request.cpp.o
+[ 62%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/neighbor.cpp.o
+[ 62%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair.cpp.o
+[ 62%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_bin.cpp.o
+[ 62%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_bin_ghost.cpp.o
+[ 63%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_copy.cpp.o
+[ 63%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_halffull.cpp.o
+[ 63%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_multi.cpp.o
+[ 63%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_nsq.cpp.o
+[ 63%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_nsq_ghost.cpp.o
+[ 64%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_respa_bin.cpp.o
+[ 64%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_respa_nsq.cpp.o
+[ 64%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_skip.cpp.o
+[ 64%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_skip_respa.cpp.o
+[ 64%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_skip_size_off2on.cpp.o
+[ 65%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_skip_size_off2on_oneside.cpp.o
+[ 65%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/npair_trim.cpp.o
+[ 65%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/nstencil.cpp.o
+[ 65%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/nstencil_bin.cpp.o
+[ 65%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/nstencil_ghost_bin.cpp.o
+[ 66%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/nstencil_manual.cpp.o
+[ 66%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/nstencil_multi.cpp.o
+[ 66%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo.cpp.o
+[ 66%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_angle_all.cpp.o
+[ 67%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_angle_partial.cpp.o
+[ 67%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_angle_template.cpp.o
+[ 67%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_bond_all.cpp.o
+[ 67%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_bond_partial.cpp.o
+[ 67%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_bond_template.cpp.o
+[ 68%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_dihedral_all.cpp.o
+[ 68%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_dihedral_partial.cpp.o
+[ 68%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_dihedral_template.cpp.o
+[ 68%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_improper_all.cpp.o
+[ 68%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_improper_partial.cpp.o
+[ 69%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/ntopo_improper_template.cpp.o
+[ 69%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/output.cpp.o
+[ 69%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair.cpp.o
+[ 69%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_born.cpp.o
+[ 69%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_buck.cpp.o
+[ 70%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_buck_coul_cut.cpp.o
+[ 70%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_coul_cut.cpp.o
+[ 70%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_coul_debye.cpp.o
+[ 70%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_coul_dsf.cpp.o
+[ 70%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_coul_wolf.cpp.o
+[ 71%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_deprecated.cpp.o
+[ 71%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_hybrid.cpp.o
+[ 71%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_hybrid_molecular.cpp.o
+[ 71%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_hybrid_overlay.cpp.o
+[ 71%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_hybrid_scaled.cpp.o
+[ 72%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_lj_cut.cpp.o
+[ 72%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_lj_cut_coul_cut.cpp.o
+[ 72%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_lj_expand.cpp.o
+[ 72%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_morse.cpp.o
+[ 72%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_soft.cpp.o
+[ 73%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_table.cpp.o
+[ 73%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_transformers_ace.cpp.o
+[ 73%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_transformers_ace_aot.cpp.o
+[ 73%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_yukawa.cpp.o
+[ 73%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_zbl.cpp.o
+[ 74%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_zero.cpp.o
+[ 74%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/pair_zero_coul.cpp.o
+[ 74%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/platform.cpp.o
+[ 74%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/potential_file_reader.cpp.o
+[ 74%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/procmap.cpp.o
+[ 75%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/random_mars.cpp.o
+[ 75%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/random_park.cpp.o
+[ 75%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/rcb.cpp.o
+[ 75%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/read_data.cpp.o
+[ 75%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/read_dump.cpp.o
+[ 76%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/read_restart.cpp.o
+[ 76%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/reader.cpp.o
+[ 76%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/reader_native.cpp.o
+[ 76%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/reader_xyz.cpp.o
+[ 76%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region.cpp.o
+[ 77%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region_block.cpp.o
+[ 77%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region_cone.cpp.o
+[ 77%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region_cylinder.cpp.o
+[ 77%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region_deprecated.cpp.o
+[ 77%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region_ellipsoid.cpp.o
+[ 78%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region_plane.cpp.o
+[ 78%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region_intersect.cpp.o
+[ 78%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region_prism.cpp.o
+[ 78%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region_sphere.cpp.o
+[ 79%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/region_union.cpp.o
+[ 79%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/replicate.cpp.o
+[ 79%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/rerun.cpp.o
+[ 79%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/reset_atoms_id.cpp.o
+[ 79%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/reset_atoms_image.cpp.o
+[ 79%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/respa.cpp.o
+[ 80%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/reset_atoms_mol.cpp.o
+[ 80%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/run.cpp.o
+[ 80%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/safe_pointers.cpp.o
+[ 80%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/set.cpp.o
+[ 81%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/special.cpp.o
+[ 81%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/stl_reader.cpp.o
+[ 81%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/table_file_reader.cpp.o
+[ 81%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/tabular_function.cpp.o
+[ 81%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/text_file_reader.cpp.o
+[ 82%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/thermo.cpp.o
+[ 82%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/timer.cpp.o
+[ 82%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/tokenizer.cpp.o
+[ 82%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/universe.cpp.o
+[ 82%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/update.cpp.o
+[ 83%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/utils.cpp.o
+[ 83%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/variable.cpp.o
+[ 83%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/velocity.cpp.o
+[ 83%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/verlet.cpp.o
+[ 83%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/vtk_writer.cpp.o
+[ 84%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/write_coeff.cpp.o
+[ 84%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/write_data.cpp.o
+[ 84%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/write_dump.cpp.o
+[ 84%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/write_molecule.cpp.o
+[ 84%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/write_restart.cpp.o
+[ 85%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/fix_qeq_comb.cpp.o
+[ 85%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_adp.cpp.o
+[ 85%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_airebo.cpp.o
+[ 85%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_airebo_bc.cpp.o
+[ 85%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_airebo_morse.cpp.o
+[ 86%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_atm.cpp.o
+[ 86%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_bop.cpp.o
+[ 86%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_comb.cpp.o
+[ 86%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_comb3.cpp.o
+[ 86%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_eam.cpp.o
+[ 87%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_eam_alloy.cpp.o
+[ 87%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_eam_cd.cpp.o
+[ 87%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_eam_fs.cpp.o
+[ 87%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_eam_he.cpp.o
+[ 87%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_edip.cpp.o
+[ 88%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_edip_multi.cpp.o
+[ 88%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_eim.cpp.o
+[ 88%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_extep.cpp.o
+[ 88%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_gw.cpp.o
+[ 88%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_gw_zbl.cpp.o
+[ 89%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_lcbop.cpp.o
+[ 89%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_local_density.cpp.o
+[ 89%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_meam_spline.cpp.o
+[ 89%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_meam_sw_spline.cpp.o
+[ 89%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_nb3b_harmonic.cpp.o
+[ 90%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_nb3b_screened.cpp.o
+[ 90%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_polymorphic.cpp.o
+[ 90%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_rebo.cpp.o
+[ 90%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_rebomos.cpp.o
+[ 90%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_sw.cpp.o
+[ 91%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_sw_angle_table.cpp.o
+[ 91%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_sw_mod.cpp.o
+[ 91%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_tersoff.cpp.o
+[ 91%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_tersoff_mod.cpp.o
+[ 92%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_tersoff_mod_c.cpp.o
+[ 92%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_tersoff_table.cpp.o
+[ 92%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_tersoff_zbl.cpp.o
+[ 92%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_threebody_table.cpp.o
+[ 92%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_vashishta.cpp.o
+[ 93%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MANYBODY/pair_vashishta_table.cpp.o
+[ 93%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_atom_swap.cpp.o
+[ 93%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_bond_break.cpp.o
+[ 93%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_bond_create.cpp.o
+[ 93%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_bond_create_angle.cpp.o
+[ 94%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_bond_swap.cpp.o
+[ 94%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_charge_regulation.cpp.o
+[ 94%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_gcmc.cpp.o
+[ 94%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_gemc.cpp.o
+[ 94%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_gemc_mcmoves.cpp.o
+[ 95%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_mol_swap.cpp.o
+[ 95%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_sgcmc.cpp.o
+[ 95%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_widom.cpp.o
+[ 95%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/fix_tfmc.cpp.o
+[ 95%] Building CXX object CMakeFiles/lammps.dir/root/trace-h100/lammps/src/MC/pair_dsmc.cpp.o
+[ 96%] Building CXX object CMakeFiles/lammps.dir/styles/style_pair.cpp.o
+[ 96%] Building CXX object CMakeFiles/lammps.dir/styles/style_bond.cpp.o
+[ 96%] Building CXX object CMakeFiles/lammps.dir/styles/style_angle.cpp.o
+[ 96%] Building CXX object CMakeFiles/lammps.dir/styles/style_dihedral.cpp.o
+[ 96%] Building CXX object CMakeFiles/lammps.dir/styles/style_improper.cpp.o
+[ 97%] Building CXX object CMakeFiles/lammps.dir/styles/style_kspace.cpp.o
+[ 97%] Building CXX object CMakeFiles/lammps.dir/styles/style_fix.cpp.o
+[ 97%] Building CXX object CMakeFiles/lammps.dir/styles/style_compute.cpp.o
+[ 97%] Building CXX object CMakeFiles/lammps.dir/styles/style_integrate.cpp.o
+[ 97%] Building CXX object CMakeFiles/lammps.dir/styles/style_minimize.cpp.o
+[ 98%] Building CXX object CMakeFiles/lammps.dir/styles/style_region.cpp.o
+[ 98%] Building CXX object CMakeFiles/lammps.dir/styles/style_dump.cpp.o
+[ 98%] Building CXX object CMakeFiles/lammps.dir/styles/style_command.cpp.o
+[ 98%] Building CXX object CMakeFiles/lammps.dir/styles/style_atom.cpp.o
+[ 98%] Building CXX object CMakeFiles/lammps.dir/styles/style_body.cpp.o
+[100%] Building CXX object CMakeFiles/lammps.dir/styles/style_reader.cpp.o
+[100%] Building CXX object CMakeFiles/lammps.dir/styles/package_registry.cpp.o
+In file included from /usr/include/stdio.h:980,
+                 from /usr/include/c++/13/cstdio:42,
+                 from /root/trace-h100/lammps/src/pointers.h:29,
+                 from /root/trace-h100/lammps/src/variable.h:17,
+                 from /root/trace-h100/lammps/src/variable.cpp:14:
+In function ‘char* fgets(char*, int, FILE*)’,
+    inlined from ‘int LAMMPS_NS::VarReader::read_scalar(char*)’ at /root/trace-h100/lammps/src/variable.cpp:5924:18:
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:200:26: warning: argument 1 is null but the corresponding size argument 2 value is 256 [-Wnonnull]
+  200 |     return __fgets_alias (__s, __n, __stream);
+      |            ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~
+In file included from /usr/include/features.h:502,
+                 from /usr/include/x86_64-linux-gnu/c++/13/bits/os_defines.h:39,
+                 from /usr/include/x86_64-linux-gnu/c++/13/bits/c++config.h:679,
+                 from /usr/include/c++/13/cstdint:38,
+                 from /usr/include/c++/13/cinttypes:38,
+                 from /root/trace-h100/lammps/src/lmptype.h:45,
+                 from /root/trace-h100/lammps/src/pointers.h:25:
+/usr/include/x86_64-linux-gnu/bits/stdio2-decl.h: In member function ‘int LAMMPS_NS::VarReader::read_scalar(char*)’:
+/usr/include/x86_64-linux-gnu/bits/stdio2-decl.h:96:14: note: in a call to function ‘char* __fgets_alias(char*, int, FILE*)’ declared with attribute ‘access (write_only, 1, 2)’
+   96 | extern char *__REDIRECT (__fgets_alias,
+      |              ^~~~~~~~~~
+[100%] Linking CXX static library liblammps.a
+[100%] Built target lammps
+[100%] Building CXX object CMakeFiles/lmp.dir/root/trace-h100/lammps/src/main.cpp.o
+[100%] Linking CXX executable lmp
+/usr/bin/ld: warning: libcudart.so.12, needed by /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so, may conflict with libcudart.so.13
+[100%] Built target lmp

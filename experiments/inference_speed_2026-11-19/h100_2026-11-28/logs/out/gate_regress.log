@@ -1,0 +1,19 @@
+........                                                                 [100%]
+=============================== warnings summary ===============================
+tests/test_lammps_pair_regressions.py: 16 warnings
+  /root/venv/lib/python3.12/site-packages/ase/atoms.py:432: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    a.shape = (-1,) + shape
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_lammps_pair_regressions.py::test_swap_energies_see_the_new_species[kk]
+PASSED tests/test_lammps_pair_regressions.py::test_swap_energies_see_the_new_species[cpu]
+PASSED tests/test_lammps_pair_regressions.py::test_semi_grand_mc_trial_energies_are_those_of_the_flipped_configuration[kk]
+PASSED tests/test_lammps_pair_regressions.py::test_semi_grand_mc_trial_energies_are_those_of_the_flipped_configuration[cpu]
+PASSED tests/test_lammps_pair_regressions.py::test_a_second_pair_coeff_takes_effect[kk]
+PASSED tests/test_lammps_pair_regressions.py::test_a_second_pair_coeff_takes_effect[cpu]
+PASSED tests/test_lammps_pair_regressions.py::test_an_empty_rank_with_ghosts_on_two_ranks[off]
+PASSED tests/test_lammps_pair_regressions.py::test_an_empty_rank_with_ghosts_on_two_ranks[on]
+8 passed, 16 warnings in 26.57s

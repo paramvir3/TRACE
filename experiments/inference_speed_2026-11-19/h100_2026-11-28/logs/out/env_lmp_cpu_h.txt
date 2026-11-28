@@ -1,0 +1,199 @@
+
+Large-scale Atomic/Molecular Massively Parallel Simulator - 30 Sep 2026 - Update 1
+Git info (HEAD / stable_30Sep2026_update1-modified)
+
+Usage example: /root/trace-h100/lammps/build-aot/lmp -var t 300 -echo screen -in in.alloy
+
+List of command-line options supported by this LAMMPS executable:
+
+-echo none/screen/log/both  : echoing of input script (-e)
+-help                       : print this help message (-h)
+-in none/filename           : read input from file or stdin (default) (-i)
+-kokkos on/off ...          : turn KOKKOS mode on or off (-k)
+-log none/filename          : where to send log output (-l)
+-mdi '<mdi flags>'          : pass flags to the MolSSI Driver Interface
+-mpicolor color             : which exe in a multi-exe mpirun cmd (-m)
+-cite                       : select citation reminder style (-c)
+-nocite                     : disable citation reminder (-nc)
+-nonbuf                     : disable screen/logfile buffering (-nb)
+-package style ...          : invoke package command (-pk)
+-partition size1 size2 ...  : assign partition sizes (-p)
+-plog basename              : basename for partition logs (-pl)
+-pscreen basename           : basename for partition screens (-ps)
+-restart2data rfile dfile ... : convert restart to data file (-r2data)
+-restart2dump rfile dgroup dstyle dfile ... 
+                            : convert restart to dump file (-r2dump)
+-restart2info rfile         : print info about restart rfile (-r2info)
+-reorder topology-specs     : processor reordering (-r)
+-screen none/filename       : where to send screen output (-sc)
+-skiprun                    : skip loops in run and minimize (-sr)
+-suffix gpu/intel/kk/opt/omp: style suffix to apply (-sf)
+-var varname value          : set index style variable (-v)
+
+OS: Linux "Ubuntu 24.04.5 LTS" 5.15.0-203-generic x86_64
+
+Compiler: GNU C++ 13.3.0 with OpenMP 4.5
+C++ standard: C++17
+Embedded fmt library version: 10.2.0
+Embedded JSON class version: 3.12.0
+
+MPI v3.1: Open MPI v4.1.6, package: Debian OpenMPI, ident: 4.1.6, repo rev: v4.1.6, Sep 30, 2023
+
+Accelerator configuration:
+
+
+FFT information:
+
+FFT precision  = double
+FFT engine  = mpiFFT
+FFT library = KISS
+
+Active compile time flags:
+
+-DLAMMPS_GZIP
+-DLAMMPS_SMALLBIG
+sizeof(smallint): 32-bit
+sizeof(imageint): 32-bit
+sizeof(tagint):   32-bit
+sizeof(bigint):   64-bit
+
+Available compression formats:
+
+Extension: .gz     Command: gzip
+Extension: .bz2    Command: bzip2
+Extension: .zst    Command: zstd
+Extension: .xz     Command: xz
+Extension: .lzma   Command: xz
+
+
+Installed packages:
+
+MANYBODY MC 
+
+Lists of individual styles included in this LAMMPS executable
+(a trailing * marks a style currently provided by a plugin)
+
+* Atom styles:
+atomic  body  charge  ellipsoid  hybrid  line  sphere  tri
+
+
+* Body styles:
+(none)
+
+
+* Integrate styles:
+respa  verlet
+
+
+* Minimize styles:
+cg  fire  fire/old  hftn  quickmin  sd
+
+
+* Pair styles:
+adp            eam                   hybrid/scaled/omp  soft
+agni           eam/alloy             lcbop              sw
+agni/omp       eam/cd                lj/cut             sw/angle/table
+airebo         eam/cd/old            lj/cut/coul/cut    sw/mod
+airebo/bc      eam/fs                lj/expand          table
+airebo/morse   eam/he                local/density      tersoff
+atm            edip                  meam/c             tersoff/mod
+awpmd/cut      edip/multi            meam/spline        tersoff/mod/c
+bop            eim                   meam/sw/spline     tersoff/table
+born           extep                 mesont/tpm         tersoff/zbl
+buck           gw                    morse              threebody/table
+buck/coul/cut  gw/zbl                nb3b/harmonic      transformers_ace
+comb           hybrid                nb3b/screened      transformers_ace/aot
+comb3          hybrid/molecular      polymorphic        vashishta
+coul/cut       hybrid/molecular/omp  rann               vashishta/table
+coul/debye     hybrid/omp            reax               yukawa
+coul/dsf       hybrid/overlay        reax/c             zbl
+coul/wolf      hybrid/overlay/omp    rebo               zero
+dsmc           hybrid/scaled         rebomos            zero/coul
+
+
+* Bond styles:
+hybrid  zero
+
+
+* Angle styles:
+hybrid  zero
+
+
+* Dihedral styles:
+hybrid  zero
+
+
+* Improper styles:
+hybrid  zero
+
+
+* KSpace styles:
+zero
+
+
+* Fix styles:
+adapt               dt/reset            nve/awpmd        spring/chunk
+addforce            efield              nve/limit        spring/self
+atc                 enforce2d           nve/noforce      store/force
+atom/swap           evaporate           nve/sphere       store/state
+ave/atom            external            nvt              temp/berendsen
+ave/chunk           gcmc                nvt/sllod        temp/rescale
+ave/correlate       gemc                nvt/sphere       tfmc
+ave/grid            gravity             pair             thermal/conductivity
+ave/histo           halt                planeforce       vector
+ave/histo/weight    heat                poems            viscous
+ave/spatial         indent              press/berendsen  wall/harmonic
+ave/spatial/sphere  langevin            press/langevin   wall/harmonic/outside
+ave/time            lb/pc               print            wall/harmonic/returned
+aveforce            lb/rigid/pc/sphere  property/atom    wall/lj1043
+balance             lineforce           qeq/comb         wall/lj126
+bond/break          mol/swap            reax/c/bonds     wall/lj93
+bond/create         momentum            reax/c/species   wall/morse
+bond/create/angle   move                recenter         wall/reflect
+bond/swap           nph                 restrain         wall/region
+box/relax           nph/sphere          set              wall/table
+charge/regulation   npt                 setforce         widom
+deform              npt/sphere          sgcmc
+deposit             nve                 spring
+
+
+* Compute styles:
+aggregate/atom        dihedral/local       ke/atom           reduce/chunk
+angle                 dipole               mesont            reduce/region
+angle/local           dipole/chunk         msd               slice
+angmom/chunk          displace/atom        msd/chunk         stress/atom
+bond                  erotate/sphere       omega/chunk       temp
+bond/local            erotate/sphere/atom  orientorder/atom  temp/chunk
+centro/atom           fragment/atom        pair              temp/com
+centroid/stress/atom  global/atom          pair/local        temp/deform
+chunk/atom            group/group          pe                temp/partial
+chunk/spread/atom     gyration             pe/atom           temp/profile
+cluster/atom          gyration/chunk       pressure          temp/ramp
+cna/atom              heat/flux            property/atom     temp/region
+com                   improper             property/chunk    temp/sphere
+com/chunk             improper/local       property/grid     torque/chunk
+coord/atom            inertia              property/local    vacf
+count/type            inertia/chunk        rdf               vacf/chunk
+dihedral              ke                   reduce            vcm/chunk
+
+
+* Region styles:
+block  cone  cylinder  ellipsoid  intersect  plane  prism  sphere  union
+
+
+* Dump styles:
+atom        cfg        custom        grid      local  xyz/mpiio
+atom/mpiio  cfg/mpiio  custom/mpiio  grid/vtk  xyz
+
+
+* Command styles
+angle_write   delete_bonds      kim_query     reset_atom_ids  write_data
+balance       dihedral_write    message       reset_ids       write_dump
+box           displace_atoms    minimize      reset_mol_ids   write_molecule
+change_box    info              read_data     run             write_restart
+create_atoms  kim_init          read_dump     server
+create_bonds  kim_interactions  read_restart  set
+create_box    kim_param         replicate     velocity
+delete_atoms  kim_property      rerun         write_coeff
+
+

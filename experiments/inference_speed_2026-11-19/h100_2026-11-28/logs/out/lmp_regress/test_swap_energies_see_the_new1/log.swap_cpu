@@ -1,0 +1,73 @@
+LAMMPS (30 Sep 2026 - Update 1)
+  using 2 OpenMP thread(s) per MPI task
+units metal
+atom_style atomic
+atom_modify map yes
+newton on
+boundary p p p
+read_data cpi.data
+Reading data file ...
+  orthogonal box = (0 0 0) to (18.87 18.87 18.87)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  135 atoms
+  read_data CPU = 0.001 seconds
+pair_style transformers_ace/aot
+pair_coeff * * /root/trace-h100/pkg/r50_cs.pt2 Cs Pb I
+neighbor 1.0 bin
+neigh_modify every 1 delay 0 check yes
+fix sw all atom/swap 5 12 2027 1.0 ke no types 1 2
+thermo_style custom step pe f_sw[1] f_sw[2]
+thermo 1
+run 5
+WARNING: No fixes with time integration, atoms won't move
+For more information see https://docs.lammps.org/err0028 (src/verlet.cpp:60)
+Neighbor list info ...
+  update: every = 1 steps, delay = 0 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 3.5, bins = 6 6 6
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace/aot, perpetual
+      attributes: full, newton on
+      pair build: full/bin/atomonly
+      stencil: full/bin/3d
+      bin: standard
+Per MPI rank memory allocation (min/avg/max) = 3.962 | 3.962 | 3.962 Mbytes
+   Step         PotEng        f_sw[1]        f_sw[2]    
+         0  -4302.7149      0              0            
+         1  -4302.7149      12             0            
+         2  -4302.7149      12             0            
+         3  -4302.7149      12             0            
+         4  -4302.7149      12             0            
+         5  -4302.7149      12             0            
+Loop time of 0.0819707 on 2 procs for 5 steps with 135 atoms
+
+Performance: 5.270 ns/day, 4.554 hours/ns, 60.997 timesteps/s, 8.235 katom-step/s
+197.6% CPU use with 1 MPI tasks x 2 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.022184   | 0.022184   | 0.022184   |   0.0 | 27.06
+Neigh   | 0.0001783  | 0.0001783  | 0.0001783  |   0.0 |  0.22
+Comm    | 2.5759e-05 | 2.5759e-05 | 2.5759e-05 |   0.0 |  0.03
+Output  | 5.318e-05  | 5.318e-05  | 5.318e-05  |   0.0 |  0.06
+Modify  | 0.059517   | 0.059517   | 0.059517   |   0.0 | 72.61
+Other   |            | 1.265e-05  |            |       |  0.02
+
+Nlocal:            135 ave         135 max         135 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:            656 ave         656 max         656 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:         3284 ave        3284 max        3284 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 3284
+Ave neighs/atom = 24.325926
+Neighbor list builds = 2
+Dangerous builds = 0
+Total wall time: 0:00:00

@@ -1,0 +1,260 @@
+
+Large-scale Atomic/Molecular Massively Parallel Simulator - 30 Sep 2026 - Update 1
+Git info (HEAD / stable_30Sep2026_update1-modified)
+
+Usage example: /root/trace-h100/lammps/build-kk-aot/lmp -var t 300 -echo screen -in in.alloy
+
+List of command-line options supported by this LAMMPS executable:
+
+-echo none/screen/log/both  : echoing of input script (-e)
+-help                       : print this help message (-h)
+-in none/filename           : read input from file or stdin (default) (-i)
+-kokkos on/off ...          : turn KOKKOS mode on or off (-k)
+-log none/filename          : where to send log output (-l)
+-mdi '<mdi flags>'          : pass flags to the MolSSI Driver Interface
+-mpicolor color             : which exe in a multi-exe mpirun cmd (-m)
+-cite                       : select citation reminder style (-c)
+-nocite                     : disable citation reminder (-nc)
+-nonbuf                     : disable screen/logfile buffering (-nb)
+-package style ...          : invoke package command (-pk)
+-partition size1 size2 ...  : assign partition sizes (-p)
+-plog basename              : basename for partition logs (-pl)
+-pscreen basename           : basename for partition screens (-ps)
+-restart2data rfile dfile ... : convert restart to data file (-r2data)
+-restart2dump rfile dgroup dstyle dfile ... 
+                            : convert restart to dump file (-r2dump)
+-restart2info rfile         : print info about restart rfile (-r2info)
+-reorder topology-specs     : processor reordering (-r)
+-screen none/filename       : where to send screen output (-sc)
+-skiprun                    : skip loops in run and minimize (-sr)
+-suffix gpu/intel/kk/opt/omp: style suffix to apply (-sf)
+-var varname value          : set index style variable (-v)
+
+OS: Linux "Ubuntu 24.04.5 LTS" 5.15.0-203-generic x86_64
+
+Compiler: GNU C++ 13.3.0 with OpenMP 4.5
+C++ standard: C++20
+Using fmt library emulation with std::format
+Embedded JSON class version: 3.12.0
+
+MPI v3.1: Open MPI v4.1.6, package: Debian OpenMPI, ident: 4.1.6, repo rev: v4.1.6, Sep 30, 2023
+
+Accelerator configuration:
+
+KOKKOS package API: CUDA OpenMP
+KOKKOS package precision: double
+KOKKOS package random numbers: device
+KOKKOS package view layout: legacy
+Kokkos library version: 5.2.1
+
+FFT information:
+
+FFT precision  = double
+FFT engine  = mpiFFT
+FFT library = KISS
+KOKKOS FFT engine  = mpiFFT
+KOKKOS FFT library = KISS
+
+Active compile time flags:
+
+-DLAMMPS_GZIP
+-DLAMMPS_SMALLBIG
+sizeof(smallint): 32-bit
+sizeof(imageint): 32-bit
+sizeof(tagint):   32-bit
+sizeof(bigint):   64-bit
+
+Available compression formats:
+
+Extension: .gz     Command: gzip
+Extension: .bz2    Command: bzip2
+Extension: .zst    Command: zstd
+Extension: .xz     Command: xz
+Extension: .lzma   Command: xz
+
+
+Installed packages:
+
+KOKKOS MANYBODY MC 
+
+Lists of individual styles included in this LAMMPS executable
+(a trailing * marks a style currently provided by a plugin)
+
+* Atom styles:
+atomic     body    charge/kk  ellipsoid/kk  hybrid/kk  sphere     tri
+atomic/kk  charge  ellipsoid  hybrid        line       sphere/kk
+
+
+* Body styles:
+(none)
+
+
+* Integrate styles:
+respa  verlet  verlet/kk
+
+
+* Minimize styles:
+cg  cg/kk  fire  fire/kk  fire/old  hftn  quickmin  quickmin/kk  sd  sd/kk
+
+
+* Pair styles:
+adp               eam/kk                reax
+adp/kk            edip                  reax/c
+agni              edip/multi            rebo
+agni/omp          eim                   rebomos
+airebo            extep                 soft
+airebo/bc         gw                    soft/kk
+airebo/morse      gw/zbl                sw
+atm               hybrid                sw/angle/table
+awpmd/cut         hybrid/kk             sw/kk
+bop               hybrid/molecular      sw/mod
+born              hybrid/molecular/omp  sw/mod/kk
+born/kk           hybrid/omp            table
+buck              hybrid/overlay        table/kk
+buck/coul/cut     hybrid/overlay/kk     tersoff
+buck/coul/cut/kk  hybrid/overlay/omp    tersoff/kk
+buck/kk           hybrid/scaled         tersoff/mod
+comb              hybrid/scaled/kk      tersoff/mod/c
+comb3             hybrid/scaled/omp     tersoff/mod/c/kk
+coul/cut          lcbop                 tersoff/mod/kk
+coul/cut/kk       lj/cut                tersoff/table
+coul/debye        lj/cut/coul/cut       tersoff/zbl
+coul/debye/kk     lj/cut/coul/cut/kk    tersoff/zbl/kk
+coul/dsf          lj/cut/kk             threebody/table
+coul/dsf/kk       lj/expand             transformers_ace
+coul/wolf         lj/expand/kk          transformers_ace/aot
+coul/wolf/kk      local/density         transformers_ace/aot/kk
+dsmc              meam/c                vashishta
+eam               meam/spline           vashishta/kk
+eam/alloy         meam/sw/spline        vashishta/table
+eam/alloy/kk      mesont/tpm            yukawa
+eam/cd            morse                 yukawa/kk
+eam/cd/old        morse/kk              zbl
+eam/fs            nb3b/harmonic         zbl/kk
+eam/fs/kk         nb3b/screened         zero
+eam/he            polymorphic           zero/coul
+eam/he/kk         rann
+
+
+* Bond styles:
+hybrid  hybrid/kk  zero
+
+
+* Angle styles:
+hybrid  hybrid/kk  zero
+
+
+* Dihedral styles:
+hybrid  hybrid/kk  zero
+
+
+* Improper styles:
+hybrid  hybrid/kk  zero
+
+
+* KSpace styles:
+zero
+
+
+* Fix styles:
+adapt               langevin/kk         reax/c/species
+addforce            lb/pc               recenter
+addforce/kk         lb/rigid/pc/sphere  recenter/kk
+atc                 lineforce           restrain
+atom/swap           lineforce/kk        set
+ave/atom            mol/swap            setforce
+ave/chunk           momentum            setforce/kk
+ave/correlate       momentum/kk         sgcmc
+ave/grid            move                spring
+ave/histo           nph                 spring/chunk
+ave/histo/weight    nph/kk              spring/kk
+ave/spatial         nph/sphere          spring/self
+ave/spatial/sphere  nph/sphere/kk       spring/self/kk
+ave/time            npt                 store/force
+aveforce            npt/kk              store/force/kk
+aveforce/kk         npt/sphere          store/state
+balance             npt/sphere/kk       temp/berendsen
+bond/break          nve                 temp/berendsen/kk
+bond/create         nve/awpmd           temp/rescale
+bond/create/angle   nve/kk              temp/rescale/kk
+bond/swap           nve/limit           tfmc
+box/relax           nve/limit/kk        thermal/conductivity
+charge/regulation   nve/noforce         vector
+deform              nve/noforce/kk      viscous
+deform/kk           nve/sphere          viscous/kk
+deposit             nve/sphere/kk       wall/harmonic
+dt/reset            nvt                 wall/harmonic/kk
+dt/reset/kk         nvt/kk              wall/harmonic/outside
+efield              nvt/sllod           wall/harmonic/outside/kk
+efield/kk           nvt/sllod/kk        wall/harmonic/returned
+enforce2d           nvt/sphere          wall/lj1043
+enforce2d/kk        nvt/sphere/kk       wall/lj1043/kk
+evaporate           pair                wall/lj126
+external            planeforce          wall/lj126/kk
+external/kk         planeforce/kk       wall/lj93
+gcmc                poems               wall/lj93/kk
+gemc                press/berendsen     wall/morse
+gravity             press/berendsen/kk  wall/morse/kk
+gravity/kk          press/langevin      wall/reflect
+halt                press/langevin/kk   wall/reflect/kk
+halt/kk             print               wall/region
+heat                property/atom       wall/region/kk
+heat/kk             property/atom/kk    wall/table
+indent              qeq/comb            widom
+langevin            reax/c/bonds
+
+
+* Compute styles:
+aggregate/atom          global/atom          property/local
+angle                   group/group          rdf
+angle/local             gyration             reduce
+angmom/chunk            gyration/chunk       reduce/chunk
+bond                    gyration/kk          reduce/region
+bond/local              heat/flux            slice
+centro/atom             improper             stress/atom
+centro/atom/kk          improper/local       temp
+centroid/stress/atom    inertia              temp/chunk
+chunk/atom              inertia/chunk        temp/com
+chunk/spread/atom       inertia/kk           temp/com/kk
+cluster/atom            ke                   temp/deform
+cna/atom                ke/atom              temp/deform/kk
+com                     ke/atom/kk           temp/kk
+com/chunk               ke/kk                temp/partial
+com/kk                  mesont               temp/partial/kk
+coord/atom              msd                  temp/profile
+coord/atom/kk           msd/chunk            temp/profile/kk
+count/type              omega/chunk          temp/ramp
+dihedral                orientorder/atom     temp/ramp/kk
+dihedral/local          orientorder/atom/kk  temp/region
+dipole                  pair                 temp/region/kk
+dipole/chunk            pair/local           temp/sphere
+displace/atom           pe                   temp/sphere/kk
+erotate/sphere          pe/atom              torque/chunk
+erotate/sphere/atom     pressure             vacf
+erotate/sphere/atom/kk  property/atom        vacf/chunk
+erotate/sphere/kk       property/chunk       vcm/chunk
+fragment/atom           property/grid
+
+
+* Region styles:
+block     cone/kk      ellipsoid     plane     prism/kk   union
+block/kk  cylinder     ellipsoid/kk  plane/kk  sphere
+cone      cylinder/kk  intersect     prism     sphere/kk
+
+
+* Dump styles:
+atom        cfg        custom        grid      local  xyz/mpiio
+atom/mpiio  cfg/mpiio  custom/mpiio  grid/vtk  xyz
+
+
+* Command styles
+angle_write   delete_bonds      kim_query     reset_atom_ids  write_data
+balance       dihedral_write    message       reset_ids       write_dump
+box           displace_atoms    minimize      reset_mol_ids   write_molecule
+change_box    info              read_data     run             write_restart
+create_atoms  kim_init          read_dump     server
+create_bonds  kim_interactions  read_restart  set
+create_box    kim_param         replicate     velocity
+delete_atoms  kim_property      rerun         write_coeff
+
+

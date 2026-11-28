@@ -1,0 +1,11 @@
+8fc703e5720b10f9e91e6f39982a8278310b0f2b67753e4e2bdcc7e24bb30aed  /root/trace-h100/traj/traj_cs102k.lammpstrj.gz
+e4f375eddfc97b869564a4bd836e4aa6a3403ddd8c1e148eb3c181d40864be49  /root/trace-h100/traj/traj_cs10k.lammpstrj.gz
+f11895c62d8ba9c67edfe07661be658ead4d2855824d9f0831fcc95ecde095e8  /root/trace-h100/traj/traj_cs1638k.lammpstrj.gz
+a6c4e6cc142f8891fd16e198d066c75be34e6acabfda60602be92793b26fbd04  /root/trace-h100/traj/traj_cs205k.lammpstrj.gz
+f5990e59341bb54348b622667f8c7a495f7299f6eaa627d5e473b2226320e11a  /root/trace-h100/traj/traj_cs20k.lammpstrj.gz
+592de462cdaa52c206800d5e0a7d651d63b0b01dd0269fcc6f8461e34b71e9b3  /root/trace-h100/traj/traj_cs3277k.lammpstrj.gz
+7824b305d60e856016aced9d72adcdb5f72c54149a6c56e10bca6c536d55c248  /root/trace-h100/traj/traj_cs410k.lammpstrj.gz
+fde5ebca56e062a6b5506b512789bacedfd60770956d13f5ad3397fd83681fc2  /root/trace-h100/traj/traj_cs41k.lammpstrj.gz
+3eef3a4bd879e08e57a8bcd60dc7d7a5d99633c57ae51dcbd42c146a2b891b7d  /root/trace-h100/traj/traj_cs819k.lammpstrj.gz
+f5d2b3e0fb40f3b56bce119aea2d6bd5a54ef7362cc0753028f3b7fbc2a54847  /root/trace-h100/traj/traj_water.lammpstrj.gz
+c1edb6ba08502d96839aeccbeae37f0570a98e6cfe1fc344abc87a1927c26a36  /root/trace-h100/traj/traj_water54k.lammpstrj.gz

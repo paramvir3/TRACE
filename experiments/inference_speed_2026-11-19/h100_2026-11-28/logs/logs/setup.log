@@ -1,0 +1,7 @@
++ echo APT_EXIT=0
+APT_EXIT=0
++ python3 -m venv /root/venv
++ /root/venv/bin/pip install -q --upgrade pip
++ /root/venv/bin/pip install -q --extra-index-url https://download.pytorch.org/whl/cu128 -r /root/req_pc38.txt
++ echo PIP_EXIT=0
+PIP_EXIT=0
