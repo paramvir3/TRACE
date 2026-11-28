@@ -1,0 +1,15 @@
+# End-to-end check on 2 GPUs (2026-11-27): one force evaluation (run 0), no velocities. -var data / ps / model / types / out / nw
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          ${nw}
+boundary        p p p
+read_data       ${data}
+pair_style      ${ps}
+pair_coeff      * * ${model} ${types}
+neighbor        1.0 bin
+thermo_style    custom step pe pxx pyy pzz pyz pxz pxy
+thermo_modify   format float %.15g norm no
+dump d all custom 1 ${out} id fx fy fz
+dump_modify d sort id format float %.12g
+run 0

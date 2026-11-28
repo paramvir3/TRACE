@@ -1,0 +1,21 @@
+Loading Transformers-ACE from training/h100_run/model_h100.pt on cuda...
+
+=== cspbi3_10240.pt: 10240 local, 5057 ghost, 195310 edges (capacity 15360 rows, 195584 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+/home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:322: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+  warnings.warn(
+W1119 11:38:40.131000 2907414 torch/_inductor/utils.py:1731] Not enough SMs to use max_autotune_gemm mode
+  verify energy  max |delta| 0.000e+00 (max |ref| 3.264e+05, relative 0.00e+00)
+  verify forces  max |delta| 3.576e-07 (max |ref| 1.679e+00, relative 2.13e-07)
+  verify virial  max |delta| 4.883e-04 (max |ref| 1.575e+03, relative 3.10e-07)
+  eager 15.99 ms | AOT 8.14 ms/step = 0.795 us/atom-step, 41.7 ns/edge-step, 10.62 M steps/day; export 18 s
+
+=== cspbi3_20480.pt: 20480 local, 8423 ghost, 390620 edges (capacity 28928 rows, 391168 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+  verify energy  max |delta| 0.000e+00 (max |ref| 6.529e+05, relative 0.00e+00)
+  verify forces  max |delta| 4.172e-07 (max |ref| 1.679e+00, relative 2.49e-07)
+  verify virial  max |delta| 1.465e-03 (max |ref| 3.151e+03, relative 4.65e-07)
+  eager 32.93 ms | AOT 16.74 ms/step = 0.817 us/atom-step, 42.9 ns/edge-step, 5.16 M steps/day; export 16 s
+wrote t43a5_cspbi3_pc10.json

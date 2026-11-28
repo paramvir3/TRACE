@@ -1,0 +1,13 @@
+format=transformers_ace_aoti_v1
+units=metal
+architecture=trace_v2
+r_max=6
+max_atoms=65536
+max_edges=2738176
+outputs=energy_eV forces_eV_per_angstrom virial_eV
+force_convention=negative_position_gradient
+virial_convention=minus_diagonal_strain_gradient_minus_half_shear_gradient
+type_symbols=H O
+type_atomic_numbers=1 8
+max_local=28672
+spline_knots=1024

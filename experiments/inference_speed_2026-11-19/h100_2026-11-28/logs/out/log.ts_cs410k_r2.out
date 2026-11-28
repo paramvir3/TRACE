@@ -1,0 +1,82 @@
+LAMMPS (30 Sep 2026 - Update 1)
+  using 2 OpenMP thread(s) per MPI task
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.066 seconds
+Replication is creating a 10x4x1 = 40 times larger system...
+  triclinic box = (0 0 0) to (834.736 306.592 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  409600 atoms
+  replicate CPU = 0.038 seconds
+Transformers-ACE: loading /root/trace-h100/pkg/model.transformers_ace.pt on cuda:0
+Transformers-ACE: CUDA uses the validated LibTorch interface; the current path transfers host tensors and is not the GPU-resident million-atom backend.
+Transformers-ACE type mapping:
+  LAMMPS type 1 -> Cs (Z=55)
+  LAMMPS type 2 -> Pb (Z=82)
+  LAMMPS type 3 -> I (Z=53)
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 3.5, bins = 239 88 21
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace, perpetual
+      attributes: full, newton on, ghost
+      pair build: full/bin/ghost
+      stencil: full/ghost/bin/3d
+      bin: standard
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Exception: CUDA out of memory. Tried to allocate 52.15 GiB. GPU 0 has a total capacity of 79.17 GiB of which 18.96 GiB is free. Including non-PyTorch memory, this process has 60.20 GiB memory in use. Of the allocated memory 15.09 GiB is allocated by PyTorch, and 44.46 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1574 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x9d (0x7f02b612305d in /root/venv/lib/python3.12/site-packages/torch/lib/libc10.so)
+frame #1: <unknown function> + 0x4412a (0x7f02b61f512a in /root/venv/lib/python3.12/site-packages/torch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x443c2 (0x7f02b61f53c2 in /root/venv/lib/python3.12/site-packages/torch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x44a7f (0x7f02b61f5a7f in /root/venv/lib/python3.12/site-packages/torch/lib/libc10_cuda.so)
+frame #4: at::detail::empty_generic(c10::ArrayRef<long>, c10::Allocator*, c10::DispatchKeySet, c10::ScalarType, std::optional<c10::MemoryFormat>) + 0x5cc (0x7f02ed4e444c in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #5: at::detail::empty_cuda(c10::ArrayRef<long>, c10::ScalarType, std::optional<c10::Device>, std::optional<c10::MemoryFormat>) + 0x7f (0x7f02b71672bf in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cuda.so)
+frame #6: at::detail::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x6e (0x7f02b71674ce in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cuda.so)
+frame #7: at::native::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x43 (0x7f02b747d5a3 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cuda.so)
+frame #8: <unknown function> + 0x379f402 (0x7f02b99e9402 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cuda.so)
+frame #9: <unknown function> + 0x379f51c (0x7f02b99e951c in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cuda.so)
+frame #10: at::_ops::empty_memory_format::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0xe6 (0x7f02ee61ccd6 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #11: <unknown function> + 0x2f19ea9 (0x7f02eea86ea9 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #12: at::_ops::empty_memory_format::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x154 (0x7f02ee6f1814 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #13: at::native::zeros_symint(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x1af (0x7f02edd65a2f in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #14: <unknown function> + 0x31bc766 (0x7f02eed29766 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #15: at::_ops::zeros::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0xe1 (0x7f02ee28a751 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #16: <unknown function> + 0x2f182cf (0x7f02eea852cf in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #17: at::_ops::zeros::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x1ff (0x7f02ee35bbdf in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #18: at::native::slice_backward(at::Tensor const&, c10::ArrayRef<long>, long, long, long, long) + 0x10d (0x7f02edd839ed in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #19: <unknown function> + 0x31ddb9b (0x7f02eed4ab9b in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #20: at::_ops::slice_backward::redispatch(c10::DispatchKeySet, at::Tensor const&, c10::ArrayRef<c10::SymInt>, long, c10::SymInt, c10::SymInt, c10::SymInt) + 0x15d (0x7f02ee80d25d in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #21: <unknown function> + 0x55903ea (0x7f02f10fd3ea in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #22: <unknown function> + 0x5590b19 (0x7f02f10fdb19 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #23: at::_ops::slice_backward::call(at::Tensor const&, c10::ArrayRef<c10::SymInt>, long, c10::SymInt, c10::SymInt, c10::SymInt) + 0x299 (0x7f02ee8b0519 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #24: <unknown function> + 0x69330c0 (0x7f02f24a00c0 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #25: <unknown function> + 0x4fdaaf8 (0x7f02f0b47af8 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #26: torch::autograd::generated::SliceBackward0::apply(std::vector<at::Tensor, std::allocator<at::Tensor> >&&) + 0x68 (0x7f02f0b47c78 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #27: <unknown function> + 0x5e52ecb (0x7f02f19bfecb in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #28: torch::autograd::Engine::evaluate_function(std::shared_ptr<torch::autograd::GraphTask>&, torch::autograd::Node*, torch::autograd::InputBuffer&, std::shared_ptr<torch::autograd::ReadyQueue> const&) + 0x1117 (0x7f02f19b9997 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #29: torch::autograd::Engine::thread_main(std::shared_ptr<torch::autograd::GraphTask> const&) + 0x5c9 (0x7f02f19ba669 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #30: torch::autograd::Engine::thread_init(int, std::shared_ptr<torch::autograd::ReadyQueue> const&, bool) + 0x337 (0x7f02f19af977 in /root/venv/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so)
+frame #31: <unknown function> + 0xecdb4 (0x7f02b5a6edb4 in /usr/lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #32: <unknown function> + 0x9cb64 (0x7f02b580bb64 in /usr/lib/x86_64-linux-gnu/libc.so.6)
+frame #33: __clone + 0x44 (0x7f02b5898c84 in /usr/lib/x86_64-linux-gnu/libc.so.6)
+
+--------------------------------------------------------------------------
+MPI_ABORT was invoked on rank 0 in communicator MPI_COMM_WORLD
+with errorcode 1.
+
+NOTE: invoking MPI_ABORT causes Open MPI to kill all MPI processes.
+You may or may not see output from other processes, depending on
+exactly when Open MPI kills them.
+--------------------------------------------------------------------------

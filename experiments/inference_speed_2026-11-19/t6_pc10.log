@@ -1,0 +1,37 @@
+Loading Transformers-ACE from training/h100_run/model_h100.pt on cuda...
+
+=== cspbi3_640.pt: 640 local, 888 ghost, 12288 edges (capacity 1536 rows, 12288 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+/home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:322: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+  warnings.warn(
+W1119 07:56:01.579000 2671136 torch/_inductor/utils.py:1731] Not enough SMs to use max_autotune_gemm mode
+  verify energy  max |delta| 0.000e+00 (max |ref| 2.044e+04, relative 0.00e+00)
+  verify forces  max |delta| 7.749e-07 (max |ref| 3.569e-01, relative 2.17e-06)
+  verify virial  max |delta| 1.030e-04 (max |ref| 6.359e+01, relative 1.62e-06)
+  eager 36.81 ms | AOT 2.41 ms/step = 3.759 us/atom-step, 195.8 ns/edge-step, 35.92 M steps/day; export 46 s
+
+=== cspbi3_5120.pt: 5120 local, 3244 ghost, 98304 edges (capacity 8384 rows, 98304 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+  verify energy  max |delta| 0.000e+00 (max |ref| 1.635e+05, relative 0.00e+00)
+  verify forces  max |delta| 1.483e-06 (max |ref| 3.569e-01, relative 4.15e-06)
+  verify virial  max |delta| 6.409e-04 (max |ref| 5.087e+02, relative 1.26e-06)
+  eager 37.74 ms | AOT 8.62 ms/step = 1.683 us/atom-step, 87.7 ns/edge-step, 10.02 M steps/day; export 43 s
+
+=== cspbi3_10240.pt: 10240 local, 5057 ghost, 195310 edges (capacity 15360 rows, 195584 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+  verify energy  max |delta| 0.000e+00 (max |ref| 3.264e+05, relative 0.00e+00)
+  verify forces  max |delta| 2.176e-06 (max |ref| 1.679e+00, relative 1.30e-06)
+  verify virial  max |delta| 1.251e-03 (max |ref| 1.575e+03, relative 7.94e-07)
+  eager 39.63 ms | AOT 16.75 ms/step = 1.636 us/atom-step, 85.8 ns/edge-step, 5.16 M steps/day; export 45 s
+
+=== cspbi3_20480.pt: 20480 local, 8423 ghost, 390620 edges (capacity 28928 rows, 391168 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+  verify energy  max |delta| 0.000e+00 (max |ref| 6.529e+05, relative 0.00e+00)
+  verify forces  max |delta| 2.205e-06 (max |ref| 1.679e+00, relative 1.31e-06)
+  verify virial  max |delta| 8.507e-04 (max |ref| 3.151e+03, relative 2.70e-07)
+  eager 66.16 ms | AOT 33.44 ms/step = 1.633 us/atom-step, 85.6 ns/edge-step, 2.58 M steps/day; export 42 s
+wrote t6_pc10.json

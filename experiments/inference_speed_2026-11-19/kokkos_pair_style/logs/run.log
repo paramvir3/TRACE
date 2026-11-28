@@ -1,0 +1,14 @@
+FORCES_DONE
+rep1 cs10k cpu 0.473793 apps:[] load:7.10
+rep1 cs10k kk 0.429093 apps:[] load:7.10
+rep1 water cpu 1.04965 apps:[] load:7.17
+rep1 water kk 1.03455 apps:[] load:7.16
+rep2 cs10k cpu 0.478702 apps:[] load:7.16
+rep2 cs10k kk 0.429152 apps:[] load:7.14
+rep2 water cpu 1.0498 apps:[] load:7.14
+rep2 water kk 1.03457 apps:[] load:7.13
+rep3 cs10k cpu 0.474044 apps:[] load:7.12
+rep3 cs10k kk 0.425751 apps:[] load:7.12
+rep3 water cpu 1.04762 apps:[] load:7.11
+rep3 water kk 1.03391 apps:[] load:7.10
+ALLDONE

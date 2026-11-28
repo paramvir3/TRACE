@@ -1,0 +1,13 @@
+start 2026-11-28T12:21:47 apps:[]
+cs10k exit=0 frames=11 5890568 bytes apps:[] disk_free=21G
+cs20k exit=0 frames=11 11742644 bytes apps:[] disk_free=21G
+cs41k exit=0 frames=11 23428417 bytes apps:[] disk_free=21G
+cs102k exit=0 frames=11 58410061 bytes apps:[] disk_free=21G
+cs205k exit=0 frames=3 31786980 bytes apps:[] disk_free=21G
+cs410k exit=0 frames=3 63531276 bytes apps:[] disk_free=21G
+cs819k exit=0 frames=3 126903840 bytes apps:[] disk_free=21G
+cs1638k exit=0 frames=3 253404279 bytes apps:[] disk_free=21G
+cs3277k exit=0 frames=3 506307425 bytes apps:[] disk_free=20G
+water exit=0 frames=11 6688347 bytes apps:[] disk_free=20G
+water54k exit=0 frames=11 31030444 bytes apps:[] disk_free=20G
+TRAJ_DONE 2026-11-28T12:28:55

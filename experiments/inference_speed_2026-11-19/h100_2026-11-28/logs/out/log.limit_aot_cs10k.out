@@ -1,0 +1,139 @@
+LAMMPS (30 Sep 2026 - Update 1)
+  using 2 OpenMP thread(s) per MPI task
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.045 seconds
+Replication is creating a 1x1x1 = 1 times larger system...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  10240 atoms
+  replicate CPU = 0.001 seconds
+TRACE/AOT: /root/trace-h100/pkg/cs10k.pt2 on cuda:0  r_c=6  capacity: 18432 atoms, 217088 edges
+WARNING: No fixes with time integration, atoms won't move
+For more information see https://docs.lammps.org/err0028 (src/verlet.cpp:60)
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 3.5, bins = 24 22 21
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace/aot, perpetual
+      attributes: full, newton on
+      pair build: full/bin/atomonly
+      stencil: full/bin/3d
+      bin: standard
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.001
+Per MPI rank memory allocation (min/avg/max) = 7.949 | 7.949 | 7.949 Mbytes
+   Step         PotEng         c_fsum         c_fmax    
+         0  -326446.838104438 2519.00864289446 3.29621199831506
+Loop time of 1.399e-06 on 2 procs for 0 steps with 10240 atoms
+
+71.5% CPU use with 1 MPI tasks x 2 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0          | 0          | 0          |   0.0 |  0.00
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0          | 0          | 0          |   0.0 |  0.00
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 1.399e-06  |            |       |100.00
+
+Nlocal:          10240 ave       10240 max       10240 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:           6755 ave        6755 max        6755 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:       292712 ave      292712 max      292712 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 292712
+Ave neighs/atom = 28.585156
+Neighbor list builds = 0
+Dangerous builds = 0
+WARNING: New thermo_style command, previous thermo_modify settings will be lost (src/output.cpp:1092)
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Per MPI rank memory allocation (min/avg/max) = 8.449 | 8.449 | 8.449 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0  400 -326446.8381 529.3978499 -325917.4403 6004.830959
+        30  379.0731524 -326419.1351 501.7012796 -325917.4338 6827.049019
+Loop time of 0.078958 on 2 procs for 30 steps with 10240 atoms
+
+Performance: 65.655 ns/day, 0.366 hours/ns, 379.949 timesteps/s, 3.891 Matom-step/s
+201.4% CPU use with 1 MPI tasks x 2 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.073598   | 0.073598   | 0.073598   |   0.0 | 93.21
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.0012476  | 0.0012476  | 0.0012476  |   0.0 |  1.58
+Output  | 6.8887e-05 | 6.8887e-05 | 6.8887e-05 |   0.0 |  0.09
+Modify  | 0.0028772  | 0.0028772  | 0.0028772  |   0.0 |  3.64
+Other   |            | 0.001166   |            |       |  1.48
+
+Nlocal:          10240 ave       10240 max       10240 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:           6755 ave        6755 max        6755 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:       292712 ave      292712 max      292712 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 292712
+Ave neighs/atom = 28.585156
+Neighbor list builds = 0
+Dangerous builds = 0
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Per MPI rank memory allocation (min/avg/max) = 8.449 | 8.449 | 8.449 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0  379.0731524 -326419.1351 501.7012796 -325917.4338 6827.048876
+        50  402.2797003 -326449.857 532.415021 -325917.4419 7867.147982
+       100  400.103838 -326446.9758 529.5352789 -325917.4405 6402.303802
+Loop time of 0.305679 on 2 procs for 100 steps with 10240 atoms
+
+Performance: 56.530 ns/day, 0.425 hours/ns, 327.141 timesteps/s, 3.350 Matom-step/s
+185.4% CPU use with 1 MPI tasks x 2 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.2436     | 0.2436     | 0.2436     |   0.0 | 79.69
+Neigh   | 0.044533   | 0.044533   | 0.044533   |   0.0 | 14.57
+Comm    | 0.0045196  | 0.0045196  | 0.0045196  |   0.0 |  1.48
+Output  | 0.00013804 | 0.00013804 | 0.00013804 |   0.0 |  0.05
+Modify  | 0.0092126  | 0.0092126  | 0.0092126  |   0.0 |  3.01
+Other   |            | 0.003678   |            |       |  1.20
+
+Nlocal:          10240 ave       10240 max       10240 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:           6717 ave        6717 max        6717 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:       292084 ave      292084 max      292084 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 292084
+Ave neighs/atom = 28.523828
+Neighbor list builds = 2
+Dangerous builds = 0
+Total wall time: 0:00:00

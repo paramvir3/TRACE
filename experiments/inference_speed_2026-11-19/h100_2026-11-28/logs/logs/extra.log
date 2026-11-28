@@ -1,0 +1,17 @@
+start 2026-11-28T12:00:25 cells: cs10k:aot cs10k:ts cs41k:aot apps:[]
+rep6 cs10k aot exit=0 loop=0.270629 peak_MiB=775 apps:[] load:2.45 1755 MHz, 32, 121.27 W
+rep6 cs10k ts exit=0 loop=5.58447 peak_MiB=6641 apps:[] load:2.46 1755 MHz, 34, 166.49 W
+rep6 cs41k aot exit=0 loop=0.965523 peak_MiB=1103 apps:[] load:2.42 1755 MHz, 33, 164.89 W
+rep7 cs10k aot exit=0 loop=0.26593 peak_MiB=775 apps:[] load:2.39 1755 MHz, 33, 121.43 W
+rep7 cs10k ts exit=0 loop=5.53503 peak_MiB=6641 apps:[] load:2.41 1755 MHz, 34, 157.05 W
+rep7 cs41k aot exit=0 loop=0.948694 peak_MiB=1103 apps:[] load:2.37 1755 MHz, 33, 150.66 W
+rep8 cs10k aot exit=0 loop=0.275254 peak_MiB=775 apps:[] load:2.37 1755 MHz, 32, 122.99 W
+rep8 cs10k ts exit=0 loop=5.62421 peak_MiB=6641 apps:[] load:2.56 1755 MHz, 34, 160.49 W
+rep8 cs41k aot exit=0 loop=0.962657 peak_MiB=1103 apps:[] load:2.68 1755 MHz, 33, 158.37 W
+rep9 cs10k aot exit=0 loop=0.269559 peak_MiB=775 apps:[] load:2.68 1755 MHz, 32, 122.39 W
+rep9 cs10k ts exit=0 loop=5.68209 peak_MiB=6641 apps:[] load:2.53 1755 MHz, 34, 158.08 W
+rep9 cs41k aot exit=0 loop=0.960012 peak_MiB=1103 apps:[] load:2.53 1755 MHz, 33, 165.90 W
+rep10 cs10k aot exit=0 loop=0.277024 peak_MiB=775 apps:[] load:2.80 1755 MHz, 32, 122.31 W
+rep10 cs10k ts exit=0 loop=5.54153 peak_MiB=6641 apps:[] load:2.63 1755 MHz, 33, 155.18 W
+rep10 cs41k aot exit=0 loop=0.956924 peak_MiB=1103 apps:[] load:2.63 1755 MHz, 33, 157.77 W
+EXTRA_DONE 2026-11-28T12:02:00

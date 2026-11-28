@@ -1,0 +1,248 @@
+{
+ "label": "t3spl",
+ "gpu": "NVIDIA GeForce RTX 5060 Ti",
+ "torch": "2.11.0+cu128",
+ "cuda": "12.8",
+ "host": "phy-tcm-pc10",
+ "checkpoint": "training/h100_run/model_h100.pt",
+ "species": [
+  55,
+  82,
+  53
+ ],
+ "fold_attention": true,
+ "share_radial_basis": true,
+ "local_rows": true,
+ "spline_knots": 1024,
+ "dense_node_maps": false,
+ "runs": [
+  {
+   "input": "inputs/cspbi3_640.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.CPI",
+   "replicate": [
+    1,
+    1,
+    1
+   ],
+   "n_local": 640,
+   "n_ghost": 888,
+   "n_edges": 12288,
+   "edges_per_atom": 19.2,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 1536,
+   "max_edges": 12288,
+   "local_rows": 640,
+   "eager": {
+    "median_ms": 36.988895416259766,
+    "min_ms": 36.565696716308594,
+    "p90_ms": 37.680320739746094,
+    "calls": 54,
+    "peak_GiB": 0.08107757568359375,
+    "us_per_atom_step": 57.795149087905884,
+    "ns_per_edge_step": 3010.164014995098,
+    "Mt_per_day": 2.3358361753625076
+   },
+   "energy_eV": -20436.5703125,
+   "export_s": 44.54675209597917,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0,
+     "max_ref": 20436.5703125,
+     "rel": 0.0
+    },
+    "forces": {
+     "max_abs": 7.972121238708496e-07,
+     "max_ref": 0.356912761926651,
+     "rel": 2.2336330019902296e-06
+    },
+    "virial": {
+     "max_abs": 5.340576171875e-05,
+     "max_ref": 63.58696365356445,
+     "rel": 8.398853892397844e-07
+    }
+   },
+   "aot": {
+    "median_ms": 2.2326879501342773,
+    "min_ms": 2.214848041534424,
+    "p90_ms": 2.2625598907470703,
+    "calls": 1322,
+    "peak_GiB": 0.049364566802978516,
+    "us_per_atom_step": 3.4885749220848083,
+    "ns_per_edge_step": 181.69661052525043,
+    "Mt_per_day": 38.697749945219066
+   }
+  },
+  {
+   "input": "inputs/cspbi3_5120.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.CPI",
+   "replicate": [
+    2,
+    2,
+    2
+   ],
+   "n_local": 5120,
+   "n_ghost": 3244,
+   "n_edges": 98304,
+   "edges_per_atom": 19.2,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 8384,
+   "max_edges": 98304,
+   "local_rows": 5120,
+   "eager": {
+    "median_ms": 35.518192291259766,
+    "min_ms": 35.29609680175781,
+    "p90_ms": 36.237953186035156,
+    "calls": 56,
+    "peak_GiB": 0.4837002754211426,
+    "us_per_atom_step": 6.937146931886673,
+    "ns_per_edge_step": 361.3097360357642,
+    "Mt_per_day": 2.4325562317894516
+   },
+   "energy_eV": -163492.5625,
+   "export_s": 37.17652933599311,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0,
+     "max_ref": 163492.5625,
+     "rel": 0.0
+    },
+    "forces": {
+     "max_abs": 1.3485550880432129e-06,
+     "max_ref": 0.3569135367870331,
+     "rel": 3.7783803331838403e-06
+    },
+    "virial": {
+     "max_abs": 0.0003662109375,
+     "max_ref": 508.69378662109375,
+     "rel": 7.199044830731858e-07
+    }
+   },
+   "aot": {
+    "median_ms": 8.054399967193604,
+    "min_ms": 8.028575897216797,
+    "p90_ms": 8.061056137084961,
+    "calls": 372,
+    "peak_GiB": 0.19723176956176758,
+    "us_per_atom_step": 1.5731249935925007,
+    "ns_per_edge_step": 81.93359341627608,
+    "Mt_per_day": 10.72705606276272
+   }
+  },
+  {
+   "input": "inputs/cspbi3_10240.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.NVT",
+   "replicate": [
+    1,
+    1,
+    1
+   ],
+   "n_local": 10240,
+   "n_ghost": 5057,
+   "n_edges": 195310,
+   "edges_per_atom": 19.0732421875,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 15360,
+   "max_edges": 195584,
+   "local_rows": 10240,
+   "eager": {
+    "median_ms": 38.375871658325195,
+    "min_ms": 37.39481735229492,
+    "p90_ms": 38.75347137451172,
+    "calls": 52,
+    "peak_GiB": 0.915687084197998,
+    "us_per_atom_step": 3.74764371663332,
+    "ns_per_edge_step": 196.48697792394242,
+    "Mt_per_day": 2.251414658909944
+   },
+   "energy_eV": -326446.84375,
+   "export_s": 26.310835099982796,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0,
+     "max_ref": 326446.84375,
+     "rel": 0.0
+    },
+    "forces": {
+     "max_abs": 2.1457672119140625e-06,
+     "max_ref": 1.6785738468170166,
+     "rel": 1.2783275612109398e-06
+    },
+    "virial": {
+     "max_abs": 0.0008544921875,
+     "max_ref": 1575.32470703125,
+     "rel": 5.424228945855346e-07
+    }
+   },
+   "aot": {
+    "median_ms": 15.376352310180664,
+    "min_ms": 15.358240127563477,
+    "p90_ms": 15.409088134765625,
+    "calls": 195,
+    "peak_GiB": 0.35397911071777344,
+    "us_per_atom_step": 1.5015969052910805,
+    "ns_per_edge_step": 78.72793154564879,
+    "Mt_per_day": 5.619017973644807
+   }
+  },
+  {
+   "input": "inputs/cspbi3_20480.pt",
+   "data": "../TRACE/tests/run_lammps/test_lammps_cspbi3_mpi/data.NVT",
+   "replicate": [
+    2,
+    1,
+    1
+   ],
+   "n_local": 20480,
+   "n_ghost": 8423,
+   "n_edges": 390620,
+   "edges_per_atom": 19.0732421875,
+   "r_cut": 6.0,
+   "skin": 1.0,
+   "max_atoms": 28928,
+   "max_edges": 391168,
+   "local_rows": 20480,
+   "eager": {
+    "median_ms": 61.48716735839844,
+    "min_ms": 61.43904113769531,
+    "p90_ms": 61.536033630371094,
+    "calls": 33,
+    "peak_GiB": 1.7955808639526367,
+    "us_per_atom_step": 3.0023030936717987,
+    "ns_per_edge_step": 157.4091632747899,
+    "Mt_per_day": 1.405171252993146
+   },
+   "energy_eV": -652893.6875,
+   "export_s": 30.017734777997248,
+   "verify": {
+    "energy": {
+     "max_abs": 0.0,
+     "max_ref": 652893.6875,
+     "rel": 0.0
+    },
+    "forces": {
+     "max_abs": 2.384185791015625e-06,
+     "max_ref": 1.6785736083984375,
+     "rel": 1.42036415864445e-06
+    },
+    "virial": {
+     "max_abs": 0.002197265625,
+     "max_ref": 3150.649658203125,
+     "rel": 6.974008104262351e-07
+    }
+   },
+   "aot": {
+    "median_ms": 30.31439971923828,
+    "min_ms": 30.290016174316406,
+    "p90_ms": 30.335039138793945,
+    "calls": 99,
+    "peak_GiB": 0.6755108833312988,
+    "us_per_atom_step": 1.4801952987909317,
+    "ns_per_edge_step": 77.60585663621494,
+    "Mt_per_day": 2.8501306573841996
+   }
+  }
+ ]
+}

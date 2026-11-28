@@ -1,0 +1,29 @@
+== D_dense cs gpu-apps-before: 
+== D_dense cs gpu-apps-after: 
+ab38_D_dense_cs.json 10240 aot 8.19 ms F 3.6e-07 V 5.4e-07
+ab38_D_dense_cs.json 20480 aot 16.80 ms F 3.2e-07 V 3.5e-07
+== D_dense w gpu-apps-before: 
+== D_dense w gpu-apps-after: 
+ab38_D_dense_w.json 11664 aot 21.44 ms F 7.0e-07 V 1.5e-07
+== A_gencg cs gpu-apps-before: 
+== A_gencg cs gpu-apps-after: 
+ab38_A_gencg_cs.json 10240 aot 4.89 ms F 2.8e-07 V 3.9e-07
+ab38_A_gencg_cs.json 20480 aot 9.93 ms F 3.2e-07 V 3.9e-07
+== A_gencg w gpu-apps-before: 
+== A_gencg w gpu-apps-after: 
+ab38_A_gencg_w.json 11664 aot 17.37 ms F 7.0e-07 V 2.2e-07
+== B_strain cs gpu-apps-before: 
+== B_strain cs gpu-apps-after: 
+ab38_B_strain_cs.json 10240 aot 4.44 ms F 2.8e-07 V 7.7e-08
+ab38_B_strain_cs.json 20480 aot 9.07 ms F 2.8e-07 V 7.7e-08
+== B_strain w gpu-apps-before: 
+== B_strain w gpu-apps-after: 
+ab38_B_strain_w.json 11664 aot 15.19 ms F 7.0e-07 V 1.2e-09
+== C_all cs gpu-apps-before: 
+== C_all cs gpu-apps-after: 
+ab38_C_all_cs.json 10240 aot 5.06 ms F 2.8e-07 V 7.7e-08
+ab38_C_all_cs.json 20480 aot 10.31 ms F 2.5e-07 V 7.7e-08
+== C_all w gpu-apps-before: 
+== C_all w gpu-apps-after: 
+ab38_C_all_w.json 11664 aot 17.05 ms F 5.3e-07 V 7.5e-08
+ALLDONE

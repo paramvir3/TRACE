@@ -1,0 +1,17 @@
+units metal
+atom_style atomic
+atom_modify map yes
+newton on
+boundary p p p
+read_data cpi.data
+pair_style transformers_ace/aot
+pair_coeff * * /root/trace-h100/pkg/r50_cs.pt2 Cs Pb I
+neighbor 1.0 bin
+neigh_modify every 1 delay 0 check yes
+fix sg all sgcmc 5 0.03 1.0e9 0.0 0.0 randseed 2027
+thermo_style custom step pe f_sg[1] f_sg[2]
+thermo 1
+run 5
+thermo_style custom step pe
+unfix sg
+write_data final.data

@@ -1,0 +1,18 @@
+== kk_s52_g2
+  frame0_12at: |dE| 8.71e-08 eV/atom  max |dF| 3.77e-06 eV/A (max |F| 1.92)  pressure 1.04e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame1_3at: |dE| 1.28e-07 eV/atom  max |dF| 1.25e-06 eV/A (max |F| 4.82)  pressure 7.22e-08 rel (opposite sign would give 2.0e+00)  PASS
+ALL PASS
+== kk_s52_g2
+  frame55_768at: |dE| 6.61e-08 eV/atom  max |dF| 4.53e-06 eV/A (max |F| 2.62)  pressure 6.56e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame150_768at: |dE| 3.89e-08 eV/atom  max |dF| 7.12e-06 eV/A (max |F| 5.25)  pressure 6.47e-07 rel (opposite sign would give 2.0e+00)  PASS
+  frame393_768at: |dE| 5.42e-08 eV/atom  max |dF| 7.03e-06 eV/A (max |F| 6.07)  pressure 5.45e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame345_1536at: |dE| 5.89e-08 eV/atom  max |dF| 6.08e-06 eV/A (max |F| 4.28)  pressure 5.00e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame266_12at: |dE| 7.04e-08 eV/atom  max |dF| 4.07e-06 eV/A (max |F| 1.92)  pressure 1.21e-06 rel (opposite sign would give 2.0e+00)  PASS
+  frame207_3at: |dE| 1.28e-07 eV/atom  max |dF| 1.25e-06 eV/A (max |F| 4.82)  pressure 9.20e-08 rel (opposite sign would give 2.0e+00)  PASS
+ALL PASS
+== kk_s52_g2
+  data: |dE| 1.02e-06 eV/atom  max |dF| 7.92e-07 eV/A (max |F| 0.12)  pressure 5.70e-06 rel (opposite sign would give 2.0e+00)  PASS
+ALL PASS
+== kk_s52_g2
+  data: |dE| 9.61e-07 eV/atom  max |dF| 1.34e-06 eV/A (max |F| 2.08)  pressure 1.31e-06 rel (opposite sign would give 2.0e+00)  PASS
+ALL PASS

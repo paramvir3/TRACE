@@ -1,0 +1,36 @@
+LAMMPS (30 Sep 2026 - Update 1)
+KOKKOS mode with Kokkos version 5.2.1 is enabled
+  using double precision
+  using view layout = legacy
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:334)
+WARNING: Turning off GPU-aware MPI since it is not detected, use '-pk kokkos gpu/aware on' to override (src/KOKKOS/kokkos.cpp:427)
+  using 1 OpenMP thread(s) per MPI task
+package kokkos
+package kokkos newton on neigh half
+# Head-to-head, liquid water 3x3x3 replica of water.lammps-data (11,664 atoms), frozen positions: force evaluation only.
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          on
+boundary        p p p
+read_data       /home/bp443/pa483/symmetrix-h2h/water.lammps-data
+Reading data file ...
+  orthogonal box = (0 0 0) to (16.043394 16.140627 16.043394)
+  1 by 2 by 1 MPI processor grid
+  reading atoms ...
+  432 atoms
+  read_data CPU = 0.010 seconds
+replicate       5 5 5
+Replication is creating a 5x5x5 = 125 times larger system...
+  orthogonal box = (0 0 0) to (80.216972 80.703135 80.216972)
+  1 by 2 by 1 MPI processor grid
+  54000 atoms
+  replicate CPU = 0.007 seconds
+balance         1.0 x ${cut}
+balance         1.0 x 0.5016
+Balancing ...
+ERROR: Unknown (fix) balance keyword 0.5016 (src/balance.cpp:476)
+Last input line: balance 1.0 x ${cut}
+--> parsed line: balance 1.0 x 0.5016 
+                               ^^^^^^

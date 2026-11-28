@@ -1,0 +1,29 @@
+Loading Transformers-ACE from training/h100_run/model_h100.pt on cuda...
+
+=== cspbi3_640.pt: 640 local, 888 ghost, 12288 edges (capacity 1536 rows, 12288 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+/home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:322: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+  warnings.warn(
+W1119 06:17:25.501000 2589624 torch/_inductor/utils.py:1731] Not enough SMs to use max_autotune_gemm mode
+  verify energy  max |delta| 0.000e+00 (max |ref| 2.044e+04, relative 0.00e+00)
+  verify forces  max |delta| 1.192e-06 (max |ref| 3.569e-01, relative 3.34e-06)
+  verify virial  max |delta| 8.011e-05 (max |ref| 6.359e+01, relative 1.26e-06)
+  eager 52.12 ms | AOT 6.86 ms/step = 10.715 us/atom-step, 558.1 ns/edge-step, 12.60 M steps/day; export 43 s
+
+=== cspbi3_10240.pt: 10240 local, 5057 ghost, 195310 edges (capacity 15360 rows, 195584 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+  verify energy  max |delta| 0.000e+00 (max |ref| 3.264e+05, relative 0.00e+00)
+  verify forces  max |delta| 2.205e-06 (max |ref| 1.679e+00, relative 1.31e-06)
+  verify virial  max |delta| 8.545e-04 (max |ref| 1.575e+03, relative 5.42e-07)
+  eager 156.40 ms | AOT 76.68 ms/step = 7.488 us/atom-step, 392.6 ns/edge-step, 1.13 M steps/day; export 36 s
+
+=== cspbi3_20480.pt: 20480 local, 8423 ghost, 390620 edges (capacity 28928 rows, 391168 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+  verify energy  max |delta| 6.250e-02 (max |ref| 6.529e+05, relative 9.57e-08)
+  verify forces  max |delta| 2.384e-06 (max |ref| 1.679e+00, relative 1.42e-06)
+  verify virial  max |delta| 2.197e-03 (max |ref| 3.151e+03, relative 6.97e-07)
+  eager 314.97 ms | AOT 150.50 ms/step = 7.348 us/atom-step, 385.3 ns/edge-step, 0.57 M steps/day; export 52 s
+wrote baseline_pc10_large.json

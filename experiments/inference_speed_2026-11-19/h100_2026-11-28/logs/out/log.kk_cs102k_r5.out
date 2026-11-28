@@ -1,0 +1,123 @@
+Kokkos::OpenMP::initialize WARNING: OMP_PROC_BIND environment variable not set
+  In general, for best performance with OpenMP 4.0 or better set OMP_PROC_BIND=spread and OMP_PLACES=threads
+  For best performance with OpenMP 3.1 set OMP_PROC_BIND=true
+  For unit testing set OMP_PROC_BIND=false
+
+MPI detected: For OpenMP binding to work as intended, MPI ranks must be bound to exclusive CPU sets.
+
+LAMMPS (30 Sep 2026 - Update 1)
+KOKKOS mode with Kokkos version 5.2.1 is enabled
+  using double precision
+  using view layout = legacy
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:334)
+  using 1 OpenMP thread(s) per MPI task
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.048 seconds
+Replication is creating a 5x2x1 = 10 times larger system...
+  triclinic box = (0 0 0) to (417.368 153.296 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  102400 atoms
+  replicate CPU = 0.011 seconds
+TRACE/AOT: /root/trace-h100/pkg/cs102k.pt2 on cuda:0  r_c=6  capacity: 152576 atoms, 2150400 edges
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Your simulation uses code contributions which should be cited:
+- KOKKOS package: https://doi.org/10.1145/3731599.3767498
+The log file lists these citations in BibTeX format.
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 7, bins = 60 22 11
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace/aot/kk, perpetual
+      attributes: full, newton on, kokkos_device
+      pair build: full/bin/kk/device
+      stencil: full/bin/3d
+      bin: kk/device
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Per MPI rank memory allocation (min/avg/max) = 24.04 | 24.04 | 24.04 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0  400 -3264468.381 5294.443835 -3259173.937 6004.940306
+        30  397.55268 -3264435.993 5262.05084 -3259173.942 6696.747631
+Loop time of 0.486689 on 1 procs for 30 steps with 102400 atoms
+
+Performance: 10.652 ns/day, 2.253 hours/ns, 61.641 timesteps/s, 6.312 Matom-step/s
+99.9% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.48225    | 0.48225    | 0.48225    |   0.0 | 99.09
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.00082991 | 0.00082991 | 0.00082991 |   0.0 |  0.17
+Output  | 0.00050825 | 0.00050825 | 0.00050825 |   0.0 |  0.10
+Modify  | 0.0012287  | 0.0012287  | 0.0012287  |   0.0 |  0.25
+Other   |            | 0.001871   |            |       |  0.38
+
+Nlocal:         102400 ave      102400 max      102400 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:          36063 ave       36063 max       36063 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:  2.92712e+06 ave 2.92712e+06 max 2.92712e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 2927120
+Ave neighs/atom = 28.585156
+Neighbor list builds = 0
+Dangerous builds = 0
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Per MPI rank memory allocation (min/avg/max) = 24.03 | 24.03 | 24.03 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0  397.55268 -3264435.993 5262.05084 -3259173.942 6696.747631
+        50  401.9669979 -3264494.433 5320.479235 -3259173.954 7892.90978
+       100  405.3123071 -3264538.705 5364.758114 -3259173.947 6400.871697
+Loop time of 1.62212 on 1 procs for 100 steps with 102400 atoms
+
+Performance: 10.653 ns/day, 2.253 hours/ns, 61.648 timesteps/s, 6.313 Matom-step/s
+100.1% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 1.6085     | 1.6085     | 1.6085     |   0.0 | 99.16
+Neigh   | 0.0010228  | 0.0010228  | 0.0010228  |   0.0 |  0.06
+Comm    | 0.0057597  | 0.0057597  | 0.0057597  |   0.0 |  0.36
+Output  | 0.0010449  | 0.0010449  | 0.0010449  |   0.0 |  0.06
+Modify  | 0.00039395 | 0.00039395 | 0.00039395 |   0.0 |  0.02
+Other   |            | 0.005398   |            |       |  0.33
+
+Nlocal:         102400 ave      102400 max      102400 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:          35889 ave       35889 max       35889 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:  2.92272e+06 ave 2.92272e+06 max 2.92272e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 2922720
+Ave neighs/atom = 28.542188
+Neighbor list builds = 3
+Dangerous builds = 0
+Total wall time: 0:00:02

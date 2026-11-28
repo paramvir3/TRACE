@@ -1,0 +1,140 @@
+LAMMPS (30 Sep 2026 - Update 1)
+KOKKOS mode with Kokkos version 5.2.1 is enabled
+  using double precision
+  using view layout = legacy
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:334)
+WARNING: Turning off GPU-aware MPI since it is not detected, use '-pk kokkos gpu/aware on' to override (src/KOKKOS/kokkos.cpp:427)
+  using 1 OpenMP thread(s) per MPI task
+package kokkos
+package kokkos newton on neigh half comm host
+# Head-to-head, liquid water 3x3x3 replica of water.lammps-data (11,664 atoms), frozen positions: force evaluation only.
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          on
+boundary        p p p
+read_data       /home/bp443/pa483/symmetrix-h2h/water.lammps-data
+Reading data file ...
+  orthogonal box = (0 0 0) to (16.043394 16.140627 16.043394)
+  1 by 2 by 1 MPI processor grid
+  reading atoms ...
+  432 atoms
+  read_data CPU = 0.010 seconds
+replicate       5 5 5
+Replication is creating a 5x5x5 = 125 times larger system...
+  orthogonal box = (0 0 0) to (80.216972 80.703135 80.216972)
+  1 by 2 by 1 MPI processor grid
+  54000 atoms
+  replicate CPU = 0.007 seconds
+pair_style      ${ps}
+pair_style      transformers_ace/aot
+pair_coeff      * * ${model} H O
+pair_coeff      * * /home/bp443/pa483/tmp/t50/r50_wat.pt2 H O
+neighbor        1.0 bin
+neigh_modify    delay 5 every 1
+thermo          50
+thermo_style    custom step pe press
+run             30
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Your simulation uses code contributions which should be cited:
+
+- KOKKOS package: https://doi.org/10.1145/3731599.3767498
+
+@inproceedings{Johansson25,
+ author = {A. Johansson and E. Weinberg and C. Trott and M. McCarthy and S. Moore},
+ title = {{LAMMPS-KOKKOS}: {P}erformance Portable Molecular Dynamics Across Exascale Architectures},
+ year = 2025,
+ booktitle = {Proceedings of the SC '25 Workshops of the International Conference for High Performance Computing,
+  Networking, Storage and Analysis},
+ pages = {1217--1232},
+}
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+WARNING: No fixes with time integration, atoms won't move
+For more information see https://docs.lammps.org/err0028 (src/verlet.cpp:60)
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 7, bins = 12 12 12
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace/aot/kk, perpetual
+      attributes: full, newton on, kokkos_device
+      pair build: full/bin/kk/device
+      stencil: full/bin/3d
+      bin: kk/device
+Per MPI rank memory allocation (min/avg/max) = 9.111 | 9.181 | 9.251 Mbytes
+   Step         PotEng         Press     
+         0  -7669.2177     -4818.1978    
+        30  -7669.2177     -4818.1978    
+Loop time of 0.842267 on 2 procs for 30 steps with 54000 atoms
+
+Performance: 3.077 ns/day, 7.799 hours/ns, 35.618 timesteps/s, 1.923 Matom-step/s
+88.2% CPU use with 2 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.65801    | 0.66325    | 0.66848    |   0.6 | 78.75
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.17052    | 0.17231    | 0.1741     |   0.4 | 20.46
+Output  | 0.00067023 | 0.00078606 | 0.0009019  |   0.0 |  0.09
+Modify  | 6.99e-06   | 1.2283e-05 | 1.7576e-05 |   0.0 |  0.00
+Other   |            | 0.005914   |            |       |  0.70
+
+Nlocal:          27000 ave       27025 max       26975 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Nghost:          23063 ave       23452 max       22674 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Neighs:              0 ave           0 max           0 min
+Histogram: 2 0 0 0 0 0 0 0 0 0
+FullNghs:   4.0125e+06 ave 4.03222e+06 max 3.99278e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+
+Total # of neighbors = 8025000
+Ave neighs/atom = 148.61111
+Neighbor list builds = 0
+Dangerous builds = 0
+reset_timestep  0
+run             100
+WARNING: No fixes with time integration, atoms won't move
+For more information see https://docs.lammps.org/err0028 (src/verlet.cpp:60)
+Per MPI rank memory allocation (min/avg/max) = 9.111 | 9.181 | 9.251 Mbytes
+   Step         PotEng         Press     
+         0  -7669.2177     -4818.198     
+        50  -7669.2177     -4818.1979    
+       100  -7669.2177     -4818.1977    
+Loop time of 2.80637 on 2 procs for 100 steps with 54000 atoms
+
+Performance: 3.079 ns/day, 7.795 hours/ns, 35.633 timesteps/s, 1.924 Matom-step/s
+88.9% CPU use with 2 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 2.1966     | 2.2169     | 2.2373     |   1.4 | 79.00
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.55764    | 0.56878    | 0.57992    |   1.5 | 20.27
+Output  | 0.0014079  | 0.0014632  | 0.0015185  |   0.1 |  0.05
+Modify  | 2.5325e-05 | 3.957e-05  | 5.3814e-05 |   0.0 |  0.00
+Other   |            | 0.01916    |            |       |  0.68
+
+Nlocal:          27000 ave       27025 max       26975 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Nghost:          23063 ave       23452 max       22674 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Neighs:              0 ave           0 max           0 min
+Histogram: 2 0 0 0 0 0 0 0 0 0
+FullNghs:   4.0125e+06 ave 4.03222e+06 max 3.99278e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+
+Total # of neighbors = 8025000
+Ave neighs/atom = 148.61111
+Neighbor list builds = 0
+Dangerous builds = 0
+Total wall time: 0:00:05

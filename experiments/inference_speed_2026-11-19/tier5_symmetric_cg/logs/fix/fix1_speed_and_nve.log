@@ -1,0 +1,40 @@
+rep1 cs10k kk old 0.39364 apps:[] load:0.70
+rep1 cs10k kk new 0.404333 apps:[] load:0.70
+rep1 cs10k cpu old 0.441245 apps:[] load:0.72
+rep1 cs10k cpu new 0.453584 apps:[] load:0.74
+rep1 cs20k kk old 0.763872 apps:[] load:0.76
+rep1 cs20k kk new 0.77914 apps:[] load:0.76
+rep1 cs20k cpu old 0.874005 apps:[] load:0.78
+rep1 cs20k cpu new 0.893384 apps:[] load:0.88
+rep1 water kk old 0.998303 apps:[] load:0.89
+rep1 water kk new 1.0454 apps:[] load:0.90
+rep1 water cpu old 1.01353 apps:[] load:0.90
+rep1 water cpu new 1.07199 apps:[] load:0.91
+rep2 cs10k kk old 0.404063 apps:[] load:0.92
+rep2 cs10k kk new 0.404236 apps:[] load:0.92
+rep2 cs10k cpu old 0.440019 apps:[] load:0.92
+rep2 cs10k cpu new 0.451398 apps:[] load:1.01
+rep2 cs20k kk old 0.763518 apps:[] load:1.01
+rep2 cs20k kk new 0.777476 apps:[] load:1.09
+rep2 cs20k cpu old 0.87688 apps:[] load:1.08
+rep2 cs20k cpu new 0.895223 apps:[] load:1.07
+rep2 water kk old 0.99989 apps:[] load:1.07
+rep2 water kk new 1.04574 apps:[] load:1.23
+rep2 water cpu old 1.01361 apps:[] load:1.37
+rep2 water cpu new 1.07066 apps:[] load:1.42
+rep3 cs10k kk old 0.393932 apps:[] load:1.42
+rep3 cs10k kk new 0.404642 apps:[] load:1.71
+rep3 cs10k cpu old 0.439962 apps:[] load:1.71
+rep3 cs10k cpu new 0.452685 apps:[] load:1.65
+rep3 cs20k kk old 0.764366 apps:[] load:1.60
+rep3 cs20k kk new 0.777772 apps:[] load:1.63
+rep3 cs20k cpu old 0.874505 apps:[] load:1.66
+rep3 cs20k cpu new 0.893174 apps:[] load:1.66
+rep3 water kk old 0.999312 apps:[] load:1.61
+rep3 water kk new 1.04406 apps:[] load:1.72
+rep3 water cpu old 1.01411 apps:[] load:1.74
+rep3 water cpu new 1.07432 apps:[] load:1.74
+nve exit=0 Loop time of 216.822 on 1 procs for 20000 steps with 11664 a dangerous0=1 apps:[]
+ALLDONE
+
+[exited with code 0]

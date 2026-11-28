@@ -1,0 +1,16 @@
+run                drift meV/at/ns      SE  fluct meV/at      g   <T> K t_end ps  C1
+trace_kk 2.0 fs            -0.0000  0.0004       0.00011    1.2   404.0     50.0  ok
+trace_kk 1.0 fs            -0.0001  0.0002       0.00003    4.5   404.0     50.0  ok
+trace_cpu 2.0 fs            0.0001  0.0004       0.00011    1.1   403.7     50.0  ok
+sym32 2.0 fs               -0.0004  0.0002       0.00006    1.0   383.2     50.0  ok
+sym32 1.0 fs               -0.0000  0.0001       0.00002    1.1   383.2     50.0  ok
+symmix 2.0 fs              -0.0003  0.0002       0.00006    1.0   383.2     50.0  ok
+symmix 1.0 fs               0.0000  0.0001       0.00002    1.3   383.2     50.0  ok
+
+PASS  C1 stability
+PASS  C2 |drift TRACE| <= |drift Sym32| + 2SE (2 fs)
+PASS  C3 fluct(2 fs)/fluct(1 fs) = 3.79 in [2, 8]
+PASS  C4 |drift(1 fs)| <= |drift(2 fs)| + 2SE
+PASS  C5 |drift Kokkos - drift CPU| <= 2SE (2 fs)
+(reference) sym32: fluct ratio 3.97
+(reference) symmix: fluct ratio 3.84

@@ -1,0 +1,11 @@
+units metal
+atom_style atomic
+atom_modify map yes
+newton on
+boundary p p p
+read_data final.data
+pair_style transformers_ace/aot
+pair_coeff * * /root/trace-h100/pkg/r50_cs.pt2 Cs Pb I
+thermo_style custom step pe
+thermo_modify format float %.15g
+run 0

@@ -1,0 +1,17 @@
+Loading Transformers-ACE from training/h100_run/model_h100.pt on cpu...
+fwd ieee   BN= 16 warps=2    0.377 ms  regs 255  spills 208
+fwd ieee   BN= 16 warps=4    0.280 ms  regs 255  spills 20
+fwd ieee   BN= 32 warps=2    0.717 ms  regs 255  spills 496
+fwd ieee   BN= 32 warps=4    0.378 ms  regs 255  spills 212
+fwd ieee   BN= 64 warps=2    4.885 ms  regs  40  spills 6600
+fwd ieee   BN= 64 warps=4    0.723 ms  regs 255  spills 526
+ga  ieee   BN= 16 warps=2    0.381 ms  regs 255  spills 242
+ga  ieee   BN= 16 warps=4    0.282 ms  regs 255  spills 12
+ga  ieee   BN= 32 warps=2    0.727 ms  regs 255  spills 650
+ga  ieee   BN= 32 warps=4    0.441 ms  regs 255  spills 310
+ga  ieee   BN= 64 warps=2    4.961 ms  regs  40  spills 6340
+ga  ieee   BN= 64 warps=4    0.796 ms  regs 255  spills 730
+gb  ieee   BN= 16 warps=2    0.203 ms  regs 255  spills 208
+gb  ieee   BN= 16 warps=4    0.280 ms  regs 255  spills 20
+gb  ieee   BN= 32 warps=2    0.717 ms  regs 255  spills 496
+gb  ieee   BN= 32 warps=4    0.252 ms  regs 255  spills 212

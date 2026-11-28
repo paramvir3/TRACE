@@ -1,0 +1,142 @@
+LAMMPS (30 Sep 2026 - Update 1)
+KOKKOS mode with Kokkos version 5.2.1 is enabled
+  using double precision
+  using view layout = legacy
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:334)
+WARNING: Turning off GPU-aware MPI since it is not detected, use '-pk kokkos gpu/aware on' to override (src/KOKKOS/kokkos.cpp:427)
+  using 1 OpenMP thread(s) per MPI task
+package kokkos
+package kokkos newton on neigh half
+# Communication-only control (2026-11-25): the same box, decomposition and 7 A ghost shell as the TRACE runs, with a
+# pair style that computes nothing (lj/cut/kk, epsilon 0, cutoff 6 A, skin 1 A). Frozen positions: per-step forward
+# (positions) and reverse (forces) halo exchange only. -var data / rep / types_masses set by the caller.
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          on
+boundary        p p p
+read_data       ${data}
+read_data       /home/bp443/pa483/symmetrix-h2h/water.lammps-data
+Reading data file ...
+  orthogonal box = (0 0 0) to (16.043394 16.140627 16.043394)
+  1 by 2 by 1 MPI processor grid
+  reading atoms ...
+  432 atoms
+  read_data CPU = 0.012 seconds
+replicate       ${rx} ${ry} ${rz}
+replicate       5 ${ry} ${rz}
+replicate       5 5 ${rz}
+replicate       5 5 5
+Replication is creating a 5x5x5 = 125 times larger system...
+  orthogonal box = (0 0 0) to (80.216972 80.703135 80.216972)
+  1 by 2 by 1 MPI processor grid
+  54000 atoms
+  replicate CPU = 0.008 seconds
+pair_style      lj/cut 6.0
+pair_coeff      * * 0.0 1.0
+neighbor        1.0 bin
+neigh_modify    delay 5 every 1
+thermo          50
+thermo_style    custom step pe press
+run             30
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Your simulation uses code contributions which should be cited:
+
+- KOKKOS package: https://doi.org/10.1145/3731599.3767498
+
+@inproceedings{Johansson25,
+ author = {A. Johansson and E. Weinberg and C. Trott and M. McCarthy and S. Moore},
+ title = {{LAMMPS-KOKKOS}: {P}erformance Portable Molecular Dynamics Across Exascale Architectures},
+ year = 2025,
+ booktitle = {Proceedings of the SC '25 Workshops of the International Conference for High Performance Computing,
+  Networking, Storage and Analysis},
+ pages = {1217--1232},
+}
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+WARNING: No fixes with time integration, atoms won't move
+For more information see https://docs.lammps.org/err0028 (src/verlet.cpp:60)
+Generated 0 of 1 mixed pair_coeff terms from geometric mixing rule
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 7, bins = 12 12 12
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair lj/cut/kk, perpetual
+      attributes: half, newton on, kokkos_device
+      pair build: half/bin/newton/kk/device
+      stencil: half/bin/3d
+      bin: kk/device
+Per MPI rank memory allocation (min/avg/max) = 9.111 | 9.181 | 9.251 Mbytes
+   Step         PotEng         Press     
+         0   0              0            
+        30   0              0            
+Loop time of 0.189424 on 2 procs for 30 steps with 54000 atoms
+
+Performance: 13.684 ns/day, 1.754 hours/ns, 158.375 timesteps/s, 8.552 Matom-step/s
+51.6% CPU use with 2 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.0052689  | 0.0067493  | 0.0082297  |   1.8 |  3.56
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.17656    | 0.17687    | 0.17717    |   0.1 | 93.37
+Output  | 0.00070743 | 0.00075866 | 0.0008099  |   0.0 |  0.40
+Modify  | 7.121e-06  | 7.9635e-06 | 8.806e-06  |   0.0 |  0.00
+Other   |            | 0.005042   |            |       |  2.66
+
+Nlocal:          27000 ave       27025 max       26975 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Nghost:          23063 ave       23452 max       22674 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Neighs:    2.00625e+06 ave 2.02999e+06 max 1.98251e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+
+Total # of neighbors = 4012500
+Ave neighs/atom = 74.305556
+Neighbor list builds = 0
+Dangerous builds = 0
+reset_timestep  0
+run             100
+WARNING: No fixes with time integration, atoms won't move
+For more information see https://docs.lammps.org/err0028 (src/verlet.cpp:60)
+Generated 0 of 1 mixed pair_coeff terms from geometric mixing rule
+Per MPI rank memory allocation (min/avg/max) = 9.111 | 9.181 | 9.251 Mbytes
+   Step         PotEng         Press     
+         0   0              0            
+        50   0              0            
+       100   0              0            
+Loop time of 0.623709 on 2 procs for 100 steps with 54000 atoms
+
+Performance: 13.853 ns/day, 1.733 hours/ns, 160.331 timesteps/s, 8.658 Matom-step/s
+49.5% CPU use with 2 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.016453   | 0.021505   | 0.026558   |   3.4 |  3.45
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.57992    | 0.58351    | 0.5871     |   0.5 | 93.56
+Output  | 0.0016158  | 0.0017555  | 0.0018951  |   0.3 |  0.28
+Modify  | 1.9729e-05 | 2.2241e-05 | 2.4753e-05 |   0.0 |  0.00
+Other   |            | 0.01691    |            |       |  2.71
+
+Nlocal:          27000 ave       27025 max       26975 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Nghost:          23063 ave       23452 max       22674 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+Neighs:    2.00625e+06 ave 2.02999e+06 max 1.98251e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 1
+
+Total # of neighbors = 4012500
+Ave neighs/atom = 74.305556
+Neighbor list builds = 0
+Dangerous builds = 0
+Total wall time: 0:00:01

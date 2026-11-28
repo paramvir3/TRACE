@@ -1,0 +1,19 @@
+# NVE, longer runs and other seeds on 2 GPUs (2026-11-27). -var data rx ry rz nw types ps model T seed dt n th
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          ${nw}
+boundary        p p p
+read_data       ${data}
+replicate       ${rx} ${ry} ${rz}
+pair_style      ${ps}
+pair_coeff      * * ${model} ${types}
+neighbor        1.0 bin
+neigh_modify    delay 0 every 1 check yes
+velocity        all create ${T} ${seed} dist gaussian mom yes rot yes
+fix             1 all nve
+timestep        ${dt}
+thermo          ${th}
+thermo_style    custom step time temp pe ke etotal press
+thermo_modify   format float %.12g norm no
+run             ${n}

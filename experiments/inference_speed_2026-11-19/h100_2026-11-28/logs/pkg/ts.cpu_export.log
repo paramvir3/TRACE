@@ -1,0 +1,19 @@
+Loading Transformers-ACE from /root/trace-h100/inputs/model_h100.pt on cpu...
+/root/venv/lib/python3.12/site-packages/torch/__init__.py:2253: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+  if not condition:
+/root/trace-h100/src/flashace/model.py:1305: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+  if receiver.numel() == 0 or not self._uses_attention_update:
+/root/trace-h100/src/flashace/model.py:1091: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+  if logits.numel() == 0:
+/root/trace-h100/src/transformers_ace/deploy.py:181: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+  if self.atomic_energy_tensor.numel() > 0:
+  verify traced module: max |delta| = 0.000e+00  [ok] on cpu
+Wrote LAMMPS TorchScript model: /root/trace-h100/pkg/model.transformers_ace.pt
+format=transformers_ace_lammps_v1
+units=metal
+r_max=6
+type_symbols=Cs Pb I
+type_atomic_numbers=55 82 53
+energy_output=scalar_eV
+force_convention=forces_from_negative_position_gradient
+virial_convention=minus_diagonal_strain_gradient_minus_half_shear_gradient

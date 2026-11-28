@@ -48,12 +48,26 @@ class LAMMPSEnergyModel(nn.Module):
         model: nn.Module,
         atomic_energy_tensor: torch.Tensor | None = None,
         energy_shift_per_atom: float = 0.0,
+        local_rows: int | None = None,
     ) -> None:
         super().__init__()
         refuse_electrostatics(model, "LAMMPSEnergyModel")
         self.architecture_version = int(getattr(model, "architecture_version", 0))
         if self.architecture_version not in (2, 3, 4):
             raise ValueError("LAMMPSEnergyModel supports TRACE architecture versions 2 and 3")
+        # T6 (inference speed, 2026-11-19): node work on rows 0..local_rows only. LAMMPS puts local atoms first;
+        # row local_rows is a sink for every edge whose receiver lies at or beyond it (the padding edges, as long as
+        # nlocal <= local_rows, which the pair style enforces). Exact for the energy, forces and virial.
+        if local_rows is not None:
+            if self.architecture_version != 2 or not hasattr(model.ace, "_node_output"):
+                raise ValueError("local_rows needs the architecture v2 descriptor (ACEV2Descriptor._node_output)")
+            if int(local_rows) < 1:
+                raise ValueError("local_rows must be positive")
+        self.local_rows = None if local_rows is None else int(local_rows)
+        # Tier 4.5 (2026-11-19): "edge" applies the deformation once, to the edge vector, as a broadcast multiply-sum
+        # (exact by linearity; its strain derivative is one reduction over edges). "legacy": pos F, cell F, shift (cell F)
+        # as matrix products, whose derivative ran as three skinny [3, K] @ [K, 3] GEMMs far below bandwidth.
+        self.strain_form = "edge"
         self.hidden_dim = int(model.hidden_dim)
         self.emb = model.emb
         self.ace = model.ace
@@ -63,7 +77,9 @@ class LAMMPSEnergyModel(nn.Module):
         if atomic_energy_tensor is None:
             self.register_buffer("atomic_energy_tensor", torch.empty(0))
         else:
-            self.register_buffer("atomic_energy_tensor", atomic_energy_tensor.detach().float())
+            # float64 (benchmark step 1, 2026-11-21): reference energies of 1e2-1e4 eV per atom lose up to 5e-4 eV each
+            # in float32; they enter the float64 total below.
+            self.register_buffer("atomic_energy_tensor", atomic_energy_tensor.detach().double())
 
     def forward(
         self,
@@ -87,17 +103,41 @@ class LAMMPSEnergyModel(nn.Module):
         epsilon[2, 1] = strain[5]
 
         deformation = torch.eye(3, dtype=pos.dtype, device=pos.device) + epsilon
-        pos_deformed = pos @ deformation
-        cell_deformed = cell @ deformation
-
-        edge_vec = (
-            pos_deformed[edge_index[0]]
-            - pos_deformed[edge_index[1]]
-            + edge_shift.to(dtype=pos.dtype) @ cell_deformed
-        )
+        if getattr(self, "strain_form", "legacy") == "edge":
+            shift = edge_shift.to(dtype=pos.dtype)
+            periodic = (shift[:, :, None] * cell[None, :, :]).sum(1)
+            raw = pos[edge_index[0]] - pos[edge_index[1]] + periodic
+            edge_vec = (raw[:, :, None] * deformation[None, :, :]).sum(1)
+        else:
+            pos_deformed = pos @ deformation
+            cell_deformed = cell @ deformation
+            edge_vec = (
+                pos_deformed[edge_index[0]]
+                - pos_deformed[edge_index[1]]
+                + edge_shift.to(dtype=pos.dtype) @ cell_deformed
+            )
         edge_len = torch.norm(edge_vec, dim=1)
 
-        if self.architecture_version == 2:
+        if self.architecture_version == 2 and self.local_rows is not None:
+            rows = self.local_rows + 1
+            receiver = edge_index[1].clamp_max(self.local_rows)
+            node_attrs = self.emb(z)
+            # Tier 4.12 (2026-11-20): row local_rows is the sink (padding edges, receivers beyond it); its energy is
+            # masked, so fused edge kernels may skip its edges exactly. Set for this call only.
+            object.__setattr__(self.ace, "_skip_row", self.local_rows)
+            try:
+                density, edge_features, cutoff = self.ace._density(
+                    node_attrs, torch.stack((edge_index[0], receiver)), edge_vec, edge_len
+                )
+                h = self.ace._node_output(node_attrs[:rows], density[:rows])
+                for layer in self.layers:
+                    h = layer(h, edge_features, receiver, edge_len, cutoff, temperature_scale=1.0)
+            finally:
+                object.__setattr__(self.ace, "_skip_row", -1)
+            atomic_energy = self.readout(h[:, : self.hidden_dim]).view(-1)
+            z = z[:rows]
+            local_mask = local_mask[:rows]
+        elif self.architecture_version == 2:
             h, edge_features, cutoff = self.ace(
                 self.emb(z),
                 edge_index,
@@ -131,11 +171,15 @@ class LAMMPSEnergyModel(nn.Module):
                     temperature_scale=1.0,
                 )
             atomic_energy = self.readout(h).view(-1)
-        mask = local_mask.to(dtype=atomic_energy.dtype)
-        energy = torch.sum(atomic_energy * mask)
+        # The total is accumulated in float64 (benchmark step 1, 2026-11-21; tests/test_deploy_energy_precision.py):
+        # a float32 sum of N per-atom energies plus reference energies errs by ~ulp(|E|) per addition (0.03 eV at
+        # 3.3e5 eV) and depends on the summation order. In float64 the total carries only the per-atom float32 errors.
+        # Forces and virial stay in the model's dtype (the derivative of the cast is the identity).
+        mask = local_mask.to(dtype=torch.float64)
+        energy = torch.sum(atomic_energy.to(torch.float64) * mask)
 
         if self.atomic_energy_tensor.numel() > 0:
-            baseline = self.atomic_energy_tensor[z].to(dtype=atomic_energy.dtype)
+            baseline = self.atomic_energy_tensor[z].to(dtype=torch.float64)
             energy = energy + torch.sum(baseline * mask)
         else:
             energy = energy + self.energy_shift_per_atom * torch.sum(mask)
@@ -181,11 +225,23 @@ class LAMMPSAOTForceModel(nn.Module):
                 local_mask,
             )
 
-        energy = energy_from_pos_and_strain(pos, strain)
-        grad_pos, grad_strain = torch.func.grad(
-            energy_from_pos_and_strain,
-            argnums=(0, 1),
-        )(pos, strain)
+        if any(getattr(m, "uses_triton", False) for m in self.energy_model.modules()):
+            # Tiers 4.3a / 4.4a: custom Triton kernels with a registered backward are rejected by torch.func transforms
+            # (measured 2026-11-19), so take the gradient with torch.autograd.grad; still one forward.
+            p = pos.detach().requires_grad_(True)
+            s = strain.detach().requires_grad_(True)
+            with torch.enable_grad():
+                energy = energy_from_pos_and_strain(p, s)
+                grad_pos, grad_strain = torch.autograd.grad(energy, (p, s))
+            energy = energy.detach()
+        else:
+            # One forward: grad_and_value returns the energy together with its gradients. Evaluating the energy
+            # separately and then calling torch.func.grad ran the whole model forward twice (inference-speed T1,
+            # 2026-11-19; tests/test_aot_single_forward.py).
+            (grad_pos, grad_strain), energy = torch.func.grad_and_value(
+                energy_from_pos_and_strain,
+                argnums=(0, 1),
+            )(pos, strain)
         virial = torch.stack(
             (
                 -grad_strain[0],

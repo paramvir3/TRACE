@@ -1,0 +1,125 @@
+LAMMPS (30 Sep 2026 - Update 1)
+KOKKOS mode with Kokkos version 5.2.1 is enabled
+  using double precision
+  using view layout = legacy
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:334)
+  using 1 OpenMP thread(s) per MPI task
+package kokkos
+package kokkos newton on neigh half
+# Short trajectories for the data deposit (2026-11-28; not a timing run): CsPbI3 NVE from 400 K at 2 fs, 100 steps from
+# the exact replica, same seed as the benchmark. -var rx/ry replicate, -var every the dump interval, -var out the file.
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          on
+boundary        p p p
+read_data       /root/trace-h100/inputs/data.NVT
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.077 seconds
+replicate       ${rx} ${ry} 1
+replicate       20 ${ry} 1
+replicate       20 8 1
+Replication is creating a 20x8x1 = 160 times larger system...
+  triclinic box = (0 0 0) to (1669.472 613.184 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  1638400 atoms
+  replicate CPU = 0.244 seconds
+mass            1 132.905
+mass            2 204.199
+mass            3 126.900
+pair_style      ${ps}
+pair_style      transformers_ace/aot
+pair_coeff      * * ${model} Cs Pb I
+pair_coeff      * * /root/trace-h100/pkg/cs1638k.pt2 Cs Pb I
+neighbor        1.0 bin
+neigh_modify    delay 5 every 1
+velocity        all create 400.0 1428 dist gaussian
+fix             1 all nve
+timestep        0.002
+thermo          10
+thermo_style    custom step temp pe ke etotal press
+thermo_modify   format float %.12g
+dump            d all custom ${every} ${out} id type x y z vx vy vz fx fy fz
+dump            d all custom 50 ${out} id type x y z vx vy vz fx fy fz
+dump            d all custom 50 /root/trace-h100/traj/traj_cs1638k.lammpstrj id type x y z vx vy vz fx fy fz
+dump_modify     d sort id format float %.9g
+run             100
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Your simulation uses code contributions which should be cited:
+
+- KOKKOS package: https://doi.org/10.1145/3731599.3767498
+
+@inproceedings{Johansson25,
+ author = {A. Johansson and E. Weinberg and C. Trott and M. McCarthy and S. Moore},
+ title = {{LAMMPS-KOKKOS}: {P}erformance Portable Molecular Dynamics Across Exascale Architectures},
+ year = 2025,
+ booktitle = {Proceedings of the SC '25 Workshops of the International Conference for High Performance Computing,
+  Networking, Storage and Analysis},
+ pages = {1217--1232},
+}
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 7, bins = 239 88 11
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace/aot/kk, perpetual
+      attributes: full, newton on, kokkos_device
+      pair build: full/bin/kk/device
+      stencil: full/bin/3d
+      bin: kk/device
+Per MPI rank memory allocation (min/avg/max) = 379.2 | 379.2 | 379.2 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0  400 -52231494.0978 84711.8769231 -52146782.2208 6004.95146703
+        10  400.070985113 -52231509.196 84726.9101285 -52146782.2859 6092.35671067
+        20  399.962924853 -52231486.426 84704.02516 -52146782.4008 6336.49527954
+        30  399.095883 -52231302.7949 84520.4033031 -52146782.3916 6699.31727308
+        40  397.751055552 -52231017.8603 84235.5961599 -52146782.2642 7114.30719173
+        50  397.008352524 -52230860.4902 84078.3067412 -52146782.1835 7499.40850084
+        60  397.636604037 -52230993.5976 84211.3576532 -52146782.2399 7782.64683351
+        70  399.423120168 -52231372.0733 84589.7054898 -52146782.3678 7920.75248683
+        80  401.555151508 -52231823.683 85041.226431 -52146782.4566 7901.06492672
+        90  403.366878364 -52232207.3789 85424.9133871 -52146782.4655 7734.66854298
+       100  404.669182881 -52232483.142 85700.7150371 -52146782.4269 7451.41129301
+Loop time of 31.3469 on 1 procs for 100 steps with 1638400 atoms
+
+Performance: 0.551 ns/day, 43.537 hours/ns, 3.190 timesteps/s, 5.227 Matom-step/s
+99.6% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 24.676     | 24.676     | 24.676     |   0.0 | 78.72
+Neigh   | 0.010946   | 0.010946   | 0.010946   |   0.0 |  0.03
+Comm    | 0.032186   | 0.032186   | 0.032186   |   0.0 |  0.10
+Output  | 6.5183     | 6.5183     | 6.5183     |   0.0 | 20.79
+Modify  | 0.0015802  | 0.0015802  | 0.0015802  |   0.0 |  0.01
+Other   |            | 0.108      |            |       |  0.34
+
+Nlocal:     1.6384e+06 ave  1.6384e+06 max  1.6384e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:         381367 ave      381367 max      381367 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:   4.6692e+07 ave  4.6692e+07 max  4.6692e+07 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 46692042
+Ave neighs/atom = 28.498561
+Neighbor list builds = 3
+Dangerous builds = 0
+Total wall time: 0:00:39

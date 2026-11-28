@@ -1,0 +1,5 @@
+start 2026-11-28T11:10:45 apps:[]
+G2 exit=0 8 passed, 16 warnings in 26.57s
+G3 PASS lines: 24, FAIL lines: 0
+GATE_DONE 2026-11-28T11:11:50 apps:[]
+GATE PASSED, starting bench

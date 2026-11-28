@@ -1,0 +1,10 @@
+Loading Transformers-ACE from /root/trace-h100/inputs/model_h100.pt on cuda...
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+/root/venv/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:322: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+  warnings.warn(
+  verify energy  max |delta| = 5.960e-08 eV   [ok]
+  verify forces  max |delta| = 4.768e-07 eV/A   [ok]
+  verify virial  max |delta| = 4.768e-07 eV   [ok]
+Wrote TRACE AOTI force program: /root/trace-h100/pkg/r50_cs.pt2
+Wrote metadata: /root/trace-h100/pkg/r50_cs.pt2.metadata.txt

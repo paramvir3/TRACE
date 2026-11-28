@@ -1,0 +1,3 @@
+09:01 trace_kk cs dt=0.002 exit=0 Loop time of 874.656 on 1 procs for 2500 1
+09:26 trace_kk cs dt=0.001 exit=0 Loop time of 1458.01 on 1 procs for 5000 1
+09:28 trace_kk water dt=0.0005 exit=0  0

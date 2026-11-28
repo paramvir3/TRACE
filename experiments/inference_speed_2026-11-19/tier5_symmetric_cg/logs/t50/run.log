@@ -1,0 +1,25 @@
+== T1 11:06:57
+T1 cs A exit=0 1x1 mem_peak_MiB pc10 91 pc38 
+T1 cs C exit=0 2x1 mem_peak_MiB pc10 580 pc38 
+T1 wat A exit=0 1x1 mem_peak_MiB pc10 91 pc38 1553
+T1 wat C exit=0 2x1 mem_peak_MiB pc10 1156 pc38 
+== T2 11:07:21
+rep1 cs A exit=0 loop=1.71397 mem_peak_MiB pc10 91 pc38  apps10:[] apps38:[]
+rep1 cs P exit=0 loop=1.69472 mem_peak_MiB pc10 892 pc38  apps10:[] apps38:[]
+rep1 cs C exit=0 loop=1.08697 mem_peak_MiB pc10 606 pc38  apps10:[] apps38:[]
+rep1 wat A exit=0 loop=4.41337 mem_peak_MiB pc10 91 pc38  apps10:[] apps38:[]
+rep1 wat P exit=0 loop=4.37826 mem_peak_MiB pc10 1946 pc38  apps10:[] apps38:[]
+rep1 wat C exit=0 loop=2.93615 mem_peak_MiB pc10 1158 pc38  apps10:[] apps38:[]
+rep2 cs A exit=0 loop=1.71621 mem_peak_MiB pc10 91 pc38  apps10:[] apps38:[]
+rep2 cs P exit=0 loop=1.69548 mem_peak_MiB pc10 892 pc38  apps10:[] apps38:[]
+rep2 cs C exit=0 loop=1.08417 mem_peak_MiB pc10 606 pc38  apps10:[] apps38:[]
+rep2 wat A exit=0 loop=4.43084 mem_peak_MiB pc10 91 pc38  apps10:[] apps38:[]
+rep2 wat P exit=0 loop=4.38797 mem_peak_MiB pc10 1946 pc38  apps10:[] apps38:[]
+rep2 wat C exit=0 loop=2.95518 mem_peak_MiB pc10 1158 pc38  apps10:[] apps38:[]
+rep3 cs A exit=0 loop=1.72003 mem_peak_MiB pc10 91 pc38  apps10:[] apps38:[]
+rep3 cs P exit=0 loop=1.69863 mem_peak_MiB pc10 892 pc38  apps10:[] apps38:[]
+rep3 cs C exit=0 loop=1.09635 mem_peak_MiB pc10 606 pc38  apps10:[] apps38:[]
+rep3 wat A exit=0 loop=4.41306 mem_peak_MiB pc10 91 pc38  apps10:[] apps38:[]
+rep3 wat P exit=0 loop=4.38524 mem_peak_MiB pc10 1946 pc38  apps10:[] apps38:[]
+rep3 wat C exit=0 loop=2.95246 mem_peak_MiB pc10 1158 pc38  apps10:[] apps38:[]
+ALLDONE

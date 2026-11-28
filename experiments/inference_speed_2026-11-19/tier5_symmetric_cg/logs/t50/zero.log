@@ -1,0 +1,13 @@
+rep1 cs A exit=0 loop=0.0254347 pc10[] pc38[]
+rep1 cs C exit=0 loop=0.194942 pc10[] pc38[]
+rep1 wat A exit=0 loop=0.103342 pc10[] pc38[]
+rep1 wat C exit=0 loop=0.988671 pc10[] pc38[]
+rep2 cs A exit=0 loop=0.0242908 pc10[] pc38[]
+rep2 cs C exit=0 loop=0.205465 pc10[] pc38[]
+rep2 wat A exit=0 loop=0.102474 pc10[] pc38[]
+rep2 wat C exit=0 loop=0.996279 pc10[] pc38[]
+rep3 cs A exit=0 loop=0.0243463 pc10[] pc38[]
+rep3 cs C exit=0 loop=0.192064 pc10[] pc38[]
+rep3 wat A exit=0 loop=0.103867 pc10[] pc38[]
+rep3 wat C exit=0 loop=0.991113 pc10[] pc38[]
+ALLDONE

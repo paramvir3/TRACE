@@ -1,0 +1,2 @@
+098ffde Merge pull request #5274 from lammps/maintenance
+#define LAMMPS_VERSION "30 Sep 2026"

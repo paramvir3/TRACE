@@ -1,0 +1,107 @@
+LAMMPS (30 Sep 2026 - Update 1)
+  using 2 OpenMP thread(s) per MPI task
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.041 seconds
+Replication is creating a 2x2x1 = 4 times larger system...
+  triclinic box = (0 0 0) to (166.9472 153.296 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  40960 atoms
+  replicate CPU = 0.003 seconds
+Transformers-ACE: loading /root/trace-h100/pkg/model.transformers_ace.pt on cuda:0
+Transformers-ACE: CUDA uses the validated LibTorch interface; the current path transfers host tensors and is not the GPU-resident million-atom backend.
+Transformers-ACE type mapping:
+  LAMMPS type 1 -> Cs (Z=55)
+  LAMMPS type 2 -> Pb (Z=82)
+  LAMMPS type 3 -> I (Z=53)
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 3.5, bins = 48 44 21
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace, perpetual
+      attributes: full, newton on, ghost
+      pair build: full/bin/ghost
+      stencil: full/ghost/bin/3d
+      bin: standard
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Per MPI rank memory allocation (min/avg/max) = 20.68 | 20.68 | 20.68 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0  400 -1305787.353 2117.746512 -1303669.606 6004.890098
+        30  393.7169797 -1305754.086 2084.481901 -1303669.604 6717.918011
+Loop time of 7.97995 on 2 procs for 30 steps with 40960 atoms
+
+Performance: 0.650 ns/day, 36.944 hours/ns, 3.759 timesteps/s, 153.986 katom-step/s
+99.5% CPU use with 1 MPI tasks x 2 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 7.9617     | 7.9617     | 7.9617     |   0.0 | 99.77
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.0031196  | 0.0031196  | 0.0031196  |   0.0 |  0.04
+Output  | 0.00013081 | 0.00013081 | 0.00013081 |   0.0 |  0.00
+Modify  | 0.0099593  | 0.0099593  | 0.0099593  |   0.0 |  0.12
+Other   |            | 0.005022   |            |       |  0.06
+
+Nlocal:          40960 ave       40960 max       40960 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:          17133 ave       17133 max       17133 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:  1.17085e+06 ave 1.17085e+06 max 1.17085e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 1170848
+Ave neighs/atom = 28.585156
+Neighbor list builds = 0
+Dangerous builds = 0
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Per MPI rank memory allocation (min/avg/max) = 20.68 | 20.68 | 20.68 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0  393.7169797 -1305754.086 2084.481901 -1303669.604 6717.918011
+        50  401.5672072 -1305795.658 2126.043881 -1303669.614 7902.336918
+       100  404.3958774 -1305810.632 2141.019897 -1303669.612 6413.410768
+Loop time of 18.3035 on 2 procs for 100 steps with 40960 atoms
+
+Performance: 0.944 ns/day, 25.422 hours/ns, 5.463 timesteps/s, 223.782 katom-step/s
+99.8% CPU use with 1 MPI tasks x 2 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 18.027     | 18.027     | 18.027     |   0.0 | 98.49
+Neigh   | 0.21678    | 0.21678    | 0.21678    |   0.0 |  1.18
+Comm    | 0.012027   | 0.012027   | 0.012027   |   0.0 |  0.07
+Output  | 0.00027811 | 0.00027811 | 0.00027811 |   0.0 |  0.00
+Modify  | 0.030738   | 0.030738   | 0.030738   |   0.0 |  0.17
+Other   |            | 0.01675    |            |       |  0.09
+
+Nlocal:          40960 ave       40960 max       40960 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:          17032 ave       17032 max       17032 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:  1.16974e+06 ave 1.16974e+06 max 1.16974e+06 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 1169736
+Ave neighs/atom = 28.558008
+Neighbor list builds = 3
+Dangerous builds = 0
+Total wall time: 0:00:27

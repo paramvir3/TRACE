@@ -1,0 +1,33 @@
+06:15:20 start cs50 seed 7 A_on
+06:22:40 cs50 seed 7 A_on exit=0 Loop time of 434.704 on 1 procs for 25000 steps with 51200 a dangerous0=1 lost=0 pc10[] pc38[]
+06:22:41 start cs50 seed 7 C_off
+06:27:29 cs50 seed 7 C_off exit=0 Loop time of 271.068 on 2 procs for 25000 steps with 51200 a dangerous0=1 lost=0 pc10[] pc38[]
+06:27:31 start wat50 seed 7 A_on
+07:05:16 wat50 seed 7 A_on exit=0 Loop time of 2262.45 on 1 procs for 50000 steps with 54000 a dangerous0=1 lost=0 pc10[3218479 ] pc38[]
+07:05:17 busy pc10[3218479 ] pc38[], waiting
+07:07:18 busy pc10[] pc38[2801922 ], waiting
+07:09:20 busy pc10[3231590 ] pc38[2801922 ], waiting
+07:11:21 busy pc10[3231590 ] pc38[2801922 ], waiting
+07:13:22 busy pc10[3231590 ] pc38[2801922 ], waiting
+07:15:23 busy pc10[3231590 ] pc38[2801922 ], waiting
+07:17:24 busy pc10[3231590 ] pc38[2801922 ], waiting
+07:19:25 busy pc10[3231590 ] pc38[2801922 ], waiting
+07:21:27 busy pc10[3231590 ] pc38[2819501 ], waiting
+07:23:28 busy pc10[3243743 ] pc38[2819501 ], waiting
+07:25:29 busy pc10[3243743 ] pc38[2819501 ], waiting
+07:27:30 busy pc10[3243743 ] pc38[2819501 ], waiting
+07:29:31 busy pc10[3243743 ] pc38[2819501 ], waiting
+07:31:32 busy pc10[3243743 ] pc38[2819501 ], waiting
+07:33:34 busy pc10[3243743 ] pc38[2819501 ], waiting
+07:35:36 busy pc10[3243743 ] pc38[], waiting
+07:37:38 start wat50 seed 7 C_off
+08:01:09 wat50 seed 7 C_off exit=0 Loop time of 1405.86 on 2 procs for 50000 steps with 54000 a dangerous0=1 lost=0 pc10[] pc38[]
+08:01:10 start cs50 seed 2027 A_on
+08:08:28 cs50 seed 2027 A_on exit=0 Loop time of 434.834 on 1 procs for 25000 steps with 51200 a dangerous0=1 lost=0 pc10[] pc38[]
+08:08:30 start cs50 seed 2027 C_off
+08:13:07 cs50 seed 2027 C_off exit=0 Loop time of 271.716 on 2 procs for 25000 steps with 51200 a dangerous0=1 lost=0 pc10[] pc38[]
+08:13:09 start wat50 seed 2027 A_on
+08:50:57 wat50 seed 2027 A_on exit=0 Loop time of 2264.75 on 1 procs for 50000 steps with 54000 a dangerous0=1 lost=0 pc10[] pc38[]
+08:50:58 start wat50 seed 2027 C_off
+08:58:20 wat50 seed 2027 C_off exit=0  dangerous0=0 lost=0 pc10[] pc38[]
+08:58:22 start cs50 seed 31415 A_on

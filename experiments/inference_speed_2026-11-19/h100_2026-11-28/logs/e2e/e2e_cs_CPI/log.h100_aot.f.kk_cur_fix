@@ -1,0 +1,15 @@
+LAMMPS (30 Sep 2026 - Update 1)
+  using 2 OpenMP thread(s) per MPI task
+# End-to-end check (2026-11-27; on the H100 2026-11-28 with 1 GPU): one force evaluation (run 0), no velocities. -var data / ps / model / types / out / nw
+units           metal
+atom_style      atomic
+atom_modify     map yes
+newton          ${nw}
+newton          on
+boundary        p p p
+read_data       ${data}
+read_data       e2e_cs_CPI/f.kk_cur_fix.data
+Reading data file ...
+ERROR: Unknown identifier in data file: 0
+For more information see https://docs.lammps.org/err0001 (src/read_data.cpp:1510)
+Last input line: read_data ${data}

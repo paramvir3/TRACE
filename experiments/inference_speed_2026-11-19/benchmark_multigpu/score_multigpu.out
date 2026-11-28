@@ -1,0 +1,6 @@
+10k B  vs A: |dE| 7.0e-06 eV  max|dF| 4.8e-07 eV/A (max|F| 1.68)  |dP|/|P| 2.4e-08  PASS
+10k C  vs A: |dE| 8.0e-06 eV  max|dF| 4.3e-07 eV/A (max|F| 1.68)  |dP|/|P| 0.0e+00  PASS
+10k C2 vs A: |dE| 4.0e-06 eV  max|dF| 4.8e-07 eV/A (max|F| 1.68)  |dP|/|P| 2.4e-08  PASS
+20k B  vs A: |dE| 7.0e-06 eV  max|dF| 5.4e-07 eV/A (max|F| 1.68)  |dP|/|P| 1.2e-08  PASS
+20k C  vs A: |dE| 3.0e-06 eV  max|dF| 7.1e-07 eV/A (max|F| 1.68)  |dP|/|P| 1.2e-08  PASS
+ALL PASS

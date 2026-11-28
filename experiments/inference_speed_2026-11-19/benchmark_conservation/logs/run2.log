@@ -1,0 +1,6 @@
+09:39 trace_cpu cs dt=0.002 exit=0 Loop time of 509.314 on 2 procs for 2500 1
+09:58 sym32 cs dt=0.002 exit=0 Loop time of 1101.76 on 1 procs for 2500 1
+10:33 sym32 cs dt=0.001 exit=0 Loop time of 2097.09 on 1 procs for 5000 1
+10:51 symmix cs dt=0.002 exit=0 Loop time of 1066.68 on 1 procs for 2500 1
+11:25 symmix cs dt=0.001 exit=0 Loop time of 2047.78 on 1 procs for 5000 1
+ALLDONE

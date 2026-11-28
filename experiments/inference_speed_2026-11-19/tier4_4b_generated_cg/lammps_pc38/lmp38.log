@@ -1,0 +1,91 @@
+== trace_d43aspl_cspbi3_10k
+   gpu-apps before: 
+   gpu-apps after: 
+Loop time of 0.320424 on 6 procs for 30 steps with 10240 atoms
+Performance: 16.179 ns/day, 1.483 hours/ns, 93.626 timesteps/s, 958.730 katom-step/s
+Loop time of 1.10167 on 6 procs for 100 steps with 10240 atoms
+Performance: 15.685 ns/day, 1.530 hours/ns, 90.771 timesteps/s, 929.496 katom-step/s
+== trace_d43aspl_cspbi3_20k
+   gpu-apps before: 
+   gpu-apps after: 
+Loop time of 0.638392 on 6 procs for 30 steps with 20480 atoms
+Performance: 8.120 ns/day, 2.956 hours/ns, 46.993 timesteps/s, 962.418 katom-step/s
+Loop time of 2.18797 on 6 procs for 100 steps with 20480 atoms
+Performance: 7.898 ns/day, 3.039 hours/ns, 45.704 timesteps/s, 936.026 katom-step/s
+== trace_d43aspl_water_12k
+   gpu-apps before: 
+   gpu-apps after: 
+Loop time of 0.918925 on 6 procs for 30 steps with 11664 atoms
+Performance: 2.821 ns/day, 8.509 hours/ns, 32.647 timesteps/s, 380.793 katom-step/s
+Loop time of 2.98565 on 6 procs for 100 steps with 11664 atoms
+Performance: 2.894 ns/day, 8.293 hours/ns, 33.494 timesteps/s, 390.669 katom-step/s
+== trace_d45_cspbi3_10k
+   gpu-apps before: 
+   gpu-apps after: 
+Loop time of 0.204288 on 6 procs for 30 steps with 10240 atoms
+Performance: 25.376 ns/day, 0.946 hours/ns, 146.851 timesteps/s, 1.504 Matom-step/s
+Loop time of 0.724847 on 6 procs for 100 steps with 10240 atoms
+Performance: 23.840 ns/day, 1.007 hours/ns, 137.960 timesteps/s, 1.413 Matom-step/s
+== trace_d45_cspbi3_20k
+   gpu-apps before: 
+   gpu-apps after: 
+Loop time of 0.400656 on 6 procs for 30 steps with 20480 atoms
+Performance: 12.939 ns/day, 1.855 hours/ns, 74.877 timesteps/s, 1.533 Matom-step/s
+Loop time of 1.43155 on 6 procs for 100 steps with 20480 atoms
+Performance: 12.071 ns/day, 1.988 hours/ns, 69.854 timesteps/s, 1.431 Matom-step/s
+== trace_d45_water_12k
+   gpu-apps before: 
+   gpu-apps after: 
+Loop time of 0.741564 on 6 procs for 30 steps with 11664 atoms
+Performance: 3.495 ns/day, 6.866 hours/ns, 40.455 timesteps/s, 471.868 katom-step/s
+Loop time of 2.59716 on 6 procs for 100 steps with 11664 atoms
+Performance: 3.327 ns/day, 7.214 hours/ns, 38.504 timesteps/s, 449.107 katom-step/s
+== sym_float32_cspbi3_10k
+   gpu-apps before: 
+   gpu-apps after: 
+ booktitle = {Proceedings of the SC '25 Workshops of the International Conference for High Performance Computing,
+Loop time of 0.368961 on 1 procs for 30 steps with 10240 atoms
+Performance: 14.050 ns/day, 1.708 hours/ns, 81.309 timesteps/s, 832.608 katom-step/s
+Loop time of 1.21115 on 1 procs for 100 steps with 10240 atoms
+Performance: 14.267 ns/day, 1.682 hours/ns, 82.566 timesteps/s, 845.475 katom-step/s
+== sym_float32_cspbi3_20k
+   gpu-apps before: 
+   gpu-apps after: 
+ booktitle = {Proceedings of the SC '25 Workshops of the International Conference for High Performance Computing,
+Loop time of 0.700756 on 1 procs for 30 steps with 20480 atoms
+Performance: 7.398 ns/day, 3.244 hours/ns, 42.811 timesteps/s, 876.767 katom-step/s
+Loop time of 2.36063 on 1 procs for 100 steps with 20480 atoms
+Performance: 7.320 ns/day, 3.279 hours/ns, 42.362 timesteps/s, 867.566 katom-step/s
+== sym_float32_water_12k
+   gpu-apps before: 
+   gpu-apps after: 
+ booktitle = {Proceedings of the SC '25 Workshops of the International Conference for High Performance Computing,
+Loop time of 1.00208 on 1 procs for 30 steps with 11664 atoms
+Performance: 2.587 ns/day, 9.278 hours/ns, 29.938 timesteps/s, 349.195 katom-step/s
+Loop time of 3.38458 on 1 procs for 100 steps with 11664 atoms
+Performance: 2.553 ns/day, 9.402 hours/ns, 29.546 timesteps/s, 344.621 katom-step/s
+== sym_float32-mixed_cspbi3_10k
+   gpu-apps before: 
+   gpu-apps after: 
+ booktitle = {Proceedings of the SC '25 Workshops of the International Conference for High Performance Computing,
+Loop time of 0.318878 on 1 procs for 30 steps with 10240 atoms
+Performance: 16.257 ns/day, 1.476 hours/ns, 94.080 timesteps/s, 963.377 katom-step/s
+Loop time of 1.06561 on 1 procs for 100 steps with 10240 atoms
+Performance: 16.216 ns/day, 1.480 hours/ns, 93.843 timesteps/s, 960.956 katom-step/s
+== sym_float32-mixed_cspbi3_20k
+   gpu-apps before: 
+   gpu-apps after: 
+ booktitle = {Proceedings of the SC '25 Workshops of the International Conference for High Performance Computing,
+Loop time of 0.637511 on 1 procs for 30 steps with 20480 atoms
+Performance: 8.132 ns/day, 2.951 hours/ns, 47.058 timesteps/s, 963.749 katom-step/s
+Loop time of 2.13099 on 1 procs for 100 steps with 20480 atoms
+Performance: 8.109 ns/day, 2.960 hours/ns, 46.927 timesteps/s, 961.058 katom-step/s
+== sym_float32-mixed_water_12k
+   gpu-apps before: 
+   gpu-apps after: 
+ booktitle = {Proceedings of the SC '25 Workshops of the International Conference for High Performance Computing,
+Loop time of 0.861191 on 1 procs for 30 steps with 11664 atoms
+Performance: 3.010 ns/day, 7.974 hours/ns, 34.835 timesteps/s, 406.321 katom-step/s
+Loop time of 2.87165 on 1 procs for 100 steps with 11664 atoms
+Performance: 3.009 ns/day, 7.977 hours/ns, 34.823 timesteps/s, 406.178 katom-step/s
+ALLDONE

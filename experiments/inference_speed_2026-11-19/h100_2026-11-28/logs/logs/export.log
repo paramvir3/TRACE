@@ -1,0 +1,14 @@
+start 2026-11-28T10:37:45 apps:[]
+ts exit=0
+cs10k exit=0 ok=3 peak_MiB=927 47 s apps:[]
+cs20k exit=0 ok=3 peak_MiB=1045 40 s apps:[]
+water exit=0 ok=3 peak_MiB=1123 46 s apps:[]
+cs41k exit=0 ok=3 peak_MiB=1289 40 s apps:[]
+cs102k exit=0 ok=3 peak_MiB=1921 42 s apps:[]
+water54k exit=0 ok=3 peak_MiB=2415 46 s apps:[]
+r50_cs exit=0 ok=3 peak_MiB=1129 41 s apps:[]
+r50_wat exit=0 ok=3 peak_MiB=1669 43 s apps:[]
+cs205k exit=0 ok=3 peak_MiB=3061 47 s apps:[]
+cs410k exit=0 ok=3 peak_MiB=5353 52 s apps:[]
+cs819k exit=0 ok=3 peak_MiB=10019 64 s apps:[]
+EXPORT_DONE 2026-11-28T10:46:18

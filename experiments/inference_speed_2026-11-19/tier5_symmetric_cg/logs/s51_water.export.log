@@ -1,0 +1,11 @@
+Loading Transformers-ACE from /home/bp443/pa483/water_bench/water_ccsd_june_projected.pt on cuda...
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+/home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:322: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+  warnings.warn(
+W1123 08:33:40.631000 3333848 torch/_inductor/utils.py:1731] Not enough SMs to use max_autotune_gemm mode
+  verify energy  max |delta| = 5.960e-08 eV   [ok]
+  verify forces  max |delta| = 4.470e-08 eV/A   [ok]
+  verify virial  max |delta| = 1.490e-07 eV   [ok]
+Wrote TRACE AOTI force program: /home/bp443/pa483/tmp/t5/s51_water.pt2
+Wrote metadata: /home/bp443/pa483/tmp/t5/s51_water.pt2.metadata.txt

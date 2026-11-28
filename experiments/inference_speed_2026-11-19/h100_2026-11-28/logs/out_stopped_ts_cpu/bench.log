@@ -1,0 +1,12 @@
+start 2026-11-28T11:11:50 apps:[] 1755 MHz, 1593 MHz, 82.40 W, 29
+rep1 cs10k kk exit=0 loop=0.213057 peak_MiB=771 apps:[] load:2.49 1755 MHz, 30, 120.37 W
+rep1 cs10k aot exit=0 loop=0.267328 peak_MiB=775 apps:[] load:2.49 1755 MHz, 30, 120.99 W
+rep1 cs10k ts exit=1 loop= peak_MiB=565 apps:[] load:2.53 1755 MHz, 29, 82.39 W
+rep1 cs20k kk exit=0 loop=0.359566 peak_MiB=889 apps:[] load:2.49 1755 MHz, 31, 159.61 W
+rep1 cs20k aot exit=0 loop=0.466372 peak_MiB=887 apps:[] load:2.49 1755 MHz, 30, 145.41 W
+rep1 cs20k ts exit=1 loop= peak_MiB=579 apps:[] load:2.37 420 MHz, 29, 81.43 W
+rep1 cs41k kk exit=0 loop=0.676463 peak_MiB=1131 apps:[] load:2.37 1755 MHz, 31, 190.69 W
+rep1 cs41k aot exit=0 loop=0.956815 peak_MiB=1103 apps:[] load:2.66 1755 MHz, 31, 142.63 W
+rep1 cs41k ts exit=1 loop= peak_MiB=605 apps:[] load:2.61 1755 MHz, 30, 82.70 W
+rep1 cs102k kk exit=0 loop=1.62557 peak_MiB=1907 apps:[] load:2.56 1755 MHz, 32, 181.94 W
+rep1 cs102k aot exit=0 loop=2.34428 peak_MiB=1849 apps:[] load:2.60 1755 MHz, 32, 157.82 W

@@ -1,0 +1,12 @@
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+[phy-tcm-pc10:829834] mca_base_component_repository_open: unable to open mca_rml_oob: /usr/lib/x86_64-linux-gnu/openmpi/lib/openmpi3/mca_rml_oob.so: cannot open shared object file: Too many open files (ignored)
+[phy-tcm-pc10:829834] [[16453,0],0] ORTE_ERROR_LOG: Not supported in file ../../../../../orte/mca/rml/base/rml_base_stubs.c at line 92
+--------------------------------------------------------------------------
+Sorry!  You were supposed to get help about:
+    orte_init:startup:internal-failure
+But I couldn't open the help file:
+    /usr/share/openmpi/help-orte-runtime.txt: Too many open files.  Sorry!
+--------------------------------------------------------------------------

@@ -1,0 +1,13 @@
+Loading Transformers-ACE from training/h100_run/model_h100.pt on cuda...
+
+=== water_11664.pt: 11664 local, 14195 ghost, 1082754 edges (capacity 25920 rows, 1083392 edges)
+/usr/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+/home/bp443/venvs/torchnep/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:322: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+  warnings.warn(
+W1119 16:13:15.114000 1691249 torch/_inductor/utils.py:1731] Not enough SMs to use max_autotune_gemm mode
+  verify energy  max |delta| 9.766e-04 (max |ref| 8.748e+03, relative 1.12e-07)
+  verify forces  max |delta| 1.144e-05 (max |ref| 1.628e+01, relative 7.03e-07)
+  verify virial  max |delta| 6.104e-05 (max |ref| 5.216e+04, relative 1.17e-09)
+  eager 32.92 ms | AOT 15.19 ms/step = 1.302 us/atom-step, 14.0 ns/edge-step, 5.69 M steps/day; export 33 s
+wrote ab38_B_strain_w.json

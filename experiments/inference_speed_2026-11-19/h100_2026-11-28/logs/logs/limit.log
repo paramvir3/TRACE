@@ -1,0 +1,9 @@
+start 2026-11-28T12:09:44 apps:[]
+run cs10k kk exit=0 loop=0.2146 peak_MiB=771 apps:[] 1755 MHz, 30
+run cs10k aot exit=0 loop=0.305679 peak_MiB=775 apps:[] 1755 MHz, 30
+run cs3277k kk exit=0 loop=49.598 peak_MiB=39445 apps:[] 1755 MHz, 34
+export cs6554k exit=0 ok=3 peak_MiB=74505 243 s apps:[]
+run cs6554k kk exit=0 loop=99.4488 peak_MiB=78141 apps:[] 1755 MHz, 34
+run cs6554k aot exit=0 loop=151.541 peak_MiB=75823 apps:[] 1755 MHz, 34
+LARGEST_OK cs6554k
+LIMIT_DONE 2026-11-28T12:21:45

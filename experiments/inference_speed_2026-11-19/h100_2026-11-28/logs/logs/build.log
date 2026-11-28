@@ -1,0 +1,25 @@
+Note: switching to '098ffdefa525cabc82272925de02e9884f58c657'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+lammps commit 098ffde
+ cmake/CMakeLists.txt | 6 ++++++
+ 1 file changed, 6 insertions(+)
+build-aot exit=0
+build-kk-aot exit=0
+-rwxrwxr-x 1 root root  11382760 Nov 28 10:15 build-aot/lmp
+-rwxrwxr-x 1 root root 142032440 Nov 28 10:30 build-kk-aot/lmp
+BUILD_DONE

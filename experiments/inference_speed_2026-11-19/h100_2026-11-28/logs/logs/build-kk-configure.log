@@ -1,0 +1,154 @@
+CMake Deprecation Warning at CMakeLists.txt:22 (cmake_policy):
+  The OLD behavior for policy CMP0109 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+
+
+-- The CXX compiler identification is GNU 13.3.0
+-- The C compiler identification is GNU 13.3.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /root/trace-h100/lammps/lib/kokkos/bin/nvcc_wrapper - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Appending /usr/local/cuda/lib64/stubs to CMAKE_LIBRARY_PATH: /usr/local/cuda/lib64/stubs
+-- Running check for auto-generated files from make-based build system
+-- Found ZLIB: /usr/lib/x86_64-linux-gnu/libz.so (found version "1.3")  
+-- Found MPI_CXX: /usr/lib/x86_64-linux-gnu/openmpi/lib/libmpi_cxx.so (found version "3.1") 
+-- Found MPI: TRUE (found version "3.1") found components: CXX 
+-- Looking for C++ include omp.h
+-- Looking for C++ include omp.h - found
+-- Found OpenMP_CXX: -fopenmp (found version "4.5") 
+-- Found OpenMP: TRUE (found version "4.5") found components: CXX 
+-- Found GZIP: /usr/bin/gzip  
+-- Using double precision for KOKKOS package
+-- Using legacy view layout for KOKKOS package
+-- Using device random numbers for KOKKOS package
+-- Setting default Kokkos CXX standard to 20
+-- Kokkos version: 5.2.1
+-- The project name is: Kokkos
+-- Kokkos is configured for CMake languages CXX compilation (using NVIDIA version 13.3.73)
+-- Using -std=c++20 for C++20 standard as feature
+-- Built-in Execution Spaces:
+--     Device Parallel: Kokkos::Cuda
+--     Host Parallel: Kokkos::OpenMP
+--       Host Serial: NONE
+-- 
+-- Architectures:
+--  HOPPER90
+-- Found CUDAToolkit: /usr/local/cuda/targets/x86_64-linux/include (found version "13.3.73") 
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+-- Found OpenMP_CXX: -fopenmp (found suitable version "4.5", minimum required is "3.0") 
+-- Found OpenMP: TRUE (found suitable version "4.5", minimum required is "3.0") found components: CXX 
+-- Using bundled desul_atomics copy (desul/desul@83d26f34db50b4fefe30ed4db38b10e04c7a9384)
+-- Performing Test KOKKOS_LINK_OPTIONS_CHECK
+-- Performing Test KOKKOS_LINK_OPTIONS_CHECK - Success
+-- Performing Test KOKKOS_COMPILE_OPTIONS_CHECK
+-- Performing Test KOKKOS_COMPILE_OPTIONS_CHECK - Success
+-- Using bundled mdspan copy (kokkos/mdspan@5d4eb209c77f4744980c0b0c2af44636cc81b08b)
+-- Kokkos Backends: OPENMP;CUDA
+-- Generating style headers...
+-- Generating style source files...
+-- Generating package registry...
+-- Generating lmpinstalledpkgs.h...
+-- Found Git: /usr/bin/git (found version "2.43.0") 
+-- Found Python3: /usr/bin/python3 (found version "3.12.3") found components: Interpreter 
+-- The following tools and libraries have been found and configured:
+ * ZLIB
+ * MPI
+ * Threads
+ * CUDAToolkit
+ * OpenMP (required version >= 3.0)
+ * Git
+ * Python3
+
+-- <<< Build configuration >>>
+   LAMMPS Version:   2026.9.30.1 stable_30Sep2026_update1-modified
+   Operating System: Linux Ubuntu 24.04
+   CMake Version:    3.28.3
+   Build type:       Release
+   Install path:     /root/.local
+   Generator:        Unix Makefiles using /usr/bin/gmake
+-- Enabled packages: KOKKOS;MANYBODY;MC
+-- <<< Compilers and Flags: >>>
+-- C++ Compiler:     /root/trace-h100/lammps/lib/kokkos/bin/nvcc_wrapper
+      Type:          GNU
+      Version:       13.3.0
+      C++ Standard:  20
+      C++ Flags:     -Xcudafe --diag_suppress=unrecognized_pragma,--diag_suppress=128,--diag_suppress=186 -O3 -DNDEBUG
+      Defines:       LAMMPS_ZLIB;LAMMPS_SMALLBIG;LAMMPS_MEMALIGN=64;LAMMPS_OMP_COMPAT=4;LAMMPS_GZIP;LMP_KOKKOS_DOUBLE_DOUBLE;LMP_KOKKOS_LAYOUT_LEGACY;$<BUILD_INTERFACE:LMP_KOKKOS>;$<BUILD_INTERFACE:LMP_KOKKOS_GPU>
+-- C compiler:       /usr/bin/cc
+      Type:          GNU
+      Version:       13.3.0
+      C Flags:       -O3 -DNDEBUG
+-- <<< Linker flags: >>>
+-- Executable name:  lmp
+-- Static library flags:    
+-- <<< MPI flags >>>
+-- MPI_defines:      MPICH_SKIP_MPICXX;OMPI_SKIP_MPICXX;_MPICC_H
+-- MPI includes:     /usr/lib/x86_64-linux-gnu/openmpi/include;/usr/lib/x86_64-linux-gnu/openmpi/include/openmpi
+-- MPI libraries:    /usr/lib/x86_64-linux-gnu/openmpi/lib/libmpi_cxx.so;/usr/lib/x86_64-linux-gnu/openmpi/lib/libmpi.so;
+-- Kokkos Devices: CUDA;OPENMP
+-- Kokkos Architecture: HOPPER90
+-- << TRANSFORMERS_ACE flags >>
+-- Found CUDA: /usr/local/cuda (found version "13.3") 
+-- The CUDA compiler identification is NVIDIA 13.3.73
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /usr/local/cuda/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /usr/local/cuda/include (found version "13.3.73") 
+-- PyTorch: CUDA detected: 13.3
+-- PyTorch: CUDA nvcc is: /usr/local/cuda/bin/nvcc
+-- PyTorch: CUDA toolkit directory: /usr/local/cuda
+-- PyTorch: Header version is: 13.3
+-- Found Python: /usr/bin/python3 (found version "3.12.3") found components: Interpreter 
+-- /usr/local/cuda/lib64/stubs/libnvrtc.so shorthash is f1b90d8d
+-- USE_CUDNN is set to 0. Compiling without cuDNN support
+-- USE_CUSPARSELT is set to 0. Compiling without cuSPARSELt support
+-- USE_CUDSS is set to 0. Compiling without cuDSS support
+-- USE_CUFILE is set to 0. Compiling without cuFile support
+-- Autodetected CUDA architecture(s):  9.0
+CMake Warning at /root/venv/lib/python3.12/site-packages/torch/share/cmake/Caffe2/public/cuda.cmake:332 (message):
+  pytorch is not compatible with `CMAKE_CUDA_ARCHITECTURES` and will ignore
+  its value.  Please configure `TORCH_CUDA_ARCH_LIST` instead.
+Call Stack (most recent call first):
+  /root/venv/lib/python3.12/site-packages/torch/share/cmake/Caffe2/Caffe2Config.cmake:86 (include)
+  /root/venv/lib/python3.12/site-packages/torch/share/cmake/Torch/TorchConfig.cmake:62 (find_package)
+  CMakeLists.txt:1163 (find_package)
+
+
+-- Added CUDA NVCC flags for: -gencode;arch=compute_90,code=sm_90
+CMake Warning at /root/venv/lib/python3.12/site-packages/torch/share/cmake/Torch/TorchConfig.cmake:22 (message):
+  library kineto not found.
+Call Stack (most recent call first):
+  /root/venv/lib/python3.12/site-packages/torch/share/cmake/Torch/TorchConfig.cmake:119 (append_torchlib_if_found)
+  CMakeLists.txt:1163 (find_package)
+
+
+-- Found Torch: /root/venv/lib/python3.12/site-packages/torch/lib/libtorch.so  
+-- Configuring done (18.7s)
+CMake Warning at CMakeLists.txt:275 (add_executable):
+  Cannot generate a safe runtime search path for target lmp because files in
+  some directories may conflict with libraries in implicit directories:
+
+    runtime library [libgomp.so.1] in /usr/lib/gcc/x86_64-linux-gnu/13 may be hidden by files in:
+      /root/venv/lib/python3.12/site-packages/torch/lib
+
+  Some of these libraries may not be found correctly.
+
+
+-- Generating done (0.1s)
+-- Build files have been written to: /root/trace-h100/lammps/build-kk-aot

@@ -1,0 +1,141 @@
+WARNING: The version of the system or its configuration does not allow enabling CPU profiling:
+- CPU IP/backtrace sampling will be disabled.
+- CPU context switch tracing will be disabled.
+Try the 'nsys status --environment' command to learn more.
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+LAMMPS (30 Sep 2026 - Update 1)
+KOKKOS mode with Kokkos version 5.2.1 is enabled
+  using double precision
+  using view layout = legacy
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:334)
+Kokkos::OpenMP::initialize WARNING: OMP_PROC_BIND environment variable not set
+  In general, for best performance with OpenMP 4.0 or better set OMP_PROC_BIND=spread and OMP_PLACES=threads
+  For best performance with OpenMP 3.1 set OMP_PROC_BIND=true
+  For unit testing set OMP_PROC_BIND=false
+
+  using 1 OpenMP thread(s) per MPI task
+Reading data file ...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  10240 atoms
+  reading velocities ...
+  10240 velocities
+  read_data CPU = 0.083 seconds
+Replication is creating a 1x1x1 = 1 times larger system...
+  triclinic box = (0 0 0) to (83.4736 76.648 71.044) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  10240 atoms
+  replicate CPU = 0.004 seconds
+TRACE/AOT: /home/bp443/pa483/trace-speed/lammps_bench/pkg/d416_10k.pt2 on cuda:0  r_c=6  capacity: 18432 atoms, 217088 edges
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Your simulation uses code contributions which should be cited:
+- KOKKOS package: https://doi.org/10.1145/3731599.3767498
+The log file lists these citations in BibTeX format.
+
+CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE-CITE
+
+Neighbor list info ...
+  update: every = 1 steps, delay = 5 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 7
+  ghost atom cutoff = 7
+  binsize = 7, bins = 12 11 11
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair transformers_ace/aot/kk, perpetual
+      attributes: full, newton on, kokkos_device
+      pair build: full/bin/kk/device
+      stencil: full/bin/3d
+      bin: kk/device
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Per MPI rank memory allocation (min/avg/max) = 3.558 | 3.558 | 3.558 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0   400           -326446.84      529.39785     -325917.44      6004.8287    
+        30   379.07314     -326419.13      501.70126     -325917.43      6827.0465    
+Loop time of 0.142407 on 1 procs for 30 steps with 10240 atoms
+
+Performance: 36.403 ns/day, 0.659 hours/ns, 210.664 timesteps/s, 2.157 Matom-step/s
+99.7% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.13341    | 0.13341    | 0.13341    |   0.0 | 93.68
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.0027208  | 0.0027208  | 0.0027208  |   0.0 |  1.91
+Output  | 0.000202   | 0.000202   | 0.000202   |   0.0 |  0.14
+Modify  | 0.0044089  | 0.0044089  | 0.0044089  |   0.0 |  3.10
+Other   |            | 0.001663   |            |       |  1.17
+
+Nlocal:          10240 ave       10240 max       10240 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:           6755 ave        6755 max        6755 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:       292712 ave      292712 max      292712 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 292712
+Ave neighs/atom = 28.585156
+Neighbor list builds = 0
+Dangerous builds = 0
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.002
+Per MPI rank memory allocation (min/avg/max) = 3.558 | 3.558 | 3.558 Mbytes
+   Step          Temp          PotEng         KinEng         TotEng         Press     
+         0   379.07314     -326419.13      501.70126     -325917.43      6827.0464    
+        50   402.27969     -326449.86      532.415       -325917.44      7867.1461    
+       100   400.10385     -326446.98      529.5353      -325917.44      6402.3027    
+Loop time of 0.436137 on 1 procs for 100 steps with 10240 atoms
+
+Performance: 39.621 ns/day, 0.606 hours/ns, 229.286 timesteps/s, 2.348 Matom-step/s
+100.0% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.42092    | 0.42092    | 0.42092    |   0.0 | 96.51
+Neigh   | 0.00093675 | 0.00093675 | 0.00093675 |   0.0 |  0.21
+Comm    | 0.0084683  | 0.0084683  | 0.0084683  |   0.0 |  1.94
+Output  | 0.00040616 | 0.00040616 | 0.00040616 |   0.0 |  0.09
+Modify  | 0.0010673  | 0.0010673  | 0.0010673  |   0.0 |  0.24
+Other   |            | 0.004343   |            |       |  1.00
+
+Nlocal:          10240 ave       10240 max       10240 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:           6717 ave        6717 max        6717 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:              0 ave           0 max           0 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+FullNghs:       292084 ave      292084 max      292084 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 292084
+Ave neighs/atom = 28.523828
+Neighbor list builds = 2
+Dangerous builds = 0
+Total wall time: 0:00:02
+Collecting data...
+Generating '/tmp/nsys-bp443/nsys-report-b2a1.qdstrm'
+[1/2] [0%                          ] prof50_cs10k.nsys-rep[1/2] [0%                          ] prof50_cs10k.nsys-rep[1/2] [1%                          ] prof50_cs10k.nsys-rep[1/2] [2%                          ] prof50_cs10k.nsys-rep[1/2] [5%                          ] prof50_cs10k.nsys-rep[1/2] [7%                          ] prof50_cs10k.nsys-rep[1/2] [11%                         ] prof50_cs10k.nsys-rep[1/2] [=15%                        ] prof50_cs10k.nsys-rep[1/2] [==19%                       ] prof50_cs10k.nsys-rep[1/2] [==20%                       ] prof50_cs10k.nsys-rep[1/2] [======================91%   ] prof50_cs10k.nsys-rep[1/2] [======================92%   ] prof50_cs10k.nsys-rep[1/2] [=======================96%  ] prof50_cs10k.nsys-rep[1/2] [========================98% ] prof50_cs10k.nsys-rep[1/2] [========================100%] prof50_cs10k.nsys-rep[1/2] [========================100%] prof50_cs10k.nsys-rep
+[2/2] [0%                          ] prof50_cs10k.sqlite[2/2] [1%                          ] prof50_cs10k.sqlite[2/2] [2%                          ] prof50_cs10k.sqlite[2/2] [3%                          ] prof50_cs10k.sqlite[2/2] [4%                          ] prof50_cs10k.sqlite[2/2] [5%                          ] prof50_cs10k.sqlite[2/2] [6%                          ] prof50_cs10k.sqlite[2/2] [7%                          ] prof50_cs10k.sqlite[2/2] [8%                          ] prof50_cs10k.sqlite[2/2] [9%                          ] prof50_cs10k.sqlite[2/2] [10%                         ] prof50_cs10k.sqlite[2/2] [11%                         ] prof50_cs10k.sqlite[2/2] [12%                         ] prof50_cs10k.sqlite[2/2] [13%                         ] prof50_cs10k.sqlite[2/2] [14%                         ] prof50_cs10k.sqlite[2/2] [=15%                        ] prof50_cs10k.sqlite[2/2] [=16%                        ] prof50_cs10k.sqlite[2/2] [=17%                        ] prof50_cs10k.sqlite[2/2] [==18%                       ] prof50_cs10k.sqlite[2/2] [==19%                       ] prof50_cs10k.sqlite[2/2] [==20%                       ] prof50_cs10k.sqlite[2/2] [==21%                       ] prof50_cs10k.sqlite[2/2] [===22%                      ] prof50_cs10k.sqlite[2/2] [===23%                      ] prof50_cs10k.sqlite[2/2] [===24%                      ] prof50_cs10k.sqlite[2/2] [====25%                     ] prof50_cs10k.sqlite[2/2] [====26%                     ] prof50_cs10k.sqlite[2/2] [====27%                     ] prof50_cs10k.sqlite[2/2] [====28%                     ] prof50_cs10k.sqlite[2/2] [=====29%                    ] prof50_cs10k.sqlite[2/2] [=====30%                    ] prof50_cs10k.sqlite[2/2] [=====31%                    ] prof50_cs10k.sqlite[2/2] [=====32%                    ] prof50_cs10k.sqlite[2/2] [======33%                   ] prof50_cs10k.sqlite[2/2] [======34%                   ] prof50_cs10k.sqlite[2/2] [======35%                   ] prof50_cs10k.sqlite[2/2] [=======36%                  ] prof50_cs10k.sqlite[2/2] [=======37%                  ] prof50_cs10k.sqlite[2/2] [=======38%                  ] prof50_cs10k.sqlite[2/2] [=======39%                  ] prof50_cs10k.sqlite[2/2] [========40%                 ] prof50_cs10k.sqlite[2/2] [========41%                 ] prof50_cs10k.sqlite[2/2] [========42%                 ] prof50_cs10k.sqlite[2/2] [=========43%                ] prof50_cs10k.sqlite[2/2] [=========44%                ] prof50_cs10k.sqlite[2/2] [=========45%                ] prof50_cs10k.sqlite[2/2] [=========46%                ] prof50_cs10k.sqlite[2/2] [==========47%               ] prof50_cs10k.sqlite[2/2] [==========48%               ] prof50_cs10k.sqlite[2/2] [==========49%               ] prof50_cs10k.sqlite[2/2] [===========50%              ] prof50_cs10k.sqlite[2/2] [===========51%              ] prof50_cs10k.sqlite[2/2] [===========52%              ] prof50_cs10k.sqlite[2/2] [===========53%              ] prof50_cs10k.sqlite[2/2] [============54%             ] prof50_cs10k.sqlite[2/2] [============55%             ] prof50_cs10k.sqlite[2/2] [============56%             ] prof50_cs10k.sqlite[2/2] [============57%             ] prof50_cs10k.sqlite[2/2] [=============58%            ] prof50_cs10k.sqlite[2/2] [=============59%            ] prof50_cs10k.sqlite[2/2] [=============60%            ] prof50_cs10k.sqlite[2/2] [==============61%           ] prof50_cs10k.sqlite[2/2] [==============62%           ] prof50_cs10k.sqlite[2/2] [==============63%           ] prof50_cs10k.sqlite[2/2] [==============64%           ] prof50_cs10k.sqlite[2/2] [===============65%          ] prof50_cs10k.sqlite[2/2] [===============66%          ] prof50_cs10k.sqlite[2/2] [===============67%          ] prof50_cs10k.sqlite[2/2] [================68%         ] prof50_cs10k.sqlite[2/2] [================69%         ] prof50_cs10k.sqlite[2/2] [================70%         ] prof50_cs10k.sqlite[2/2] [================71%         ] prof50_cs10k.sqlite[2/2] [=================72%        ] prof50_cs10k.sqlite[2/2] [=================73%        ] prof50_cs10k.sqlite[2/2] [=================74%        ] prof50_cs10k.sqlite[2/2] [==================75%       ] prof50_cs10k.sqlite[2/2] [==================76%       ] prof50_cs10k.sqlite[2/2] [==================77%       ] prof50_cs10k.sqlite[2/2] [==================78%       ] prof50_cs10k.sqlite[2/2] [===================79%      ] prof50_cs10k.sqlite[2/2] [===================80%      ] prof50_cs10k.sqlite[2/2] [===================81%      ] prof50_cs10k.sqlite[2/2] [===================82%      ] prof50_cs10k.sqlite[2/2] [====================83%     ] prof50_cs10k.sqlite[2/2] [====================84%     ] prof50_cs10k.sqlite[2/2] [====================85%     ] prof50_cs10k.sqlite[2/2] [=====================86%    ] prof50_cs10k.sqlite[2/2] [=====================87%    ] prof50_cs10k.sqlite[2/2] [=====================88%    ] prof50_cs10k.sqlite[2/2] [=====================89%    ] prof50_cs10k.sqlite[2/2] [======================90%   ] prof50_cs10k.sqlite[2/2] [======================91%   ] prof50_cs10k.sqlite[2/2] [======================92%   ] prof50_cs10k.sqlite[2/2] [=======================93%  ] prof50_cs10k.sqlite[2/2] [=======================94%  ] prof50_cs10k.sqlite[2/2] [=======================95%  ] prof50_cs10k.sqlite[2/2] [=======================96%  ] prof50_cs10k.sqlite[2/2] [========================97% ] prof50_cs10k.sqlite[2/2] [========================98% ] prof50_cs10k.sqlite[2/2] [========================99% ] prof50_cs10k.sqlite[2/2] [========================100%] prof50_cs10k.sqlite[2/2] [========================100%] prof50_cs10k.sqlite
+Generated:
+	/home/bp443/pa483/tmp/t5/prof50_cs10k.nsys-rep
+	/home/bp443/pa483/tmp/t5/prof50_cs10k.sqlite
