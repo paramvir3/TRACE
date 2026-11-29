@@ -1,0 +1,4 @@
+materials drawn 1500 (of 145923), frames pooled 15655, frames kept 4000
+atoms per frame: mean 32.0 median 22 p90 72 max 216
+neighbours per atom within 6 A (first 500 frames): mean 56.7 median 56.6 p90 84.2
+distinct elements in sample: 84

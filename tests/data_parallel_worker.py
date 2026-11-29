@@ -33,8 +33,30 @@ def main(config_path, out_prefix):
 
     train.AtomisticDataset.collate_batched = staticmethod(recording_collate)
 
+    # The accumulated .grad after every training batch this process evaluated (on the CPU), so a
+    # test can recover each batch's own gradient as the difference of successive snapshots and bound
+    # the round-off of summing a window's batch gradients in another order.
+    record["accumulated"] = []
+    batched_step = train._batched_train_step
+    seen_model = []
+
+    def recording_step(model, *args, **kwargs):
+        seen_model[:] = [model]
+        loss = batched_step(model, *args, **kwargs)
+        record["accumulated"].append(
+            [None if p.grad is None else p.grad.detach().cpu().clone() for p in model.parameters()])
+        return loss
+
+    train._batched_train_step = recording_step
+
     def parameters(optimizer):
-        return [p for group in optimizer.param_groups for p in group["params"]]
+        """The optimiser's parameters, in the model's order once a training batch has shown the model
+        (so that ``grads`` and ``params`` line up with ``accumulated``)."""
+        owned = [p for group in optimizer.param_groups for p in group["params"]]
+        if not seen_model:
+            return owned
+        ids = {id(p) for p in owned}
+        return [p for p in seen_model[0].parameters() if id(p) in ids]
 
     # TRACE_TEST_PERTURB_RANK=r: rank r's optimiser step lands one ulp off (parameters and optimiser
     # state), as a non-deterministic kernel can make it; registered first, so the record shows it.
@@ -48,9 +70,15 @@ def main(config_path, out_prefix):
         register_optimizer_step_post_hook(nudge)
 
     register_optimizer_step_pre_hook(lambda optimizer, args, kwargs: record["grads"].append(
-        [None if p.grad is None else p.grad.detach().clone() for p in parameters(optimizer)]))
+        [None if p.grad is None else p.grad.detach().cpu().clone() for p in parameters(optimizer)]))
+    # Every model parameter's gradient at each step (None where it has none), in the order of
+    # ``accumulated``.
+    record["model_grads"] = []
+    register_optimizer_step_pre_hook(lambda optimizer, args, kwargs: record["model_grads"].append(
+        [None if p.grad is None else p.grad.detach().cpu().clone() for p in seen_model[0].parameters()]
+        if seen_model else None))
     register_optimizer_step_post_hook(lambda optimizer, args, kwargs: record["params"].append(
-        [p.detach().clone() for p in parameters(optimizer)]))
+        [p.detach().cpu().clone() for p in parameters(optimizer)]))
 
     record["history"] = train.main(["--config", config_path])
     torch.save(record, f"{out_prefix}_rank{int(os.environ.get('RANK', 0))}.pt")

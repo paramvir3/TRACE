@@ -1,0 +1,46 @@
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                   Optimizer.step#MuonWithAuxAdamW.step         0.00%       0.000us         0.00%       0.000us       0.000us      70.593ms        26.76%      70.593ms      14.119ms             5  
+                                               aten::mm        13.60%     252.546ms        15.59%     289.526ms      74.813us      69.664ms        26.41%      69.664ms      18.001us          3870  
+                                 ampere_sgemm_32x128_nt         0.00%       0.000us         0.00%       0.000us       0.000us      37.405ms        14.18%      37.405ms      89.060us           420  
+                                            aten::fill_         3.45%      64.170ms         7.89%     146.561ms       9.166us      33.937ms        12.87%      33.940ms       2.123us         15990  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      30.244ms        11.47%      30.244ms       2.495us         12120  
+                                              aten::mul         4.92%      91.387ms         7.67%     142.399ms      16.587us      29.723ms        11.27%      29.723ms       3.462us          8585  
+                                            aten::copy_         2.24%      41.639ms         4.42%      82.152ms      11.603us      24.924ms         9.45%      24.924ms       3.520us          7080  
+                                              aten::bmm         8.06%     149.781ms         9.15%     169.922ms      68.794us      22.929ms         8.69%      22.929ms       9.283us          2470  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      22.142ms         8.39%      22.142ms       3.417us          6480  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us      21.995ms         8.34%      21.995ms       4.186us          5255  
+                                 aten::_index_put_impl_         0.68%      12.711ms         4.21%      78.195ms     256.378us      16.267ms         6.17%      26.983ms      88.469us           305  
+                                             aten::add_         1.27%      23.663ms         2.35%      43.731ms      10.960us      13.341ms         5.06%      13.341ms       3.344us          3990  
+                                              aten::add         2.05%      38.133ms         3.18%      59.075ms      17.401us      11.992ms         4.55%      11.992ms       3.532us          3395  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us      11.050ms         4.19%      11.050ms       4.794us          2305  
+                                              aten::sum         0.85%      15.800ms         1.27%      23.640ms      17.319us       8.609ms         3.26%       8.634ms       6.325us          1365  
+void magma_sgemmEx_kernel<float, float, float, false...         0.00%       0.000us         0.00%       0.000us       0.000us       8.291ms         3.14%       8.291ms      11.358us           730  
+                                 ampere_sgemm_32x128_tn         0.00%       0.000us         0.00%       0.000us       0.000us       7.985ms         3.03%       7.985ms       7.985us          1000  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       7.047ms         2.67%       7.047ms       3.025us          2330  
+                        ampere_sgemm_32x32_sliced1x4_nt         0.00%       0.000us         0.00%       0.000us       0.000us       6.700ms         2.54%       6.700ms      13.138us           510  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       6.586ms         2.50%       6.586ms       2.650us          2485  
+                                              aten::div         0.98%      18.162ms         1.56%      28.976ms      15.251us       6.225ms         2.36%       6.225ms       3.276us          1900  
+void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       6.093ms         2.31%       6.093ms       5.642us          1080  
+void at_cuda_detail::cub::DeviceRadixSortOnesweepKer...         0.00%       0.000us         0.00%       0.000us       0.000us       5.512ms         2.09%       5.512ms      10.808us           510  
+void (anonymous namespace)::indexing_backward_kernel...         0.00%       0.000us         0.00%       0.000us       0.000us       4.421ms         1.68%       4.421ms      25.264us           175  
+                        ampere_sgemm_32x32_sliced1x4_tn         0.00%       0.000us         0.00%       0.000us       0.000us       3.525ms         1.34%       3.525ms      10.072us           350  
+                                 ampere_sgemm_128x32_nn         0.00%       0.000us         0.00%       0.000us       0.000us       3.508ms         1.33%       3.508ms       5.847us           600  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us       3.398ms         1.29%       3.398ms       2.053us          1655  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       3.234ms         1.23%       3.234ms       3.896us           830  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       3.069ms         1.16%       3.069ms       4.233us           725  
+std::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us       2.850ms         1.08%       2.850ms      21.923us           130  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       2.791ms         1.06%       2.791ms       4.229us           660  
+                                            aten::where         0.41%       7.686ms         2.87%      53.383ms      65.101us       2.467ms         0.94%       7.994ms       9.749us           820  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       2.422ms         0.92%       2.422ms       2.459us           985  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       2.383ms         0.90%       2.383ms       4.583us           520  
+void (anonymous namespace)::indexing_backward_kernel...         0.00%       0.000us         0.00%       0.000us       0.000us       2.108ms         0.80%       2.108ms      22.189us            95  
+void cublasLt::splitKreduce_kernel<32, 16, int, floa...         0.00%       0.000us         0.00%       0.000us       0.000us       2.055ms         0.78%       2.055ms       4.151us           495  
+                                 ampere_sgemm_32x128_nn         0.00%       0.000us         0.00%       0.000us       0.000us       2.024ms         0.77%       2.024ms       6.528us           310  
+                        ampere_sgemm_32x32_sliced1x4_nn         0.00%       0.000us         0.00%       0.000us       0.000us       2.018ms         0.76%       2.018ms       7.912us           255  
+void at::native::reduce_kernel<128, 4, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       1.997ms         0.76%       1.997ms      11.095us           180  
+void gemmSN_TN_kernel<float, 128, 16, 2, 4, 8, 9, fa...         0.00%       0.000us         0.00%       0.000us       0.000us       1.899ms         0.72%       1.899ms       5.935us           320  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 1.857s
+Self CUDA time total: 263.774ms

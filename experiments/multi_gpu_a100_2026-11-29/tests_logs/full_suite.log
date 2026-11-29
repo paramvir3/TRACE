@@ -1,0 +1,945 @@
+........................................................................ [  3%]
+........................................................................ [  6%]
+........................................................................ [  9%]
+........................................................................ [ 12%]
+........................................................................ [ 15%]
+.......................................s................................ [ 18%]
+........................................................................ [ 21%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 31%]
+........................................................................ [ 34%]
+........................................................................ [ 37%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+..................xx.................................................... [ 46%]
+...........................................ss........................... [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 56%]
+........................................................................ [ 59%]
+........................................................................ [ 62%]
+............ssss........................................................ [ 65%]
+........................................................................ [ 68%]
+........................................................................ [ 71%]
+........................................................................ [ 74%]
+........................................................................ [ 77%]
+........................................................................ [ 80%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+.............................................F...................sssss.. [ 93%]
+.ssssssss............................................................... [ 96%]
+........................................................................ [ 99%]
+.........                                                                [100%]
+=================================== FAILURES ===================================
+_______________ test_chain_kernel_matches_the_dense_contractions _______________
+
+    def test_chain_kernel_matches_the_dense_contractions():
+        from transformers_ace.aot import make_aot_compatible
+    
+        dense = make_aot_compatible(_model(), dense_node_maps=True).eval()
+        fused = make_aot_compatible(_model(), dense_node_maps=True, generated_cg=True, fused_node_chain=True,
+                                    generated_chain=True).eval()
+        chain = fused.ace.node_chain
+        assert chain.generated
+        torch.manual_seed(3)
+        d = dense.ace.contractions[0].d1
+        dens_a = torch.randn(5003, d, device="cuda", requires_grad=True)
+        dens_b = dens_a.detach().clone().requires_grad_(True)
+        from transformers_ace.chain_codegen import build_chain
+    
+        x = build_chain(chain.chain_specs)[0](dens_a, chain.chain_wf, chain.chain_wa, chain.chain_wb, False)
+        levels = [dens_b]
+        for tp in dense.ace.contractions:
+            levels.append(tp(levels[-1], dens_b))
+        ref = torch.cat(levels, dim=-1)
+        print("chain X vs dense:", _rel(x, ref))
+>       assert _rel(x, ref) <= 1e-6
+E       AssertionError: assert 1.1573573981371174e-06 <= 1e-06
+E        +  where 1.1573573981371174e-06 = _rel(tensor([[ 0.4263, -0.7516, -1.1873,  ...,  0.8601,  0.1543,  0.4825],\n        [-0.2571,  0.0614, -1.0489,  ..., -1.831...,\n       device='cuda:0',\n       grad_fn=<GeneratedBackwardFor_trace_aot_trace_chain_8c1aa29d9d4115db_defaultBackward>), tensor([[ 0.4263, -0.7516, -1.1873,  ...,  0.8601,  0.1543,  0.4825],\n        [-0.2571,  0.0614, -1.0489,  ..., -1.831...\n        [-0.1167,  1.1635, -1.7015,  ...,  0.3378,  0.3148, -0.1115]],\n       device='cuda:0', grad_fn=<CatBackward0>))
+
+tests/test_fused_node_chain_gpu.py:50: AssertionError
+----------------------------- Captured stdout call -----------------------------
+chain X vs dense: 1.1573573981371174e-06
+=============================== warnings summary ===============================
+tests/electrostatics/test_batched_structures.py::test_block_diagonal_batch_equals_each_structure_alone[gaussian-False]
+tests/electrostatics/test_batched_structures.py::test_block_diagonal_batch_equals_each_structure_alone[gaussian-True]
+tests/electrostatics/test_batched_structures.py::test_block_diagonal_batch_equals_each_structure_alone[thole-False]
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.73-2.73 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_batched_structures.py::test_block_diagonal_batch_equals_each_structure_alone[gaussian-False]
+tests/electrostatics/test_batched_structures.py::test_block_diagonal_batch_equals_each_structure_alone[gaussian-True]
+tests/electrostatics/test_batched_structures.py::test_block_diagonal_batch_equals_each_structure_alone[thole-False]
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 2.77-2.77 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_batched_structures.py::test_block_diagonal_batch_equals_each_structure_alone[gaussian-False]
+tests/electrostatics/test_batched_structures.py::test_block_diagonal_batch_equals_each_structure_alone[gaussian-True]
+tests/electrostatics/test_batched_structures.py::test_block_diagonal_batch_equals_each_structure_alone[thole-False]
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 3 atom(s) have their nearest bonded neighbour at 2.73-2.77 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_batched_structures.py::test_block_diagonal_batch_equals_each_structure_alone[gaussian-False]
+  /workspace/trace/tests/electrostatics/test_batched_structures.py:124: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:838.)
+    assert abs(float(a - b)) < 1e-10, (float(a), float(b))
+
+tests/electrostatics/test_batched_structures.py::test_energy_by_structure_partitions_the_energy_at_any_moments
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 3.05-3.05 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_metals.py::test_a_metallic_domain_is_equipotential_and_conserves_its_charge
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 16 atom(s) have their nearest bonded neighbour at 2.50-2.50 A, inside the dissociation envelope's switching shell (onset 2.25 A = 0.75 x r_max 3.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_metals.py::test_electrodes_hold_the_applied_potential_difference
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 32 atom(s) have their nearest bonded neighbour at 2.50-2.50 A, inside the dissociation envelope's switching shell (onset 2.25 A = 0.75 x r_max 3.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_metals.py::test_electrode_errors_are_named
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 18 atom(s) have their nearest bonded neighbour at 2.50-2.50 A, inside the dissociation envelope's switching shell (onset 2.25 A = 0.75 x r_max 3.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_metals.py::test_the_image_charge_law_is_approached_as_the_plate_grows
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 144 atom(s) have their nearest bonded neighbour at 2.50-2.50 A, inside the dissociation envelope's switching shell (onset 2.25 A = 0.75 x r_max 3.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_metals.py::test_the_image_charge_law_is_approached_as_the_plate_grows
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 576 atom(s) have their nearest bonded neighbour at 2.50-2.50 A, inside the dissociation envelope's switching shell (onset 2.25 A = 0.75 x r_max 3.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_periodic.py::test_periodic_gaussian_energy_is_extensive_with_quadrupoles
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.50-2.50 A, inside the dissociation envelope's switching shell (onset 2.40 A = 0.75 x r_max 3.2 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_periodic.py::test_periodic_gaussian_energy_is_extensive_with_quadrupoles
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 16 atom(s) have their nearest bonded neighbour at 2.50-2.50 A, inside the dissociation envelope's switching shell (onset 2.40 A = 0.75 x r_max 3.2 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_periodic.py::test_open_chain_polarizability_tends_to_the_periodic_one
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 10 atom(s) have their nearest bonded neighbour at 2.40-2.40 A, inside the dissociation envelope's switching shell (onset 2.25 A = 0.75 x r_max 3.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_periodic.py::test_open_chain_polarizability_tends_to_the_periodic_one
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 40 atom(s) have their nearest bonded neighbour at 2.40-2.40 A, inside the dissociation envelope's switching shell (onset 2.25 A = 0.75 x r_max 3.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_periodic.py::test_open_chain_polarizability_tends_to_the_periodic_one
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 160 atom(s) have their nearest bonded neighbour at 2.40-2.40 A, inside the dissociation envelope's switching shell (onset 2.25 A = 0.75 x r_max 3.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_periodic.py::test_sparse_incidence_equals_the_dense_one
+  /workspace/trace/trace_electrostatics/topology.py:351: UserWarning: Sparse invariant checks are implicitly disabled. Memory errors (e.g. SEGFAULT) will occur when operating on a sparse tensor which violates the invariants, but checks incur performance overhead. To silence this warning, explicitly opt in or out. See `torch.sparse.check_sparse_tensor_invariants.__doc__` for guidance.  (Triggered internally at /pytorch/aten/src/ATen/Context.cpp:760.)
+    incidence = torch.sparse_coo_tensor(
+
+tests/electrostatics/test_review_round2.py: 12 warnings
+  /workspace/trace/trace_electrostatics/energy.py:2820: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 5.00-5.00 A, inside the dissociation envelope's switching shell (onset 2.50 A = 0.5 x r_max 5.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_review_round2.py: 12 warnings
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 5.00-5.00 A, inside the dissociation envelope's switching shell (onset 2.50 A = 0.5 x r_max 5.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_review_round2.py::test_the_dissociating_bond_energy_vanishes_as_the_sixth_power
+  /workspace/trace/trace_electrostatics/energy.py:2820: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 4.90-4.90 A, inside the dissociation envelope's switching shell (onset 2.50 A = 0.5 x r_max 5.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_review_round2.py::test_the_dissociating_bond_energy_vanishes_as_the_sixth_power
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 4.90-4.90 A, inside the dissociation envelope's switching shell (onset 2.50 A = 0.5 x r_max 5.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_review_round2.py::test_the_dissociating_bond_energy_vanishes_as_the_sixth_power
+  /workspace/trace/trace_electrostatics/energy.py:2820: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 4.99-4.99 A, inside the dissociation envelope's switching shell (onset 2.50 A = 0.5 x r_max 5.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/electrostatics/test_review_round2.py::test_the_dissociating_bond_energy_vanishes_as_the_sixth_power
+  /workspace/trace/trace_electrostatics/energy.py:2662: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 4.99-4.99 A, inside the dissociation envelope's switching shell (onset 2.50 A = 0.5 x r_max 5.0 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/redox/test_redox_bound.py::test_screened_operator_is_positive_definite_and_below_the_bare_one
+  /workspace/trace/trace_redox/bound.py:689: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 3.09-3.09 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    return assemble(h, pos, edge_index, edge_vec, edge_len, heads, config, **keywords)
+
+tests/redox/test_redox_cluster_response.py::test_the_record_of_several_clusters_is_the_whole_models_finite_field_response[window]
+tests/redox/test_redox_cluster_response.py::test_the_record_of_several_clusters_is_the_whole_models_finite_field_response[amplitude-saturated]
+tests/redox/test_redox_cluster_response.py::test_the_record_carries_the_graph
+tests/redox/test_redox_polarizability_prior.py::test_two_clusters_train_on_the_whole_response_in_the_clusters_space
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 4 atom(s) have their nearest bonded neighbour at 3.02-3.02 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_cluster_response.py::test_one_cluster_keeps_the_single_hamiltonian_record
+tests/redox/test_redox_ensemble_response.py::test_the_record_is_opt_in
+tests/redox/test_redox_ensemble_response.py::test_the_decomposition_is_the_whole_models_finite_field_response[window]
+tests/redox/test_redox_ensemble_response.py::test_the_decomposition_is_the_whole_models_finite_field_response[amplitude-saturated]
+tests/redox/test_redox_ensemble_response.py::test_inside_the_switch_band_the_switch_leaks_into_the_whole_models_response
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.02-3.02 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_couplings_train.py: 1 warning
+tests/redox/test_redox_diabatic.py: 2 warnings
+tests/redox/test_redox_field_polarizability_prior.py: 2 warnings
+tests/redox/test_redox_percolation_diabatic.py: 1 warning
+tests/redox/test_redox_polarizability_prior.py: 2 warnings
+tests/redox/test_redox_two_site.py: 184 warnings
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.00-3.00 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_diabatic.py::test_an_ion_hop_is_found_by_the_search
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 4 atom(s) have their nearest bonded neighbour at 3.00-3.00 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_diabatic.py::test_an_ion_hop_is_found_by_the_search
+  /workspace/trace/trace_redox/bound.py:689: EnvelopeShellWarning: 4 atom(s) have their nearest bonded neighbour at 3.00-3.00 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    return assemble(h, pos, edge_index, edge_vec, edge_len, heads, config, **keywords)
+
+tests/redox/test_redox_extensivity.py::test_the_dipole_block_of_a_periodic_cell_holds_the_atoms_own_image_sum[bulk 2x1x1]
+tests/redox/test_redox_extensivity.py::test_the_in_phase_state_polarizability_term_is_extensive[bulk 2x1x1]
+tests/redox/test_redox_extensivity.py::test_the_onsite_correction_is_the_exact_energy_of_the_state_s_own_stiffness[bulk]
+  /workspace/trace/trace_redox/bound.py:689: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 3.28-3.28 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    return assemble(h, pos, edge_index, edge_vec, edge_len, heads, config, **keywords)
+
+tests/redox/test_redox_extensivity.py::test_the_dipole_block_of_a_periodic_cell_holds_the_atoms_own_image_sum[bulk 2x1x1]
+tests/redox/test_redox_extensivity.py::test_the_in_phase_state_polarizability_term_is_extensive[bulk 2x1x1]
+  /workspace/trace/trace_redox/bound.py:689: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.28-3.28 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    return assemble(h, pos, edge_index, edge_vec, edge_len, heads, config, **keywords)
+
+tests/redox/test_redox_extensivity.py::test_the_dipole_block_of_a_periodic_cell_holds_the_atoms_own_image_sum[slab 2x1]
+tests/redox/test_redox_extensivity.py::test_the_dipole_block_of_a_periodic_cell_holds_the_atoms_own_image_sum[slab 2x2]
+tests/redox/test_redox_extensivity.py::test_the_in_phase_state_polarizability_term_is_extensive[slab 2x1]
+tests/redox/test_redox_extensivity.py::test_the_in_phase_state_polarizability_term_is_extensive[slab 2x2]
+tests/redox/test_redox_extensivity.py::test_the_onsite_correction_is_the_exact_energy_of_the_state_s_own_stiffness[slab]
+  /workspace/trace/trace_redox/bound.py:689: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 3.32-3.32 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    return assemble(h, pos, edge_index, edge_vec, edge_len, heads, config, **keywords)
+
+tests/redox/test_redox_extensivity.py::test_the_dipole_block_of_a_periodic_cell_holds_the_atoms_own_image_sum[slab 2x1]
+tests/redox/test_redox_extensivity.py::test_the_in_phase_state_polarizability_term_is_extensive[slab 2x1]
+  /workspace/trace/trace_redox/bound.py:689: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.32-3.32 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    return assemble(h, pos, edge_index, edge_vec, edge_len, heads, config, **keywords)
+
+tests/redox/test_redox_extensivity.py::test_the_dipole_block_of_a_periodic_cell_holds_the_atoms_own_image_sum[slab 2x2]
+tests/redox/test_redox_extensivity.py::test_the_in_phase_state_polarizability_term_is_extensive[slab 2x2]
+  /workspace/trace/trace_redox/bound.py:689: EnvelopeShellWarning: 4 atom(s) have their nearest bonded neighbour at 3.32-3.32 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    return assemble(h, pos, edge_index, edge_vec, edge_len, heads, config, **keywords)
+
+tests/redox/test_redox_fragments.py::test_the_exact_ensemble_at_the_ionic_neutral_crossing
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 9.43-9.43 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_fragments.py::test_the_exact_ensemble_at_the_ionic_neutral_crossing
+  /workspace/trace/trace_redox/bound.py:689: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 9.43-9.43 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    return assemble(h, pos, edge_index, edge_vec, edge_len, heads, config, **keywords)
+
+tests/redox/test_redox_free_width.py::test_the_ewald_route_equals_the_plane_wave_route[False-pbc0-cell0]
+tests/redox/test_redox_free_width.py::test_the_ewald_route_equals_the_plane_wave_route[False-pbc1-cell1]
+tests/redox/test_redox_free_width.py::test_the_ewald_route_equals_the_plane_wave_route[True-pbc0-cell0]
+tests/redox/test_redox_free_width.py::test_the_ewald_route_equals_the_plane_wave_route[True-pbc1-cell1]
+tests/redox/test_redox_free_width.py::test_only_the_same_image_on_site_terms_take_the_self_width[True]
+tests/redox/test_redox_periodic.py::test_equal_widths_reproduce_the_ewald_lattice_blocks[False-pbc0-cell0]
+tests/redox/test_redox_periodic.py::test_equal_widths_reproduce_the_ewald_lattice_blocks[False-pbc1-cell1]
+tests/redox/test_redox_periodic.py::test_equal_widths_reproduce_the_ewald_lattice_blocks[True-pbc0-cell0]
+tests/redox/test_redox_periodic.py::test_equal_widths_reproduce_the_ewald_lattice_blocks[True-pbc1-cell1]
+  /workspace/trace/trace_redox/bound.py:689: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 3.11-3.11 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    return assemble(h, pos, edge_index, edge_vec, edge_len, heads, config, **keywords)
+
+tests/redox/test_redox_isolated_limits.py::test_the_nacl_ionic_curve_crosses_at_the_exact_radius
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 9.13-9.13 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_isolated_limits.py::test_the_nacl_ionic_curve_crosses_at_the_exact_radius
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 9.73-9.73 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_isolated_limits.py::test_forces_are_minus_the_gradient_through_the_gate
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 3.55-3.55 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_module.py::test_refusals
+tests/redox/test_redox_module.py::test_refusals
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 2.82-2.82 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_module.py::test_energy_is_continuous_when_a_neighbour_crosses_the_attention_cutoff
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 3.00-3.00 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_periodic.py::test_periodic_forces_are_minus_the_gradient[pbc0-cell0-0.0]
+tests/redox/test_redox_periodic.py::test_periodic_forces_are_minus_the_gradient[pbc1-cell1-1.0]
+tests/redox/test_redox_periodic.py::test_periodic_forces_are_minus_the_gradient[pbc2-cell2-0.0]
+tests/redox/test_redox_periodic.py::test_periodic_stress_is_the_strain_derivative
+tests/redox/test_redox_periodic.py::test_energy_is_invariant_under_a_lattice_translation_of_one_atom
+tests/redox/test_redox_periodic.py::test_periodic_refusals
+tests/redox/test_redox_periodic.py::test_periodic_refusals
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 3.11-3.11 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_periodic.py::test_symmetry_equivalent_ions_of_a_rock_salt_crystal_carry_equal_charges
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 8 atom(s) have their nearest bonded neighbour at 2.82-2.82 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_polarizability_prior.py::test_a_structure_with_several_configurations_trains_on_the_whole_response[uncoupled]
+tests/redox/test_redox_polarizability_prior.py::test_a_structure_with_several_configurations_trains_on_the_whole_response[coupled]
+  /workspace/trace/trace_redox/module.py:908: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.00-3.00 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(
+
+tests/redox/test_redox_states.py::test_k2_equals_k1_where_the_second_cation_state_is_irrelevant
+tests/redox/test_redox_states.py::test_k2_equals_k1_where_the_second_cation_state_is_irrelevant
+tests/redox/test_redox_states.py::test_k2_equals_k1_where_the_second_cation_state_is_irrelevant
+tests/redox/test_redox_states.py::test_k2_equals_k1_where_the_second_cation_state_is_irrelevant
+tests/redox/test_redox_states.py::test_k2_equals_k1_where_the_second_cation_state_is_irrelevant
+tests/redox/test_redox_states.py::test_k2_equals_k1_where_the_second_cation_state_is_irrelevant
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 1 atom(s) have their nearest bonded neighbour at 2.87-2.87 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py: 51 warnings
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.80-2.80 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_module_shifts_each_class_of_configuration_by_its_entry[3.3]
+tests/redox/test_redox_two_site.py::test_the_module_shifts_each_class_of_configuration_by_its_entry[3.3]
+tests/redox/test_redox_two_site.py::test_the_module_shifts_each_class_of_configuration_by_its_entry[3.3]
+tests/redox/test_redox_two_site.py::test_the_module_shifts_each_class_of_configuration_by_its_entry[3.3]
+tests/redox/test_redox_two_site.py::test_the_module_shifts_each_class_of_configuration_by_its_entry[3.3]
+tests/redox/test_redox_two_site.py::test_the_module_shifts_each_class_of_configuration_by_its_entry[3.3]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.30-3.30 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py: 11 warnings
+  /.uv/python_install/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/dataclasses.py:1588: DeprecationWarning: ElectrostaticConfig(check_hardness_floor=False) is deprecated and does not disable the hardness-floor check: eta >= S_0(sigma) is an invariant asserted when ElectrostaticParams is built (SPEC 17.3). It only skips a redundant re-check.
+    return obj.__class__(**changes)
+
+tests/redox/test_redox_two_site.py::test_the_modules_hop_inside_and_beyond_the_window
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.25-3.25 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_modules_hop_inside_and_beyond_the_window
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.50-3.50 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_modules_hop_inside_and_beyond_the_window
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 4.20-4.20 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.63-2.63 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.64-2.64 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.65-2.65 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.66-2.66 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.67-2.67 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.68-2.68 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.69-2.69 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.70-2.70 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.71-2.71 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.72-2.72 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.73-2.73 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.74-2.74 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.75-2.75 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.76-2.76 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.77-2.77 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.78-2.78 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.79-2.79 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.81-2.81 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.82-2.82 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.83-2.83 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.84-2.84 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.85-2.85 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.86-2.86 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.87-2.87 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.88-2.88 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.89-2.89 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.90-2.90 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.91-2.91 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.92-2.92 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.93-2.93 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.94-2.94 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.95-2.95 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.96-2.96 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.97-2.97 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.98-2.98 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 2.99-2.99 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.01-3.01 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.03-3.03 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.04-3.04 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.05-3.05 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.06-3.06 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.07-3.07 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.08-3.08 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.09-3.09 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.10-3.10 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.11-3.11 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.12-3.12 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.13-3.13 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.14-3.14 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.15-3.15 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.16-3.16 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.17-3.17 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.18-3.18 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.19-3.19 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.20-3.20 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.21-3.21 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.22-3.22 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.23-3.23 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.24-3.24 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.26-3.26 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.27-3.27 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.28-3.28 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.29-3.29 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.31-3.31 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.32-3.32 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.33-3.33 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.34-3.34 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.35-3.35 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.36-3.36 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.37-3.37 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.38-3.38 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.39-3.39 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.40-3.40 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.41-3.41 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.42-3.42 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.43-3.43 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.44-3.44 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.45-3.45 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.46-3.46 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.47-3.47 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.48-3.48 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.49-3.49 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.51-3.51 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.52-3.52 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.53-3.53 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.54-3.54 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.55-3.55 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.56-3.56 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.57-3.57 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.58-3.58 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.59-3.59 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[0.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[-1.0]
+tests/redox/test_redox_two_site.py::test_the_energy_of_the_dimer_has_no_steps[1.0]
+  /workspace/trace/trace_redox/bound.py:699: EnvelopeShellWarning: 2 atom(s) have their nearest bonded neighbour at 3.60-3.60 A, inside the dissociation envelope's switching shell (onset 2.62 A = 0.75 x r_max 3.5 A). The switch then biases the bond-length dependence of charge transfer and the Born charges (SPEC 17.4). Use ElectrostaticHeads(r_max >= ~1.4 x the first-shell bond length) or a larger envelope_onset.
+    assembly = assemble(h, pos, edge_index, edge_vec, edge_len, heads,
+
+tests/test_aot_export.py: 14 warnings
+  /workspace/venv/lib/python3.12/site-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+tests/test_aot_export.py: 1 warning
+tests/test_fused_attention_gpu.py: 1 warning
+tests/test_fused_cg_gpu.py: 1 warning
+tests/test_fused_edges_gpu.py: 2 warnings
+tests/test_fused_node_chain_gpu.py: 1 warning
+tests/test_fused_softmax_gpu.py: 2 warnings
+tests/test_generated_cg_gpu.py: 3 warnings
+  /.uv/python_install/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+    return cls.__new__(cls, *args)
+
+tests/test_architecture_v3.py::test_v3_lammps_wrapper_supports_position_and_strain_gradients
+tests/test_lammps_deploy.py::test_lammps_energy_export_supports_position_and_strain_gradients
+  /workspace/venv/lib/python3.12/site-packages/torch/jit/_trace.py:1006: DeprecationWarning: `torch.jit.trace` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+tests/test_architecture_v3.py::test_v3_lammps_wrapper_supports_position_and_strain_gradients
+tests/test_lammps_deploy.py::test_lammps_energy_export_supports_position_and_strain_gradients
+  /workspace/venv/lib/python3.12/site-packages/torch/jit/_trace.py:1145: DeprecationWarning: `torch.jit.trace_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+tests/test_architecture_v3.py::test_v3_lammps_wrapper_supports_position_and_strain_gradients
+tests/test_lammps_deploy.py::test_lammps_energy_export_supports_position_and_strain_gradients
+  /workspace/venv/lib/python3.12/site-packages/torch/__init__.py:2271: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if not condition:
+
+tests/test_architecture_v3.py::test_v3_lammps_wrapper_supports_position_and_strain_gradients
+tests/test_lammps_deploy.py::test_lammps_energy_export_supports_position_and_strain_gradients
+  /workspace/trace/transformers_ace/deploy.py:181: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if self.atomic_energy_tensor.numel() > 0:
+
+tests/test_fused_attention_gpu.py::test_fused_attention_package
+  /workspace/venv/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:320: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+    warnings.warn(
+
+tests/test_lammps_deploy.py::test_lammps_energy_export_supports_position_and_strain_gradients
+  /workspace/trace/flashace/model.py:1305: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if receiver.numel() == 0 or not self._uses_attention_update:
+
+tests/test_lammps_deploy.py::test_lammps_energy_export_supports_position_and_strain_gradients
+  /workspace/trace/flashace/model.py:1091: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if logits.numel() == 0:
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/electrostatics/test_lattice_pair_list.py:171: benchmark data not present
+SKIPPED [2] tests/redox/test_redox_covalent_units.py:150: experiments/benchmarks_4g/data_pfn/Carbon_chain_test.xyz not present (derived benchmark data, not in git); make it with experiments/benchmarks_4g/prepare_all.sh (raw 4G-HDNNP data under $TRACE_4G_RAW)
+SKIPPED [4] tests/redox/test_redox_fermi_band.py:198: the saved band arrays of the Au2/MgO cells are not on this machine (a gitignored run directory)
+SKIPPED [4] tests/test_lammps_aot_padding.py:34: not present, not in git: tests/cspbi3/results/relaxed/cubic_alpha_phase.vasp (make it with python tests/cspbi3/evaluate_phases.py --model <checkpoint> --relax)
+SKIPPED [1] tests/test_lammps_aot_padding.py:34: not present, not in git: tests/cspbi3/results/relaxed/cubic_alpha_phase.vasp (make it with python tests/cspbi3/evaluate_phases.py --model <checkpoint> --relax); training/h100_run/model_h100.pt (*.pt is gitignored; train it with training/h100_run/config_h100.yaml)
+SKIPPED [2] tests/test_lammps_pair_regressions.py:114: needs TRACE_LMP_KK, TRACE_LMP_CPU, TRACE_PKG_CS, TRACE_PKG_WAT (GPU host)
+SKIPPED [2] tests/test_lammps_pair_regressions.py:131: needs TRACE_LMP_KK, TRACE_LMP_CPU, TRACE_PKG_CS, TRACE_PKG_WAT (GPU host)
+SKIPPED [2] tests/test_lammps_pair_regressions.py:161: needs TRACE_LMP_KK, TRACE_LMP_CPU, TRACE_PKG_CS, TRACE_PKG_WAT (GPU host)
+SKIPPED [2] tests/test_lammps_pair_regressions.py:178: needs TRACE_LMP_KK, TRACE_LMP_CPU, TRACE_PKG_CS, TRACE_PKG_WAT (GPU host)
+1 failed, 2290 passed, 20 skipped, 2 xfailed, 696 warnings in 1519.46s (0:25:19)
+EXIT=1

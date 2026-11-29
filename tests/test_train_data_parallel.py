@@ -185,7 +185,7 @@ def test_seeded_runs_differ_from_each_other_only_through_the_seed(tmp_path):
 
 @pytest.mark.parametrize("override,match", [
     ({"batched_graphs": False}, "batched_graphs"),
-    ({"device": "cuda"}, "cpu"),
+    ({"device": "cuda", "data_parallel": "exact"}, "allreduce"),   # the bitwise mode is CPU only
 ])
 def test_unsupported_parallel_settings_are_refused(override, match):
     config = {"device": "cpu", "batched_graphs": True, **override}

@@ -1,0 +1,24 @@
+W1129 08:29:45.409000 8439 torch/distributed/run.py:862] 
+W1129 08:29:45.409000 8439 torch/distributed/run.py:862] *****************************************
+W1129 08:29:45.409000 8439 torch/distributed/run.py:862] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1129 08:29:45.409000 8439 torch/distributed/run.py:862] *****************************************
+Deterministic mode: ON (CUBLAS_WORKSPACE_CONFIG=:4096:8, ~7% slower)
+--- Loading W2_b8.yaml ---
+Data parallel: 2 processes (nccl, allreduce); each optimiser step's 2 batches are dealt out and their gradients summed by one all-reduce, so the run is the sequential one to round-off
+PyTorch CPU threads: 16 intra-op, 1 inter-op
+Reading data from ./train.extxyz...
+Stress labels: 979/979 structures
+Blocked split: 863 Training | 100 Validation | 16 Gap-excluded
+WARNING: the composition matrix has rank 1 < 3 species (I, Cs, Pb). Per-species reference energies are not separately identifiable from this dataset; the minimum-norm solution is used. The total reference per structure is correct, but do not reuse these per-species values for a different composition.
+Solved per-species reference energies from training set -> I: -43.440878 eV, Cs: -14.480293 eV, Pb: -14.480293 eV
+Using per-species reference energies for normalization: I: -43.440878 eV, Cs: -14.480293 eV, Pb: -14.480293 eV
+--- Initializing Transformers-ACE ---
+Optimizer: muon
+Optimizer groups: muon_matrix: Muon, tensors=4, params=27648, lr=0.001; adamw_aux_decay: AdamW, tensors=16, params=103392, lr=0.001; adamw_aux_no_decay: AdamW, tensors=15, params=837, lr=0.001
+Epoch |       Loss |    E (meV) |    E_free |   force_RMSE |    force_MSE |    force_MAE |     S_RMSE ||   Val Loss |      Val E | Val E_free |   Val force_RMSE |    Val force_MSE |   Val S_RMSE
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    1 |     0.3313 |      36.32 |     36.05 |     0.180920 |     0.032732 |     0.123322 |     0.0016 ||     0.1680 |      13.18 |      13.14 |         0.128485 |         0.016508 |     0.001653
+Saved checkpoint to W2_b8.pt
+New best validation loss at epoch 1: 0.167990
+    2 |     0.2837 |      20.36 |     20.11 |     0.134262 |     0.018026 |     0.092596 |     0.0010 ||     0.1859 |       8.39 |       7.68 |         0.114523 |         0.013115 |     0.000739
+Training finished. Best checkpoint: W2_b8.pt (epoch 1).

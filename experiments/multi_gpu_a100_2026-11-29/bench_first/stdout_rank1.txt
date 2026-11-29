@@ -1,0 +1,24 @@
+Deterministic mode: ON (CUBLAS_WORKSPACE_CONFIG=:4096:8, ~7% slower)
+--- Loading E_2gpu_b8_acc2.yaml ---
+Data parallel: 2 processes (nccl, allreduce); each optimiser step's 2 batches are dealt out and their gradients summed by one all-reduce, so the run is the sequential one to round-off
+PyTorch CPU threads: 16 intra-op, 1 inter-op
+Reading data from ./train.extxyz...
+Stress labels: 979/979 structures
+Blocked split: 863 Training | 100 Validation | 16 Gap-excluded
+WARNING: the composition matrix has rank 1 < 3 species (I, Cs, Pb). Per-species reference energies are not separately identifiable from this dataset; the minimum-norm solution is used. The total reference per structure is correct, but do not reuse these per-species values for a different composition.
+Solved per-species reference energies from training set -> I: -43.440878 eV, Cs: -14.480293 eV, Pb: -14.480293 eV
+Using per-species reference energies for normalization: I: -43.440878 eV, Cs: -14.480293 eV, Pb: -14.480293 eV
+--- Initializing Transformers-ACE ---
+Optimizer: muon
+Optimizer groups: muon_matrix: Muon, tensors=4, params=27648, lr=0.001; adamw_aux_decay: AdamW, tensors=16, params=103392, lr=0.001; adamw_aux_no_decay: AdamW, tensors=15, params=837, lr=0.001
+Epoch |       Loss |    E (meV) |    E_free |   force_RMSE |    force_MSE |    force_MAE |     S_RMSE ||   Val Loss |      Val E | Val E_free |   Val force_RMSE |    Val force_MSE |   Val S_RMSE
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    1 |     0.3313 |      36.32 |     36.05 |     0.180920 |     0.032732 |     0.123322 |     0.0016 ||     0.1680 |      13.18 |      13.14 |         0.128485 |         0.016508 |     0.001653
+New best validation loss at epoch 1: 0.167990
+    2 |     0.2740 |      28.25 |     28.07 |     0.131814 |     0.017375 |     0.090840 |     0.0010 ||     0.1617 |      22.69 |       6.98 |         0.110289 |         0.012164 |     0.000629
+New best validation loss at epoch 2: 0.161746
+    3 |     0.1659 |      11.56 |     11.56 |     0.111568 |     0.012447 |     0.075740 |     0.0006 ||     0.1173 |       8.84 |       5.71 |         0.096237 |         0.009262 |     0.000496
+New best validation loss at epoch 3: 0.117321
+    4 |     0.1326 |       8.41 |      8.41 |     0.101693 |     0.010341 |     0.068367 |     0.0005 ||     0.1058 |       9.83 |       5.10 |         0.090922 |         0.008267 |     0.000480
+New best validation loss at epoch 4: 0.105780
+Training finished. Best checkpoint: E_2gpu_b8_acc2.pt (epoch 4).

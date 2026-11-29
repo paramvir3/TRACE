@@ -1,0 +1,26 @@
+Deterministic mode: ON (CUBLAS_WORKSPACE_CONFIG=:4096:8, ~7% slower)
+--- Loading dp128.yaml ---
+Data parallel: 2 processes (nccl, allreduce); each optimiser step's 2 batches are dealt out and their gradients summed by one all-reduce, so the run is the sequential one to round-off
+PyTorch CPU threads: 16 intra-op, 1 inter-op
+Reading data from ./train.extxyz...
+Stress labels: 979/979 structures
+Blocked split: 863 Training | 100 Validation | 16 Gap-excluded
+WARNING: the composition matrix has rank 1 < 3 species (I, Cs, Pb). Per-species reference energies are not separately identifiable from this dataset; the minimum-norm solution is used. The total reference per structure is correct, but do not reuse these per-species values for a different composition.
+Solved per-species reference energies from training set -> I: -43.440878 eV, Cs: -14.480293 eV, Pb: -14.480293 eV
+Using per-species reference energies for normalization: I: -43.440878 eV, Cs: -14.480293 eV, Pb: -14.480293 eV
+--- Initializing Transformers-ACE ---
+Optimizer: muon
+Optimizer groups: muon_matrix: Muon, tensors=4, params=27648, lr=0.001; adamw_aux_decay: AdamW, tensors=16, params=103392, lr=0.001; adamw_aux_no_decay: AdamW, tensors=15, params=837, lr=0.001
+Epoch |       Loss |    E (meV) |    E_free |   force_RMSE |    force_MSE |    force_MAE |     S_RMSE ||   Val Loss |      Val E | Val E_free |   Val force_RMSE |    Val force_MSE |   Val S_RMSE
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    1 |     0.7006 |      43.39 |     32.98 |     0.263799 |     0.069590 |     0.183485 |     0.0017 ||     0.3475 |      36.02 |      19.60 |         0.185027 |         0.034235 |     0.001973
+New best validation loss at epoch 1: 0.347543
+    2 |     0.7672 |      79.01 |     29.35 |     0.214912 |     0.046187 |     0.150191 |     0.0017 ||     0.4795 |      79.44 |      18.96 |         0.180382 |         0.032538 |     0.001216
+    3 |     0.5957 |     102.03 |     25.68 |     0.202571 |     0.041035 |     0.143105 |     0.0013 ||     0.4788 |      41.57 |      19.13 |         0.181908 |         0.033091 |     0.001209
+    4 |     0.5572 |      48.72 |     31.46 |     0.198140 |     0.039259 |     0.140328 |     0.0013 ||     0.4510 |      51.10 |      18.32 |         0.180334 |         0.032520 |     0.001110
+    5 |     0.5182 |      47.38 |     25.51 |     0.194431 |     0.037803 |     0.136760 |     0.0012 ||     0.4316 |      85.67 |      17.59 |         0.171885 |         0.029544 |     0.001135
+    6 |     0.4899 |      63.07 |     21.99 |     0.188187 |     0.035414 |     0.131450 |     0.0011 ||     0.3980 |      70.57 |      17.20 |         0.164718 |         0.027132 |     0.001103
+    7 |     0.4688 |      45.27 |     22.25 |     0.183948 |     0.033837 |     0.127963 |     0.0011 ||     0.3838 |      46.89 |      16.81 |         0.161228 |         0.025995 |     0.001103
+    8 |     0.4572 |      27.59 |     21.42 |     0.181753 |     0.033034 |     0.126103 |     0.0011 ||     0.3783 |      32.81 |      16.51 |         0.159742 |         0.025518 |     0.001105
+    9 |     0.4503 |      21.69 |     21.10 |     0.180630 |     0.032627 |     0.125159 |     0.0011 ||     0.3770 |      27.19 |      16.35 |         0.159145 |         0.025327 |     0.001109
+Training finished. Best checkpoint: dp128.pt (epoch 1).
