@@ -1264,6 +1264,36 @@ class MetricTracker:
         self.n_struct += int(p_E.shape[0])
         self.n_atoms = self.n_atoms + n.sum()
 
+    _STATE = ('sse_e', 'sse_s', '_w_sum', '_mean_e', '_m2_e', 'sum_force_mse', 'sum_force_mae',
+              'n_atoms', 'n_stress_comp', 'n_struct', 'n_atoms_e')
+
+    def state(self):
+        """The tracker's sufficient statistics as plain numbers (one host synchronisation).
+
+        Data-parallel ``allreduce`` ranks send these per batch instead of the batch's predictions.
+        """
+        return {name: self._as_float(getattr(self, name)) for name in self._STATE}
+
+    def merge(self, other):
+        """Add another tracker's :meth:`state` to this one.
+
+        Sums and counts add; the offset-free energy error's weighted (mean, M2) merge by Chan et
+        al.'s parallel formula, the one :meth:`update_batched` uses, so merging per-batch states in
+        batch order is that update to round-off.
+        """
+        for name in ('sse_e', 'sse_s', 'sum_force_mse', 'sum_force_mae', 'n_atoms', 'n_atoms_e'):
+            setattr(self, name, getattr(self, name) + other[name])
+        self.n_stress_comp += int(other['n_stress_comp'])
+        self.n_struct += int(other['n_struct'])
+        w_b = other['_w_sum']
+        if w_b > 0.0:
+            w_a = self._w_sum
+            delta = other['_mean_e'] - self._mean_e
+            w_new = w_a + w_b
+            self._mean_e = self._mean_e + delta * w_b / w_new
+            self._m2_e = self._m2_e + other['_m2_e'] + delta ** 2 * w_a * w_b / w_new
+            self._w_sum = w_new
+
     def _as_float(self, x):
         return float(x) if not torch.is_tensor(x) else float(x.detach().cpu())
 
@@ -1531,20 +1561,49 @@ def _seeded_batches(loader, seed, epoch):
         index += 1
 
 
+DATA_PARALLEL_MODES = ('exact', 'allreduce')
+
+
+def data_parallel_mode(config):
+    """``config['data_parallel']``, defaulting to ``'exact'`` on the CPU and ``'allreduce'`` on CUDA.
+
+    * ``exact`` (:class:`_DataParallel`, gloo): every rank gathers every batch gradient and sums them in
+      batch order, so the run is the sequential one bit for bit.  CPU only.
+    * ``allreduce`` (:class:`_AllReduceDataParallel`, NCCL on CUDA, gloo on the CPU): each rank sums its
+      own batches' gradients and one all-reduce sums the ranks'; the run is the sequential one to the
+      round-off of adding each window's batch gradients in another order.
+    """
+    device = str(config.get('device', 'cpu')).split(':')[0]
+    mode = config.get('data_parallel', 'allreduce' if device == 'cuda' else 'exact')
+    if mode not in DATA_PARALLEL_MODES:
+        raise ValueError(f"data_parallel must be one of {DATA_PARALLEL_MODES}, not {mode!r}")
+    return mode
+
+
 def data_parallel_world(config, environ=os.environ):
     """``(rank, world size)`` of a ``torchrun`` launch, ``(0, 1)`` for a single process.
 
-    Data parallelism deals each optimiser step's batches out across processes (see
-    :class:`_DataParallel`).  It is implemented for the batched-graph path on the CPU (gloo).
+    Data parallelism deals each optimiser step's batches (a window of ``grad_accum_steps``) out across
+    processes; see :func:`data_parallel_mode` for how their gradients are summed.  It needs the
+    batched-graph path.  In ``allreduce`` mode ``grad_accum_steps`` must be a multiple of the world
+    size, so every rank evaluates the same number of batches of every full window.
     """
     world = int(environ.get("WORLD_SIZE", "1"))
+    mode = data_parallel_mode(config)
     if world <= 1:
         return 0, 1
     device = str(config.get('device', 'cpu')).split(':')[0]
-    if device != 'cpu':
-        raise ValueError(f"data-parallel training is implemented on device cpu (gloo), not {device!r}")
+    if device not in ('cpu', 'cuda'):
+        raise ValueError(f"data-parallel training runs on cpu or cuda, not {device!r}")
+    if device == 'cuda' and mode != 'allreduce':
+        raise ValueError("data-parallel training on cuda needs data_parallel: allreduce (NCCL)")
     if not config.get('batched_graphs', False):
         raise ValueError("data-parallel training needs batched_graphs: true")
+    accum = max(1, int(config.get('grad_accum_steps', 1)))
+    if mode == 'allreduce' and accum % world:
+        raise ValueError(
+            f"data_parallel: allreduce needs grad_accum_steps ({accum}) to be a multiple of the number of "
+            f"processes ({world}): each optimiser step's batches are dealt out across them")
     return int(environ.get("RANK", "0")), world
 
 
@@ -1607,6 +1666,19 @@ class _DataParallel:
     def owns(self, position):
         return position % self.world == self.rank
 
+    # How a rank's metric updates travel: recorded calls, replayed in batch order (exact mode).
+    @staticmethod
+    def metric_recorder(tracker_class):
+        return _CallRecorder()
+
+    @staticmethod
+    def metric_payload(recorder):
+        return recorder.calls
+
+    @staticmethod
+    def replay_metrics(payload, tracker):
+        _CallRecorder.replay(payload, tracker)
+
     def keep_gradients(self, batch_index, parameters):
         """Take this batch's gradients out of ``.grad``, so the next batch starts from None."""
         self._kept.append((batch_index, [p.grad for p in parameters]))
@@ -1662,6 +1734,114 @@ class _DataParallel:
         reference = local.clone()
         self.dist.broadcast(reference, src=0)
         differs = torch.tensor([0 if torch.equal(local, reference) else 1], dtype=torch.int64)
+        self.dist.all_reduce(differs)
+        if int(differs.item()):
+            raise RuntimeError(
+                f"data-parallel ranks diverged: {int(differs.item())} rank(s) hold parameters or buffers "
+                "that differ from rank 0's although rank 0's state is broadcast after every step"
+            )
+
+
+def _to_cpu(value):
+    """``value`` with every tensor detached and moved to the CPU (lists, tuples and dicts walked)."""
+    if torch.is_tensor(value):
+        return value.detach().cpu()
+    if isinstance(value, (list, tuple)):
+        return type(value)(_to_cpu(v) for v in value)
+    if isinstance(value, dict):
+        return {k: _to_cpu(v) for k, v in value.items()}
+    return value
+
+
+class _BatchStatistics:
+    """Stands in for a metric tracker on an ``allreduce`` rank: a fresh tracker per batch.
+
+    The batch's sufficient statistics (:meth:`MetricTracker.state`), a few numbers, are what the rank
+    sends at the end of the epoch, instead of the batch's predictions and targets.
+    """
+
+    def __init__(self, tracker_class):
+        self.tracker = tracker_class()
+
+    def __getattr__(self, name):
+        if name.startswith('__') or name == 'tracker':
+            raise AttributeError(name)
+        return getattr(self.tracker, name)
+
+
+class _AllReduceDataParallel(_DataParallel):
+    """Data parallelism whose gradient sum is one all-reduce: NCCL on GPUs, gloo on the CPU.
+
+    The batches are dealt out exactly as by :class:`_DataParallel`.  Each rank lets ``.grad``
+    accumulate over its own batches of a window; :meth:`sum_gradients` then sums the ranks' partial
+    sums with a single all-reduce of one flat buffer per dtype, together with a per-parameter count
+    of the ranks that produced a gradient, so a parameter no batch reached keeps ``grad None`` as in
+    a sequential run.  Every rank receives the same buffer, so all ranks step identically; rank 0's
+    parameters and buffers are still broadcast after every step, coalesced into one flat buffer per
+    dtype.  Metrics travel as per-batch sufficient statistics (:class:`_BatchStatistics`).
+
+    The run equals the sequential one with the same ``grad_accum_steps`` up to the order in which a
+    window's batch gradients are added (tests/test_train_data_parallel_allreduce.py).
+    """
+
+    def keep_gradients(self, batch_index, parameters):
+        """Nothing to set aside: this rank's batch gradients accumulate in ``.grad``."""
+
+    def metric_recorder(self, tracker_class):
+        return _BatchStatistics(tracker_class)
+
+    @staticmethod
+    def metric_payload(recorder):
+        return recorder.tracker.state()
+
+    @staticmethod
+    def replay_metrics(payload, tracker):
+        tracker.merge(payload)
+
+    def sum_gradients(self, parameters):
+        parameters = list(parameters)
+        by_dtype = {}
+        for j, p in enumerate(parameters):
+            by_dtype.setdefault((p.dtype, p.device), []).append(j)
+        for (dtype, device), indices in by_dtype.items():
+            # One buffer: every gradient (zeros where this rank has none), then one flag per parameter
+            # that counts the ranks that produced it.  One concatenation, one all-reduce, and one
+            # host copy of the flags: no per-parameter synchronisation.
+            parts = [parameters[j].grad.reshape(-1) if parameters[j].grad is not None
+                     else torch.zeros(parameters[j].numel(), dtype=dtype, device=device) for j in indices]
+            flags = torch.tensor([float(parameters[j].grad is not None) for j in indices], dtype=dtype)
+            flat = torch.cat(parts + [flags.to(device)])
+            self.dist.all_reduce(flat, op=self.dist.ReduceOp.SUM)
+            reached = flat[-len(indices):].cpu() > 0.0
+            offset = 0
+            for slot, j in enumerate(indices):
+                p = parameters[j]
+                size = p.numel()
+                # A view into the reduced buffer (no copy), as DDP's gradient_as_bucket_view does.
+                p.grad = flat[offset:offset + size].view_as(p) if bool(reached[slot]) else None
+                offset += size
+
+    def broadcast_state(self, model):
+        tensors = [p.data for p in model.parameters()] + list(model.buffers())
+        groups = {}
+        for t in tensors:
+            groups.setdefault((t.dtype, t.device), []).append(t)
+        for group in groups.values():
+            flat = torch.cat([t.detach().reshape(-1) for t in group])
+            self.dist.broadcast(flat, src=0)
+            offset = 0
+            for t in group:
+                t.copy_(flat[offset:offset + t.numel()].view_as(t))
+                offset += t.numel()
+
+    def gather(self, records):
+        return super().gather(_to_cpu(records))
+
+    def check_identical(self, tensors):
+        local = torch.cat([t.detach().contiguous().reshape(-1).view(torch.uint8) for t in tensors])
+        reference = local.clone()
+        self.dist.broadcast(reference, src=0)
+        differs = torch.tensor([0 if torch.equal(local, reference) else 1], dtype=torch.int64, device=local.device)
         self.dist.all_reduce(differs)
         if int(differs.item()):
             raise RuntimeError(
@@ -2008,6 +2188,15 @@ class ElectrostaticMetricTracker:
                     self.sse[name] += float(error.detach().pow(2).sum())
                     self.count[name] += int(error.numel())
 
+    def state(self):
+        """Sums of squared errors and counts per observable (see :meth:`MetricTracker.state`)."""
+        return {'sse': dict(self.sse), 'count': dict(self.count)}
+
+    def merge(self, other):
+        for name in self.sse:
+            self.sse[name] += other['sse'][name]
+            self.count[name] += other['count'][name]
+
     def rmse(self):
         return {
             name: math.sqrt(self.sse[name] / self.count[name]) if self.count[name] else float('nan')
@@ -2125,12 +2314,23 @@ def main(argv=None):
     rank, world = data_parallel_world(config)
     data_parallel = None
     owns_process_group = False
+    parallel_mode = data_parallel_mode(config)
     if world > 1:
         import torch.distributed as dist
+        on_cuda = str(config.get('device', 'cpu')).split(':')[0] == 'cuda'
+        if on_cuda:
+            # One GPU per process: torchrun's LOCAL_RANK picks this process's device.
+            local_rank = int(os.environ.get("LOCAL_RANK", rank))
+            if local_rank >= torch.cuda.device_count():
+                raise ValueError(
+                    f"process with LOCAL_RANK {local_rank} has no GPU ({torch.cuda.device_count()} visible); "
+                    "launch one process per GPU (torchrun --nproc_per_node=<number of GPUs>)")
+            torch.cuda.set_device(local_rank)
+            config['device'] = f"cuda:{local_rank}"
         if not dist.is_initialized():
-            dist.init_process_group(backend="gloo")
+            dist.init_process_group(backend="nccl" if on_cuda else "gloo")
             owns_process_group = True
-        data_parallel = _DataParallel(rank, world)
+        data_parallel = (_AllReduceDataParallel if parallel_mode == 'allreduce' else _DataParallel)(rank, world)
         if rank > 0:
             # One log (rank 0's); the other ranks' output (e.g. a failure diagnosis) goes to a
             # file of its own next to the checkpoint.
@@ -2140,10 +2340,16 @@ def main(argv=None):
     batch_seeded_rng = bool(config.get('batch_seeded_rng', False)) or data_parallel is not None
     configure_determinism(config)
     print(f"--- Loading {config_path} ---")
-    if data_parallel is not None:
+    if data_parallel is not None and parallel_mode == 'exact':
         print(
             f"Data parallel: {world} processes (gloo); each optimiser step's batches are dealt out "
             "and their gradients summed in batch order, so the run is the sequential one bit for bit"
+        )
+    elif data_parallel is not None:
+        print(
+            f"Data parallel: {world} processes ({dist.get_backend()}, allreduce); each optimiser step's "
+            f"{max(1, int(config.get('grad_accum_steps', 1)))} batches are dealt out and their gradients "
+            "summed by one all-reduce, so the run is the sequential one to round-off"
         )
 
     # Validated first, and the dtype set before ANY tensor, dataset, model or
@@ -2738,7 +2944,9 @@ def main(argv=None):
             if batched_graphs:
                 if data_parallel is None or data_parallel.owns(batch_idx % grad_accum_steps):
                     # A data-parallel rank records its metric updates, replayed in batch order below.
-                    recorders = None if data_parallel is None else (_CallRecorder(), _CallRecorder())
+                    recorders = None if data_parallel is None else (
+                        data_parallel.metric_recorder(MetricTracker),
+                        data_parallel.metric_recorder(ElectrostaticMetricTracker))
                     batch_loss = _batched_train_step(
                         model, items, device, _temperature_scale(epoch),
                         config['energy_weight'], force_weight, stress_weight,
@@ -2754,7 +2962,8 @@ def main(argv=None):
                     else:
                         data_parallel.keep_gradients(batch_idx, trainable)
                         train_records.append(
-                            (batch_idx, (batch_loss, len(items), recorders[0].calls, recorders[1].calls))
+                            (batch_idx, (batch_loss, len(items), data_parallel.metric_payload(recorders[0]),
+                                         data_parallel.metric_payload(recorders[1])))
                         )
                 if (batch_idx + 1) % grad_accum_steps == 0:
                     _optimizer_step()
@@ -2898,8 +3107,8 @@ def main(argv=None):
             for _batch, (loss, count, calls, elec_calls) in data_parallel.gather(train_records):
                 total_loss = total_loss + loss
                 total_items_seen += count
-                _CallRecorder.replay(calls, train_metrics)
-                _CallRecorder.replay(elec_calls, train_elec_metrics)
+                data_parallel.replay_metrics(calls, train_metrics)
+                data_parallel.replay_metrics(elec_calls, train_elec_metrics)
 
         avg_train_loss = total_loss / max(1, total_items_seen)
         if torch.is_tensor(avg_train_loss):
@@ -2919,7 +3128,8 @@ def main(argv=None):
                 if data_parallel is None:
                     batch_val_metrics, batch_val_elec_metrics = val_metrics, val_elec_metrics
                 elif data_parallel.owns(val_index):
-                    batch_val_metrics, batch_val_elec_metrics = _CallRecorder(), _CallRecorder()
+                    batch_val_metrics = data_parallel.metric_recorder(MetricTracker)
+                    batch_val_elec_metrics = data_parallel.metric_recorder(ElectrostaticMetricTracker)
                 else:
                     continue
                 items = list(batch)
@@ -2965,7 +3175,8 @@ def main(argv=None):
                 )
                 if data_parallel is not None:
                     val_records.append(
-                        (val_index, (vloss.detach(), batch_val_metrics.calls, batch_val_elec_metrics.calls))
+                        (val_index, (vloss.detach(), data_parallel.metric_payload(batch_val_metrics),
+                                     data_parallel.metric_payload(batch_val_elec_metrics)))
                     )
                 continue
             for item in batch:
@@ -3019,8 +3230,8 @@ def main(argv=None):
         if data_parallel is not None:
             for _batch, (vloss, calls, elec_calls) in data_parallel.gather(val_records):
                 val_loss_accum += vloss
-                _CallRecorder.replay(calls, val_metrics)
-                _CallRecorder.replay(elec_calls, val_elec_metrics)
+                data_parallel.replay_metrics(calls, val_metrics)
+                data_parallel.replay_metrics(elec_calls, val_elec_metrics)
             data_parallel.check_identical(list(model.parameters()) + list(model.buffers()))
         avg_val_loss = val_loss_accum / len(val_atoms)
         val_e, val_f, val_s, val_f_mse, val_f_mae, val_e_free, val_e_bias = val_metrics.get_metrics()
