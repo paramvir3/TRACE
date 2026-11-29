@@ -88,6 +88,15 @@ python train.py --config my_training.yaml
 This writes `model.pt` (the best validation checkpoint), `model_last.pt` and training curves in `plots/`.
 Options are described in [docs/TRAINING.md](docs/TRAINING.md).
 
+On several GPUs of one machine, run one process per GPU:
+
+```bash
+torchrun --nproc_per_node=2 train.py --config my_training.yaml
+```
+
+The config needs `batched_graphs: true` and a `grad_accum_steps` that is a multiple of the number of GPUs. Two A100s
+train 1.8–1.9× as fast as one. See "Several GPUs" in [docs/TRAINING.md](docs/TRAINING.md).
+
 ### 2. Use it from Python (ASE)
 
 ```python
@@ -185,7 +194,7 @@ limitations in one page: [docs/electrostatics/OVERVIEW.md](docs/electrostatics/O
 | topic | where |
 |---|---|
 | installation | [docs/INSTALL.md](docs/INSTALL.md) |
-| training options | [docs/TRAINING.md](docs/TRAINING.md) |
+| training options, multi-GPU training | [docs/TRAINING.md](docs/TRAINING.md) |
 | architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/TRACE_V3.md](docs/TRACE_V3.md) (experimental v3) |
 | GPU performance, AOT and Kokkos, multi-GPU | [docs/GPU.md](docs/GPU.md) |
 | LAMMPS and PLUMED | [docs/LAMMPS.md](docs/LAMMPS.md) |
