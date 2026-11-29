@@ -1,0 +1,4 @@
+steps profiled: 5
+wall per step (profiled, includes profiler overhead): 455.3 ms
+GPU busy (sum of self device time) per step: 119.6 ms
+kernel launches per step: 10709

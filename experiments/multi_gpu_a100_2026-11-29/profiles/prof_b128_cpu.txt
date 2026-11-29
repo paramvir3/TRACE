@@ -1,0 +1,46 @@
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                       cudaLaunchKernel        15.09%     320.171ms        15.09%     320.171ms       5.265us       0.000us         0.00%       0.000us       0.000us         60810  
+                                               aten::mm        10.42%     221.052ms        12.08%     256.159ms      63.421us      95.997ms        12.83%      95.997ms      23.768us          4039  
+enumerate(DataLoader)#_SingleProcessDataLoaderIter._...         8.49%     180.070ms        13.45%     285.273ms      35.659ms       0.000us         0.00%       0.000us       0.000us             8  
+                                              aten::bmm         6.36%     134.980ms         7.33%     155.577ms      59.953us     178.964ms        23.92%     178.964ms      68.965us          2595  
+                                              aten::mul         3.94%      83.591ms         6.23%     132.130ms      14.719us      79.720ms        10.66%      79.720ms       8.880us          8977  
+                                            aten::fill_         3.31%      70.263ms         7.13%     151.281ms       4.383us     107.314ms        14.34%     107.314ms       3.109us         34515  
+                                            aten::empty         3.04%      64.403ms         7.68%     162.927ms       9.827us       0.000us         0.00%      57.279ms       3.455us         16579  
+                                            aten::copy_         2.66%      56.445ms         5.00%     106.108ms       5.795us      63.188ms         8.45%      63.188ms       3.451us         18309  
+                                              aten::add         1.97%      41.874ms         2.87%      60.946ms      14.700us      52.622ms         7.03%      52.622ms      12.692us          4146  
+     autograd::engine::evaluate_function: ViewBackward0         1.56%      33.159ms         6.03%     127.902ms      17.340us       0.000us         0.00%      18.728ms       2.539us          7376  
+autograd::engine::evaluate_function: PermuteBackward...         1.47%      31.078ms         3.15%      66.844ms       8.709us       0.000us         0.00%     483.293us       0.063us          7675  
+                                          aten::reshape         1.43%      30.407ms         8.26%     175.270ms       7.978us       0.000us         0.00%      31.686ms       1.442us         21969  
+                                             aten::view         1.37%      28.955ms         1.37%      28.955ms       1.880us       0.000us         0.00%       0.000us       0.000us         15401  
+                                          aten::permute         1.27%      26.832ms         1.56%      33.142ms       3.085us       0.000us         0.00%       0.000us       0.000us         10744  
+                                           Unrecognized         1.21%      25.744ms         1.21%      25.744ms       2.574ms       0.000us         0.00%       0.000us       0.000us            10  
+      autograd::engine::evaluate_function: MulBackward0         1.21%      25.709ms         5.74%     121.678ms      37.324us       0.000us         0.00%      75.156ms      23.054us          3260  
+                                             aten::add_         1.16%      24.608ms         2.20%      46.658ms      11.194us      60.605ms         8.10%      60.605ms      14.541us          4168  
+                                       aten::as_strided         1.04%      22.136ms         1.04%      22.136ms       0.577us       0.000us         0.00%       0.000us       0.000us         38349  
+                                              aten::sum         1.03%      21.896ms         1.59%      33.702ms      15.973us      21.490ms         2.87%      21.519ms      10.199us          2110  
+                                  cudaStreamSynchronize         1.02%      21.589ms         1.02%      21.589ms      14.706us       0.000us         0.00%       0.000us       0.000us          1468  
+                                      aten::_pin_memory         1.00%      21.226ms         1.56%      33.086ms       4.542us       0.000us         0.00%       0.000us       0.000us          7284  
+                                        cudaMemcpyAsync         0.90%      19.128ms         0.90%      19.128ms       7.898us       0.000us         0.00%       0.000us       0.000us          2422  
+       autograd::engine::evaluate_function: MmBackward0         0.88%      18.580ms        11.15%     236.546ms     118.629us       0.000us         0.00%      80.943ms      40.593us          1994  
+    autograd::engine::evaluate_function: SliceBackward0         0.82%      17.337ms         6.42%     136.091ms      64.713us       0.000us         0.00%     197.198ms      93.770us          2103  
+autograd::engine::evaluate_function: ReshapeAliasBac...         0.79%      16.802ms         3.03%      64.297ms      19.251us       0.000us         0.00%       8.468ms       2.535us          3340  
+                                              aten::div         0.75%      15.842ms         1.20%      25.537ms      12.937us       7.445ms         1.00%       7.445ms       3.771us          1974  
+                                    aten::empty_strided         0.72%      15.306ms         1.49%      31.557ms       6.350us       0.000us         0.00%       2.374ms       0.478us          4970  
+                                              aten::cat         0.72%      15.259ms         0.89%      18.779ms      70.865us       4.186ms         0.56%       4.186ms      15.798us           265  
+                                            MmBackward0         0.65%      13.762ms        10.13%     214.792ms     107.719us       0.000us         0.00%      80.462ms      40.352us          1994  
+                                            aten::slice         0.63%      13.429ms         0.80%      17.060ms       2.791us       0.000us         0.00%       0.000us       0.000us          6113  
+                                        aten::transpose         0.63%      13.287ms         0.86%      18.180ms       2.503us       0.000us         0.00%       0.000us       0.000us          7263  
+                                        aten::is_pinned         0.61%      13.040ms         1.17%      24.819ms       3.407us       0.000us         0.00%       0.000us       0.000us          7284  
+                                 aten::_index_put_impl_         0.58%      12.281ms         3.45%      73.242ms     223.982us      26.087ms         3.49%      39.369ms     120.394us           327  
+                                                aten::t         0.55%      11.666ms         0.93%      19.815ms       4.550us       0.000us         0.00%       0.000us       0.000us          4355  
+autograd::engine::evaluate_function: UnsqueezeBackwa...         0.55%      11.591ms         1.40%      29.622ms      17.044us       0.000us         0.00%       1.749ms       1.006us          1738  
+                                   aten::slice_backward         0.53%      11.280ms         4.56%      96.662ms      45.964us       0.000us         0.00%     114.038ms      54.226us          2103  
+                                            aten::index         0.53%      11.228ms         0.90%      19.131ms      21.914us       5.070ms         0.68%       5.070ms       5.807us           873  
+      autograd::engine::evaluate_function: BmmBackward0         0.53%      11.200ms         7.96%     168.872ms     141.552us       0.000us         0.00%     162.506ms     136.216us          1193  
+                                            aten::clone         0.52%      10.931ms         5.23%     110.888ms      34.459us       0.000us         0.00%      33.512ms      10.414us          3218  
+      autograd::engine::evaluate_function: AddBackward0         0.47%       9.974ms         0.54%      11.403ms       5.920us       0.000us         0.00%       0.000us       0.000us          1926  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 2.121s
+Self CUDA time total: 748.134ms

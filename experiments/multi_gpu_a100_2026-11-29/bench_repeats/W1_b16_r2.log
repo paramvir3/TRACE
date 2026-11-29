@@ -1,0 +1,19 @@
+Deterministic mode: ON (CUBLAS_WORKSPACE_CONFIG=:4096:8, ~7% slower)
+--- Loading W1_b16.yaml ---
+PyTorch CPU threads: 16 intra-op, 1 inter-op
+Reading data from ./train.extxyz...
+Stress labels: 979/979 structures
+Blocked split: 863 Training | 100 Validation | 16 Gap-excluded
+WARNING: the composition matrix has rank 1 < 3 species (I, Cs, Pb). Per-species reference energies are not separately identifiable from this dataset; the minimum-norm solution is used. The total reference per structure is correct, but do not reuse these per-species values for a different composition.
+Solved per-species reference energies from training set -> I: -43.440878 eV, Cs: -14.480293 eV, Pb: -14.480293 eV
+Using per-species reference energies for normalization: I: -43.440878 eV, Cs: -14.480293 eV, Pb: -14.480293 eV
+--- Initializing Transformers-ACE ---
+Optimizer: muon
+Optimizer groups: muon_matrix: Muon, tensors=4, params=27648, lr=0.001; adamw_aux_decay: AdamW, tensors=16, params=103392, lr=0.001; adamw_aux_no_decay: AdamW, tensors=15, params=837, lr=0.001
+Epoch |       Loss |    E (meV) |    E_free |   force_RMSE |    force_MSE |    force_MAE |     S_RMSE ||   Val Loss |      Val E | Val E_free |   Val force_RMSE |    Val force_MSE |   Val S_RMSE
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    1 |     0.4158 |      48.30 |     46.69 |     0.202757 |     0.041110 |     0.139322 |     0.0015 ||     0.2141 |      38.10 |      13.76 |         0.145328 |         0.021120 |     0.001202
+Saved checkpoint to W1_b16.pt
+New best validation loss at epoch 1: 0.214097
+    2 |     0.3790 |      20.65 |     20.65 |     0.160520 |     0.025767 |     0.111485 |     0.0011 ||     0.2974 |      12.95 |      11.36 |         0.136594 |         0.018658 |     0.001052
+Training finished. Best checkpoint: W1_b16.pt (epoch 1).
