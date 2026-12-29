@@ -7,7 +7,7 @@ PairStyle(transformers_ace, PairTransformersACE);
 #ifndef LMP_PAIR_TRANSFORMERS_ACE_H
 #define LMP_PAIR_TRANSFORMERS_ACE_H
 
-#include "pair.h"
+#include "pair_trace_base.h"
 
 #include <torch/script.h>
 #include <torch/torch.h>
@@ -20,7 +20,7 @@ PairStyle(transformers_ace, PairTransformersACE);
 
 namespace LAMMPS_NS {
 
-class PairTransformersACE : public Pair {
+class PairTransformersACE : public PairTraceBase {
  public:
   PairTransformersACE(class LAMMPS *);
   ~PairTransformersACE() override;

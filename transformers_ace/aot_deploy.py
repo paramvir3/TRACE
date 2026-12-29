@@ -55,13 +55,13 @@ def default_rewrites(type_map: Sequence[str], architecture_version: int, species
                      fold_attention: bool = True) -> dict:
     """The exact rewrites every export applies by default (make_aot_compatible keywords).
 
-    - species fold of the density's radial weights (T2, 2026-11-19), for the v2 descriptor it covers; a type map may
+    - species fold of the density's radial weights (T2, 2026-11-19), for the v2 descriptor and v5's; a type map may
       repeat an element (two LAMMPS types of one element), the fold is over distinct species;
     - key fold and values after aggregation in the attention (T3, 2026-11-19);
     - the descriptor's radial basis shared with the attention blocks only where it is the same ("auto", 2026-11-27:
       sharing it unconditionally refused models whose bases differ, e.g. radial_trainable).
     """
-    species = [atomic_numbers[symbol] for symbol in type_map] if species_fold and architecture_version == 2 else None
+    species = [atomic_numbers[symbol] for symbol in type_map] if species_fold and architecture_version in (2, 5) else None
     share = "auto" if species is not None and fold_attention else False
     return dict(species=species, fold_attention=fold_attention, share_radial_basis=share)
 
@@ -109,13 +109,14 @@ def compile_lammps_aot_model(
     # Before make_aot_compatible touches the model: its rewrites would otherwise
     # reach the electrostatic heads first and fail on something unrelated.
     refuse_electrostatics(calculator.model, "compile_lammps_aot_model")
-    # LAMMPSEnergyModel supports v2, v3 and v4; v2 is the production architecture
+    calculator.check_elements([atomic_numbers[symbol] for symbol in type_map])
+    # LAMMPSEnergyModel supports v2 to v5; v2 is the production architecture
     # of the manuscript, so it must be exportable. The AOT-compatible rewrites in
     # make_aot_compatible cover every module v2 uses (o3.Linear,
     # FullyConnectedTensorProduct, Norm, SphericalHarmonics).
     architecture_version = int(getattr(calculator.model, "architecture_version", 0))
-    if architecture_version not in (2, 3, 4):
-        raise ValueError("AOT LAMMPS deployment supports TRACE architecture_version 2, 3 or 4")
+    if architecture_version not in (2, 3, 4, 5):
+        raise ValueError("AOT LAMMPS deployment supports TRACE architecture_version 2, 3, 4 or 5")
     if calculator.model.l_max > 3:
         raise ValueError("AOT LAMMPS deployment currently supports l_max <= 3")
 

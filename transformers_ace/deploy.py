@@ -53,13 +53,17 @@ class LAMMPSEnergyModel(nn.Module):
         super().__init__()
         refuse_electrostatics(model, "LAMMPSEnergyModel")
         self.architecture_version = int(getattr(model, "architecture_version", 0))
-        if self.architecture_version not in (2, 3, 4):
-            raise ValueError("LAMMPSEnergyModel supports TRACE architecture versions 2 and 3")
+        if self.architecture_version not in (2, 3, 4, 5):
+            raise ValueError("LAMMPSEnergyModel supports TRACE architecture_version 2, 3, 4 or 5")
+        # v5 is v2 with another attention block and another way to sum the density, behind the same calls
+        self.v2_layout = self.architecture_version in (2, 5)
         # T6 (inference speed, 2026-11-19): node work on rows 0..local_rows only. LAMMPS puts local atoms first;
         # row local_rows is a sink for every edge whose receiver lies at or beyond it (the padding edges, as long as
         # nlocal <= local_rows, which the pair style enforces). Exact for the energy, forces and virial.
         if local_rows is not None:
-            if self.architecture_version != 2 or not hasattr(model.ace, "_node_output"):
+            if getattr(model, "v5_options", {}).get("transformer_passes"):
+                raise ValueError("local_rows forms the density once and then the products; transformer_passes needs the bonds again")
+            if not self.v2_layout or not hasattr(model.ace, "_node_output"):
                 raise ValueError("local_rows needs the architecture v2 descriptor (ACEV2Descriptor._node_output)")
             if int(local_rows) < 1:
                 raise ValueError("local_rows must be positive")
@@ -118,7 +122,7 @@ class LAMMPSEnergyModel(nn.Module):
             )
         edge_len = torch.norm(edge_vec, dim=1)
 
-        if self.architecture_version == 2 and self.local_rows is not None:
+        if self.v2_layout and self.local_rows is not None:
             rows = self.local_rows + 1
             receiver = edge_index[1].clamp_max(self.local_rows)
             node_attrs = self.emb(z)
@@ -137,7 +141,7 @@ class LAMMPSEnergyModel(nn.Module):
             atomic_energy = self.readout(h[:, : self.hidden_dim]).view(-1)
             z = z[:rows]
             local_mask = local_mask[:rows]
-        elif self.architecture_version == 2:
+        elif self.v2_layout:
             h, edge_features, cutoff = self.ace(
                 self.emb(z),
                 edge_index,
@@ -309,8 +313,9 @@ def export_lammps_model(
     calculator = TransformersACECalculator(model_path=str(checkpoint), device=device)
     model = calculator.model.eval()
     refuse_electrostatics(model, "export_lammps_model")
-    if int(getattr(model, "architecture_version", 0)) not in (2, 3, 4):
-        raise ValueError("Native LAMMPS export supports architecture_version=2, 3, or 4 checkpoints")
+    calculator.check_elements([atomic_numbers[symbol] for symbol in type_map])
+    if int(getattr(model, "architecture_version", 0)) not in (2, 3, 4, 5):
+        raise ValueError("Native LAMMPS export supports architecture_version=2, 3, 4 or 5 checkpoints")
     for parameter in model.parameters():
         parameter.requires_grad_(False)
 

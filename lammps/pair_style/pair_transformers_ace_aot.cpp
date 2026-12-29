@@ -22,16 +22,21 @@
 #include <unordered_map>
 #include <chrono>
 #include <torch/cuda.h>
+#ifdef TRACE_AOT_CUDA
 #include <c10/cuda/CUDAGuard.h>
+#endif
 
 using namespace LAMMPS_NS;
 
-PairTransformersACEAOT::PairTransformersACEAOT(LAMMPS *lmp) : Pair(lmp)
+#ifndef TRACE_AOT_LOADER
+PairTransformersACEAOT::PairTransformersACEAOT(LAMMPS *lmp) : PairTraceBase(lmp)
 {
-  restartinfo = 0;
-  one_coeff = 1;
-  manybody_flag = 1;
+  error->all(FLERR, "pair_style transformers_ace/aot needs LibTorch 2.8 or newer; this LAMMPS was built with LibTorch " TORCH_VERSION
+                    ". Use pair_style transformers_ace, or rebuild.");
 }
+#else
+
+PairTransformersACEAOT::PairTransformersACEAOT(LAMMPS *lmp) : PairTraceBase(lmp) {}
 
 PairTransformersACEAOT::~PairTransformersACEAOT()
 {
@@ -209,9 +214,6 @@ void PairTransformersACEAOT::coeff(int narg, char **arg)
   model_type_atomic_numbers_.clear();
   for (const auto &word : z_words) model_type_atomic_numbers_.push_back(std::stoll(word));
 
-  if (static_cast<int>(model_type_symbols_.size()) != ntypes)
-    error->all(FLERR, "TRACE AOTI type map does not match the number of LAMMPS atom types");
-
   lammps_type_to_z_.assign(ntypes + 1, -1);
   for (int t = 1; t <= ntypes; t++) {
     const std::string symbol(arg[2 + t]);
@@ -243,6 +245,7 @@ double PairTransformersACEAOT::init_one(int, int)
 
 void PairTransformersACEAOT::init_style()
 {
+  check_run("transformers_ace/aot");
   if (force->newton_pair == 0) error->all(FLERR, "pair_style transformers_ace/aot requires newton pair on");
   neighbor->add_request(this, NeighConst::REQ_FULL);
 }
@@ -317,17 +320,21 @@ void PairTransformersACEAOT::allocate_static_inputs()
     // with a fresh plain call (unexplained). Kept for the record; refused until that is resolved.
     error->all(FLERR, "TRACE/AOT: TRACE_AOT_CUDA_GRAPH is disabled (no measured gain; failed a moved-positions check)");
   cuda_graph_mode_ = cuda_graph_mode_ && device_.is_cuda();
+#ifdef TRACE_AOT_CUDA
   if (cuda_graph_mode_) {
     graph_stream_ = c10::cuda::getStreamFromPool(/*isHighPriority=*/false, device_.index());
     device_cell_ = torch::zeros({3, 3}, options);
   }
+#endif
   if (device_edges_mode_) {
     device_edges_scratch_ = torch::empty({2, max_edges_ + 1}, torch::TensorOptions().dtype(torch::kInt64).device(device_));
     host_count_ = torch::zeros({1}, torch::TensorOptions().dtype(torch::kInt64).pinned_memory(pin));
   }
   pending_count_check_ = false;
+#ifdef TRACE_AOT_CUDA
   graph_.reset();
   graph_outputs_.clear();
+#endif
   graph_warmups_ = 0;
 }
 
@@ -363,8 +370,10 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
       *last_end = end;
     }
   } total_timer{timing && device_.is_cuda(), &profile_total_ms_, &profile_between_ms_, &profile_last_end_};
+#ifdef TRACE_AOT_CUDA
   std::optional<c10::cuda::CUDAStreamGuard> stream_guard;
   if (cuda_graph_mode_) stream_guard.emplace(*graph_stream_);
+#endif
 
   // Checked before any work, not after: the model returns a single extensive
   // energy and a global virial, so neither per-atom decomposition exists. The
@@ -661,6 +670,7 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
   try {
     if (!cuda_graph_mode_) {
       outputs = loader_->run(inputs);
+#ifdef TRACE_AOT_CUDA
     } else if (graph_) {
       graph_->replay();
       outputs = graph_outputs_;
@@ -676,6 +686,7 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
       graph_->capture_end();
       graph_->replay();               // capture records, it does not execute
       outputs = graph_outputs_;
+#endif
     }
   } catch (const std::exception &err) {
     std::string message = std::string("TRACE/AOT model execution failed: ") + err.what();
@@ -727,3 +738,5 @@ void PairTransformersACEAOT::compute(int eflag, int vflag)
     for (int k = 0; k < 6; k++) virial[k] += v[k];
   }
 }
+
+#endif    // TRACE_AOT_LOADER

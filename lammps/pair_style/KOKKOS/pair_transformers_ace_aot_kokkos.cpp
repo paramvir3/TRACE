@@ -4,6 +4,8 @@
 
 #include "pair_transformers_ace_aot_kokkos.h"
 
+#ifdef TRACE_AOT_CUDA
+
 #include "atom_kokkos.h"
 #include "atom_masks.h"
 #include "comm.h"
@@ -43,6 +45,7 @@ PairTransformersACEAOTKokkos<DeviceType>::PairTransformersACEAOTKokkos(LAMMPS *l
 template <class DeviceType>
 void PairTransformersACEAOTKokkos<DeviceType>::init_style()
 {
+  check_run("transformers_ace/aot/kk");
   // newton on: LAMMPS returns the ghost forces (3 doubles each). newton off (2026-11-25): this style returns them as
   // float32 in compute(); both settings (pair and bond) must be off, so that Verlet does no reverse communication.
   if (force->newton_pair == 0 && force->newton_bond != 0)
@@ -424,3 +427,5 @@ void PairTransformersACEAOTKokkos<DeviceType>::unpack_reverse_comm(int n, int *l
 namespace LAMMPS_NS {
 template class PairTransformersACEAOTKokkos<LMPDeviceType>;
 }
+
+#endif    // TRACE_AOT_CUDA

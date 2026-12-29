@@ -21,12 +21,7 @@
 
 using namespace LAMMPS_NS;
 
-PairTransformersACE::PairTransformersACE(LAMMPS *lmp) : Pair(lmp)
-{
-  restartinfo = 0;
-  one_coeff = 1;
-  manybody_flag = 1;
-}
+PairTransformersACE::PairTransformersACE(LAMMPS *lmp) : PairTraceBase(lmp) {}
 
 PairTransformersACE::~PairTransformersACE()
 {
@@ -226,14 +221,11 @@ void PairTransformersACE::coeff(int narg, char **arg)
 void PairTransformersACE::init_style()
 {
   if (!model_loaded_) error->all(FLERR, "pair_coeff must be set before pair_style transformers_ace");
-  if (strcmp(update->unit_style, "metal") != 0) {
-    error->all(FLERR, "pair_style transformers_ace requires 'units metal' (eV and Angstrom)");
-  }
+  check_run("transformers_ace");
   if (comm->nprocs > 1 && !force->newton_pair) {
     error->all(FLERR, "parallel pair_style transformers_ace requires 'newton on' so ghost-atom forces are reverse-communicated");
   }
-  if (atom->tag_enable == 0) error->all(FLERR, "pair_style transformers_ace requires atom IDs");
-  neighbor->add_request(this, NeighConst::REQ_FULL | NeighConst::REQ_GHOST);
+  neighbor->add_request(this, NeighConst::REQ_FULL);    // the model is strictly local: neighbours of ghosts are not used
 }
 
 double PairTransformersACE::init_one(int, int)
@@ -326,22 +318,35 @@ void PairTransformersACE::compute(int eflag, int vflag)
   auto z_acc = z_tensor.accessor<int64_t, 1>();
   auto pos_acc = pos_tensor.accessor<float, 2>();
   auto mask_acc = local_mask.accessor<float, 1>();
+  // Single precision rounds a coordinate p of x by up to 1.5e-5 A at 200 A.  The model's edge vectors are
+  //   r_ij = p_j - p_i + shift_ij @ cell,
+  // and LAMMPS's ghosts need no lattice shift.  So the shift carries what the coordinates lost, (x_j - p_j) - (x_i - p_i), and
+  // r_ij has the precision of a distance anywhere in the box (as in transformers_ace/aot; here since 2026-12-25).
+  std::vector<double> lost(3 * nall);    // x - p in units of the cell vectors (xprd, 0, 0), (xy, yprd, 0), (xz, yz, zprd)
   for (int i = 0; i < nall; i++) {
     z_acc[i] = lammps_type_to_z_[type[i]];
-    pos_acc[i][0] = static_cast<float>(x[i][0]);
-    pos_acc[i][1] = static_cast<float>(x[i][1]);
-    pos_acc[i][2] = static_cast<float>(x[i][2]);
+    double d[3];
+    for (int k = 0; k < 3; k++) {
+      pos_acc[i][k] = static_cast<float>(x[i][k]);
+      d[k] = x[i][k] - static_cast<double>(pos_acc[i][k]);
+    }
+    double *s = &lost[3 * i];
+    s[2] = d[2] / domain->zprd;
+    s[1] = (d[1] - s[2] * domain->yz) / domain->yprd;
+    s[0] = (d[0] - s[1] * domain->xy - s[2] * domain->xz) / domain->xprd;
     mask_acc[i] = (i < nlocal) ? 1.0f : 0.0f;
   }
 
   const int64_t nedges = static_cast<int64_t>(senders.size());
   torch::Tensor edge_index = torch::empty({2, nedges}, iopts);
   auto edge_acc = edge_index.accessor<int64_t, 2>();
+  torch::Tensor edge_shift = torch::empty({nedges, 3}, fopts);
+  auto shift_acc = edge_shift.accessor<float, 2>();
   for (int64_t e = 0; e < nedges; e++) {
     edge_acc[0][e] = senders[e];
     edge_acc[1][e] = receivers[e];
+    for (int k = 0; k < 3; k++) shift_acc[e][k] = static_cast<float>(lost[3 * senders[e] + k] - lost[3 * receivers[e] + k]);
   }
-  torch::Tensor edge_shift = torch::zeros({nedges, 3}, fopts);
   torch::Tensor cell = cell_tensor();
   torch::Tensor strain = torch::zeros({6}, fopts);
 

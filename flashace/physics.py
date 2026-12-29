@@ -304,6 +304,28 @@ class SmoothACERadialBasis(nn.Module):
         return self.cutoff(distances).unsqueeze(-1) * self.basis(distances)
 
 
+def _element_blocks(species, sender, size, multiple=1):
+    """Room for the bonds in blocks of ``size`` places, each block for neighbours of one element only.
+
+    Returns ``(first, place, owner)``: the number of one atom of every element [S], the place of every bond, counted
+    through all blocks [E], and the row in ``first`` of every block's element [P].  P is a multiple of ``multiple``."""
+    ordered, atoms = torch.sort(species, stable=True)
+    elements, sizes = torch.unique_consecutive(ordered, return_counts=True)
+    first = atoms[torch.cumsum(sizes, 0) - sizes]
+    element = torch.searchsorted(elements, species)[sender]
+    bonds = torch.argsort(element, stable=True)
+    count = torch.bincount(element, minlength=len(elements))
+    needed = torch.div(count + size - 1, size, rounding_mode="floor")      # blocks of each element
+    end = torch.cumsum(needed, 0)
+    # the bonds of an element lie in sequence, from the first place of its first block
+    shift = size * (end - needed) - (torch.cumsum(count, 0) - count)
+    place = torch.empty_like(bonds)
+    place[bonds] = torch.arange(len(bonds), device=bonds.device) + shift[element[bonds]]
+    total = multiple * ((int(end[-1]) + multiple - 1) // multiple)
+    owner = torch.searchsorted(end, torch.arange(total, device=end.device), right=True).clamp(max=len(end) - 1)
+    return first, place, owner
+
+
 class ACEV2Descriptor(nn.Module):
     """Local equivariant ACE-style density correlations.
 
@@ -321,6 +343,9 @@ class ACEV2Descriptor(nn.Module):
         "irreps_out_dim",
         "irreps_correlation_dim",
     ]
+    block_size = 256        # bonds per block in ``_radial_functions``
+    block_multiple = 1      # above 1, batches of similar size use equal tensor sizes; for Apple GPUs, which compile a
+                            # kernel for every size
 
     def __init__(
         self,
@@ -416,13 +441,19 @@ class ACEV2Descriptor(nn.Module):
         edge_index: torch.Tensor,
         edge_vec: torch.Tensor,
         edge_len: torch.Tensor,
+        species=None,
     ):
+        """``(A_i, a_ij, cutoff)``.  ``species``: the elements of the atoms, if every row of ``node_attrs`` is a function
+        of the element alone; the bonds are then formed with far less work and memory, and the same result."""
         sender = edge_index[0]
         receiver = edge_index[1]
         radial = self.radial_basis(edge_len)
         harmonics = self.sh(edge_vec)
-        weights = self.radial_net(radial)
-        edge_features = self.tp_density(node_attrs[sender], harmonics, weights)
+        if species is None or sender.numel() == 0:
+            weights = self.radial_net(radial)
+            edge_features = self.tp_density(node_attrs[sender], harmonics, weights)
+        else:
+            edge_features = self._bonds(self._radial_functions(node_attrs, species, sender, radial), harmonics)
 
         density = torch.zeros(
             node_attrs.shape[0],
@@ -433,6 +464,34 @@ class ACEV2Descriptor(nn.Module):
         density.index_add_(0, receiver, edge_features)
         return density, edge_features, self.cutoff(edge_len)
 
+    def _radial_functions(self, node_attrs, species, sender, radial):
+        """``R_w(r_ij; Z_j) = sum_k h_k(r_ij) T_kw(Z_j)``, ``T_kw(Z) = sum_u x_u(Z) M_k,uw``: the radial function of every
+        channel w for every bond [E, W].
+
+        h is the hidden layer of ``radial_net``, M its last layer and x the element's row of ``node_attrs``.
+        ``tp_density`` takes the sum over u last and so needs the weights ``sum_k h_k M_k,uw`` of every bond, hidden_dim
+        times as many numbers.  But it is the same for all neighbours of one element, so T is formed once per element, and
+        the sum over k is one batched product over blocks of bonds.
+        """
+        first, place, owner = _element_blocks(species, sender, self.block_size, self.block_multiple)
+        *hidden, last = self.radial_net
+        for layer in hidden:
+            radial = layer(radial)
+        matrix = last.weight / (last.h_in * last.var_in / last.var_out) ** 0.5
+        elements = node_attrs[first] / math.sqrt(self.hidden_dim)      # tp_density's path normalization
+        widths = [self.hidden_dim * mul for mul, _ in self.irreps_correlation]
+        table = torch.cat([torch.einsum("su,kuw->skw", elements, block.reshape(len(matrix), self.hidden_dim, -1))
+                           for block in matrix.split(widths, dim=1)], dim=2)
+        blocks = radial.new_zeros((len(owner) * self.block_size, len(matrix))).index_add(0, place, radial)
+        functions = torch.bmm(blocks.view(len(owner), self.block_size, -1), table[owner])
+        return functions.reshape(-1, table.shape[2])[place]
+
+    def _bonds(self, functions, harmonics):
+        """``a_ij = R_w(r_ij; Z_j) Y_lm(r_ij)`` in the layout of ``irreps_correlation``."""
+        radial = functions.split([mul for mul, _ in self.irreps_correlation], dim=1)
+        angular = harmonics.split([ir.dim for _, ir in self.irreps_correlation], dim=1)
+        return torch.cat([(R[:, :, None] * Y[:, None, :]).flatten(1) for R, Y in zip(radial, angular)], dim=1)
+
     def forward(
         self,
         node_attrs: torch.Tensor,
@@ -440,12 +499,14 @@ class ACEV2Descriptor(nn.Module):
         edge_vec: torch.Tensor,
         edge_len: torch.Tensor,
         return_edge_features: bool = False,
+        species=None,
     ):
         density, edge_features, cutoff = self._density(
             node_attrs,
             edge_index,
             edge_vec,
             edge_len,
+            species=species,
         )
         output = self._node_output(node_attrs, density)
         if return_edge_features:

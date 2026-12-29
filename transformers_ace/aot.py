@@ -346,13 +346,16 @@ class FusedNodeChain(nn.Module):
             op = op_for_chain(self.chain_name, self.chain_specs)
             stacked_input = op(density.contiguous(), self.chain_wf.to(density.dtype), self.chain_wa.to(density.dtype),
                                self.chain_wb.to(density.dtype), self.tf32x3)
-            return center + stacked_input @ self.stacked.to(density.dtype)
-        terms = [density]
-        correlation = density
-        for k in range(self.n_orders - 1):
-            correlation = ace.contractions[k](correlation, density)
-            terms.append(correlation)
-        return center + torch.cat(terms, dim=-1) @ self.stacked.to(density.dtype)
+        else:
+            terms = [density]
+            correlation = density
+            for k in range(self.n_orders - 1):
+                correlation = ace.contractions[k](correlation, density)
+                terms.append(correlation)
+            stacked_input = torch.cat(terms, dim=-1)
+        if getattr(ace, "has_element_coefficients", False):      # v5, Eq. (13)
+            stacked_input = stacked_input * torch.cat([ace.element_factors(k, node_attrs) for k in range(self.n_orders)], dim=-1)
+        return center + stacked_input @ self.stacked.to(density.dtype)
 
 
 class ExportableSquaredNorm(nn.Module):
@@ -574,7 +577,7 @@ class RadialSplineTable(nn.Module):
 
 
 def _species_folded_density_method(ace: nn.Module):
-    def _density(node_attrs, edge_index, edge_vec, edge_len):
+    def _density(node_attrs, edge_index, edge_vec, edge_len, species=None):    # species: found from node_attrs here
         sender, receiver = edge_index[0], edge_index[1]
         splines = getattr(ace, "radial_splines", None)
         fusion = getattr(ace, "edge_fusion", None)
@@ -602,6 +605,8 @@ def _species_folded_density_method(ace: nn.Module):
         density = torch.zeros(node_attrs.shape[0], ace.irreps_correlation_dim, device=node_attrs.device,
                               dtype=edge_features.dtype)
         density.index_add_(0, receiver, edge_features)
+        if hasattr(ace, "weighted"):    # v5's attention inside the density
+            density = ace.weighted(node_attrs, density, edge_features, receiver)
         return density, edge_features, ace.cutoff(edge_len)
 
     return _density
@@ -614,13 +619,18 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
     - key fold: ``(q_i . W_k e_j) / sqrt(K) = ((W_k^T q_i) / sqrt(K)) . e_j``, so no ``[E, heads * K]`` keys;
     - values after aggregation: ``sum_j alpha_jh V_h(f_j) = V_h(sum_j alpha_jh f_j)`` (``V_h`` linear, no bias), so
       the value maps run on ``[N, ...]`` rows instead of ``[E, ...]``.
+    The blocks of v5 compute their logits themselves; everything after the logits is v2's.
     Inference only: dropout must be inactive (the converted model is in eval mode).
     """
     import torch.nn.functional as F
 
+    from flashace.directional import V5AttentionBlock
     from flashace.model import _segment_cutoff_softmax
 
-    for value in block.value_proj:
+    own_logits = isinstance(block, V5AttentionBlock)
+    if own_logits and spline_slot is not None:
+        raise NotImplementedError("the spline table holds the keys of v2's logit, not those of TRACE v5")
+    for value in block.value_proj or ():         # none with attention_mode: none
         bias = getattr(value, "bias", None)
         if bias is not None and bias.numel() > 0:
             raise ValueError("attention fold needs bias-free value projections")
@@ -654,7 +664,11 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
             aggregated = fusion0(ctx0[1], ctx0[2], receiver, alpha, x.shape[0],
                                  int(getattr(shared_basis_owner, "_skip_row", -1)))
             return block._apply_scalar_ffn(x + _value_out(aggregated, x))
-        if block._uses_query_key:
+        cached = getattr(shared_basis_owner, "_radial_cache", None) if shared_basis_owner is not None else None
+        radial = cached[1] if cached is not None and cached[0] is edge_len else None
+        if own_logits:
+            logits = block.logits(x, edge_features, receiver, edge_len, radial)
+        elif block._uses_query_key:
             x_norm = block.node_norm(x)
             queries = block.q_proj(x_norm[:, : block.hidden_dim]).view(-1, heads, key_dim)
             w_k = block.k_proj.weight.view(heads, key_dim, block.edge_scalar_dim)
@@ -668,16 +682,14 @@ def _folded_attention_forward(block: nn.Module, shared_basis_owner: nn.Module | 
             logits = (folded_queries[receiver] * edge_scalars.unsqueeze(1)).sum(dim=-1)
         else:
             logits = torch.zeros((receiver.shape[0], heads), dtype=edge_features.dtype, device=edge_features.device)
-        if block.radial_bias is not None:
+        if block.radial_bias is not None and not own_logits:
             spline = getattr(shared_basis_owner, "_spline_cache", None) if spline_slot is not None else None
             shift = shared_basis_owner.radial_splines.n_out if getattr(shared_basis_owner, "edge_fusion", None) is not None else 0
             if spline is not None and spline[0] is edge_len:
                 logits = logits + spline[1][:, spline_slot[1] - shift:spline_slot[2] - shift]
             else:
-                cached = getattr(shared_basis_owner, "_radial_cache", None) if shared_basis_owner is not None else None
-                radial = cached[1] if cached is not None and cached[0] is edge_len else block.radial_basis(edge_len)
-                logits = logits + block.radial_bias(radial)
-        if block.distance_log_scale is not None:
+                logits = logits + block.radial_bias(block.radial_basis(edge_len) if radial is None else radial)
+        if block.distance_log_scale is not None and not own_logits:
             logits = logits - F.softplus(block.distance_log_scale)[None, :] * edge_len[:, None]
         logits = logits / max(float(temperature_scale), 1e-4)
         fusion = getattr(shared_basis_owner, "edge_fusion", None) if shared_basis_owner is not None else None
@@ -774,11 +786,15 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
     ``species``: the atomic numbers of the deployment's type map. When given, the ACE v2 density's radial weights are
     folded per species (``SpeciesFoldedDensity``; exact). Atoms of species not in the list must not occur.
     """
+    version = int(getattr(model, "architecture_version", 0))
+    if version == 5 and spline_knots is not None:
+        raise NotImplementedError("spline_knots and the fused edge kernels hold v2's density and logit, not those of TRACE v5")
     if species is not None:
+        from flashace.directional import V5Descriptor, WeightedDensityDescriptor
         from flashace.physics import ACEV2Descriptor
 
-        if int(getattr(model, "architecture_version", 0)) != 2 or type(getattr(model, "ace", None)) is not ACEV2Descriptor:
-            raise ValueError("species fold is implemented for architecture_version 2 (ACEV2Descriptor) only")
+        if version not in (2, 5) or type(getattr(model, "ace", None)) not in (ACEV2Descriptor, V5Descriptor, WeightedDensityDescriptor):
+            raise ValueError("species fold is implemented for architecture_version 2 and 5 (ACEV2Descriptor) only")
 
     # The residual layer scale is a compile-time constant at inference. Baking it
     # removes a (mul, 2l+1) expand-and-concatenate from the exported graph, which
@@ -824,11 +840,13 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
     if symmetric_cg:
         # Tier 5.1 (2026-11-24): the first contraction of the v2/v3 descriptor is B(A, A) (ACEV2Descriptor._node_output:
         # contractions[0](density, density)); merge its mirror paths. Exact; the module refuses unequal inputs.
+        from flashace.directional import V5Descriptor, WeightedDensityDescriptor
         from flashace.physics import ACEV2Descriptor, ACEV3TokenDescriptor
 
         if not dense_node_maps or fused_node_kernels or generated_chain:
             raise ValueError("symmetric_cg needs dense_node_maps and excludes fused_node_kernels and generated_chain")
-        if type(getattr(converted, "ace", None)) not in (ACEV2Descriptor, ACEV3TokenDescriptor):
+        if type(getattr(converted, "ace", None)) not in (ACEV2Descriptor, V5Descriptor, WeightedDensityDescriptor,
+                                                         ACEV3TokenDescriptor):
             raise ValueError("symmetric_cg is implemented for the ACEV2Descriptor / ACEV3TokenDescriptor only")
         if len(converted.ace.contractions):
             first = converted.ace.contractions[0]
@@ -935,7 +953,7 @@ def make_aot_compatible(model: nn.Module, species=None, fold_attention: bool = F
         from flashace.model import StrictLocalEquivariantAttentionBlock
 
         for block in converted.modules():
-            if not isinstance(block, StrictLocalEquivariantAttentionBlock):
+            if not isinstance(block, StrictLocalEquivariantAttentionBlock) or not block._uses_attention_update:
                 continue
             values, out = list(block.value_proj), block.out_proj
             if not (all(isinstance(v, DenseExportableLinear) for v in values) and isinstance(out, DenseExportableLinear)):

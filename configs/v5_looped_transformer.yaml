@@ -1,0 +1,62 @@
+# A looped transformer on ACE (docs/TRACE_V5.md, section 4.1). Architecture v5, experimental.
+# The settings of the measurements in that document. Set the two files; the validation data should hold other
+# materials than the training data.
+train_file: train.extxyz
+valid_file: valid.extxyz
+seed: 1
+model_save_path: v5_looped_transformer.pt
+save_last_checkpoint: true
+device: cuda                       # cuda, mps or cpu
+
+# model: strictly local, about 132,000 parameters
+architecture_version: 5
+r_max: 6.0
+l_max: 2
+num_radial: 12
+hidden_dim: 64
+num_layers: 1
+correlation_order: 4
+correlation_channels: 16
+attention_num_heads: 2
+attention_mode: none               # no attention behind the ACE products ...
+attention_density: directional     # ... but inside the density
+transformer_passes: 3              # attention, ACE product and net, three times with the same parameters
+attention_ffn_hidden: 255
+attention_dropout: 0.03
+attention_layer_scale_init: 1.0
+radial_mlp_hidden: 32
+radial_mlp_layers: 2
+
+# training
+epochs: 50
+batched_graphs: true
+batch_size: 8
+max_atoms_per_batch: 1024
+optimizer: muon
+learning_rate: 0.016
+muon_learning_rate: 0.016
+lr_scaling: initial_size
+lr_scheduler_interval: step
+lr_scheduler_t_max: 50
+lr_scheduler_use_restarts: false
+lr_min: 5.0e-05
+weight_decay: 1.0e-05
+clip_grad_norm: 1.0
+ema_decay: 0.997
+random_rotation: false
+temperature_scale_start: 1.0
+temperature_scale_end: 1.0
+temperature_scale_epochs: 0
+
+# loss: energy per atom (eV), forces (eV/A), stress (eV/A^3)
+solve_atomic_energies: true
+loss_type: huber
+rotation_invariant_loss: true
+huber_delta_energy: 0.01
+huber_delta_force: 0.015
+huber_delta_stress: 0.015
+energy_weight: 3.0
+forces_weight: 10.0
+forces_weight_final: 10.0
+stress_weight: 100.0
+stress_weight_final: 100.0

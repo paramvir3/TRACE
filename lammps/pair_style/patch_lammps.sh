@@ -11,12 +11,13 @@ if [[ ! -d "$lammps_dir/src" || ! -f "$lammps_dir/cmake/CMakeLists.txt" ]]; then
   echo "$lammps_dir does not look like a LAMMPS source tree"
   exit 1
 fi
-if [[ ! -f pair_transformers_ace.cpp || ! -f pair_transformers_ace.h ]]; then
+if [[ ! -f pair_transformers_ace.cpp || ! -f pair_transformers_ace.h || ! -f pair_trace_base.cpp || ! -f pair_trace_base.h ]]; then
   echo "Run this script from the lammps/pair_style directory"
   exit 1
 fi
 
 echo "Copying pair_style transformers_ace into $lammps_dir/src"
+cp pair_trace_base.cpp pair_trace_base.h "$lammps_dir/src/"
 cp pair_transformers_ace.cpp "$lammps_dir/src/"
 cp pair_transformers_ace.h "$lammps_dir/src/"
 

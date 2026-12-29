@@ -195,7 +195,7 @@ limitations in one page: [docs/electrostatics/OVERVIEW.md](docs/electrostatics/O
 |---|---|
 | installation | [docs/INSTALL.md](docs/INSTALL.md) |
 | training options, multi-GPU training | [docs/TRAINING.md](docs/TRAINING.md) |
-| architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/TRACE_V3.md](docs/TRACE_V3.md) (experimental v3) |
+| architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/TRACE_V3.md](docs/TRACE_V3.md) (experimental v3), [docs/TRACE_V5.md](docs/TRACE_V5.md) (experimental v5: attention inside the ACE density) |
 | GPU performance, AOT and Kokkos, multi-GPU | [docs/GPU.md](docs/GPU.md) |
 | LAMMPS and PLUMED | [docs/LAMMPS.md](docs/LAMMPS.md) |
 | CsPbI3 phase test | [docs/CSPBI3_TEST.md](docs/CSPBI3_TEST.md) |

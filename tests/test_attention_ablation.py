@@ -189,3 +189,106 @@ def test_only_full_attention_can_distinguish_equidistant_neighbours():
     for mode in ("no_qk", "uniform"):
         control = weights(mode)
         assert control[1] == control[2], f"{mode} unexpectedly depends on content"
+
+
+@pytest.mark.parametrize("mode,ffn_hidden", [("full", None), ("no_qk", 157), ("uniform", 158), ("none", 205)])
+def test_every_arm_reloads_from_its_checkpoint(tmp_path, mode, ffn_hidden):
+    """train.save_checkpoint then the calculator gives back the trained function, for every arm.
+
+    The calculator once rebuilt every checkpoint as ``full``: an ablation arm could be trained but not loaded.
+    """
+    from ase.build import bulk
+
+    import train
+    from flashace.calculator import TransformersACECalculator
+
+    torch.manual_seed(3)
+    config = dict(
+        r_max=5.0, l_max=2, num_radial=12, hidden_dim=64, num_layers=1, correlation_order=4,
+        correlation_channels=16, radial_mlp_hidden=32, radial_mlp_layers=2, attention_num_heads=2,
+        attention_ffn_hidden=ffn_hidden, attention_dropout=0.03, attention_layer_scale_init=0.01,
+        attention_mode=mode,
+    )
+    model = TransformersACE(**config, use_aux_force_head=False, use_aux_stress_head=False)
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.add_(0.05 * torch.randn_like(parameter))
+    optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
+    path = tmp_path / "model.pt"
+    train.save_checkpoint(str(path), 1, model, optimizer, None, None, config, None, {12: -1.5, 8: -4.0})
+
+    calc = TransformersACECalculator(str(path), device="cpu")
+    assert calc.model.attention_mode == mode
+    assert calc.model.layers[0].attention_mode == mode
+    for name, tensor in calc.model.state_dict().items():
+        assert torch.equal(tensor, model.state_dict()[name]), name
+
+    atoms = bulk("MgO", "rocksalt", a=4.2) * (2, 1, 1)
+    atoms.rattle(0.05, seed=1)
+    atoms.calc = calc
+    data = {
+        "z": torch.tensor(atoms.numbers), "pos": torch.tensor(atoms.positions, dtype=torch.float32),
+        "cell": torch.tensor(atoms.cell.array, dtype=torch.float32),
+        "volume": torch.tensor(atoms.get_volume(), dtype=torch.float32),
+    }
+    data["edge_index"], data["edge_shift"] = train.build_neighbor_tensors(atoms, 5.0)
+    energy, forces, _, _ = model.eval()(data, training=False, compute_stress=True)
+    baseline = 2 * (-1.5) + 2 * (-4.0)
+    assert atoms.get_potential_energy() == pytest.approx(float(energy) + baseline, abs=1e-5)
+    np.testing.assert_allclose(atoms.get_forces(), forces.detach().numpy(), atol=1e-6)
+    assert np.abs(atoms.get_forces()).max() > 1e-3  # the comparison is not of two zeros
+
+
+def _tiny_training(tmp_path, version, **extra):
+    """A one-epoch training config on six 2-atom cells (CPU, seconds)."""
+    import yaml
+    from ase.build import bulk
+    from ase.calculators.singlepoint import SinglePointCalculator
+    from ase.io import write
+
+    rng = np.random.default_rng(0)
+    frames = []
+    for k in range(6):
+        atoms = bulk("MgO", "rocksalt", a=4.2 + 0.02 * k)
+        atoms.rattle(0.03, seed=k)
+        atoms.calc = SinglePointCalculator(
+            atoms, energy=-12.0 + 0.1 * k, forces=rng.normal(0, 0.1, (2, 3)), stress=rng.normal(0, 1e-3, 6))
+        frames.append(atoms)
+    data = tmp_path / "train.xyz"
+    write(str(data), frames, format="extxyz")
+    config = dict(
+        train_file=str(data), valid_file=str(data), r_max=4.0, l_max=2, num_radial=6, hidden_dim=16,
+        num_layers=1, architecture_version=version, correlation_channels=4, attention_num_heads=2, epochs=1,
+        batch_size=2, learning_rate=1e-3, optimizer="muon", device="cpu", num_workers=0,
+        batched_graphs=version == 2, energy_weight=1.0, forces_weight=10.0, stress_weight=1.0,
+        plot_training_curves=False, save_last_checkpoint=False, model_save_path=str(tmp_path / "model.pt"))
+    config.update(extra)
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(config))
+    return path, tmp_path / "model.pt", frames
+
+
+@pytest.mark.parametrize("version", [2, 3, 4])
+def test_every_architecture_version_trains_and_reloads(tmp_path, version):
+    """``attention_mode`` exists in v2 only; passing it to v3 and v4 made train.py unable to build them."""
+    import train
+    from flashace.calculator import TransformersACECalculator
+
+    config, checkpoint, frames = _tiny_training(tmp_path, version)
+    history = train.main(["--config", str(config)])
+    assert np.isfinite(history["val_loss"][-1])
+    calc = TransformersACECalculator(str(checkpoint), device="cpu")
+    assert calc.model.architecture_version == version
+    atoms = frames[0].copy()
+    atoms.calc = calc
+    assert np.isfinite(atoms.get_potential_energy())
+
+
+@pytest.mark.parametrize("version", [3, 4])
+def test_an_arm_is_refused_where_it_does_not_exist(tmp_path, version):
+    """Asking v3 or v4 for an ablation arm must fail, not silently train full attention."""
+    import train
+
+    config, _, _ = _tiny_training(tmp_path, version, attention_mode="none")
+    with pytest.raises(ValueError, match="attention_mode"):
+        train.main(["--config", str(config)])

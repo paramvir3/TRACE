@@ -228,6 +228,9 @@ class MuonWithAuxAdamW(torch.optim.Optimizer):
 
     def _step_adamw_group(self, group: Dict) -> None:
         lr = group["lr"]
+        # ``lr_scaling: initial_size``: the step is relative to the size the weights start with.  The decay factor is
+        # already relative.  Schedules act on ``lr``, so their minimum and warm-up scale with it.
+        step_size = lr * group.get("lr_scale", 1.0)
         eps = group["eps"]
         weight_decay = group["weight_decay"]
 
@@ -256,7 +259,7 @@ class MuonWithAuxAdamW(torch.optim.Optimizer):
             )
             if weight_decay != 0.0:
                 param.mul_(1.0 - lr * weight_decay)
-            param.add_(update, alpha=-lr)
+            param.add_(update, alpha=-step_size)
 
 
 SingleDeviceMuonWithAuxAdam = MuonWithAuxAdamW
@@ -334,6 +337,47 @@ def _is_hidden_muon_matrix(name: str, param: torch.nn.Parameter) -> bool:
     return _matches_any(name, hidden_patterns) and not _matches_any(name, excluded_patterns)
 
 
+LR_SCALINGS = ("none", "initial_size")
+
+
+def initial_sizes(model: torch.nn.Module) -> Dict[str, float]:
+    """Root-mean-square size each parameter starts with, by layer type: ``{name: size}``.
+
+    TRACE mixes two conventions.  e3nn layers, embeddings and norms keep weights of size 1 (e3nn divides by the square
+    root of the fan-in in the forward pass).  ``torch.nn.Linear`` puts that factor into the weights and biases, which
+    start uniform in ``+-1/sqrt(n_in)``, so their size is ``1/sqrt(3 n_in)``: 0.07 for 64 inputs.  Adam moves every
+    entry by about the learning rate per step, whatever its size.  At one learning rate the second kind therefore
+    changes ``sqrt(3 n_in)`` times faster than the first.
+
+    The size follows from the type and shape, not from the current values, so a resumed run gets the same rates.
+    Everything else counts as 1: zero-initialised shifts, and the residual layer scales, whose small start is no measure
+    of the values they work at.
+    """
+
+    linear = {}
+    for module_name, module in model.named_modules():
+        if type(module) is torch.nn.Linear:
+            prefix = f"{module_name}." if module_name else ""
+            for name, _ in module.named_parameters(recurse=False):
+                linear[prefix + name] = 1.0 / math.sqrt(3.0 * module.in_features)
+    sizes = {}
+    for name, _ in model.named_parameters():
+        sizes[name] = linear.get(name, 1.0)
+    return sizes
+
+
+def _split_by_size(group: Dict, sizes: Dict[int, float]) -> List[Dict]:
+    """One group per initial size, with the size as ``lr_scale``; largest first."""
+
+    split = {}
+    for param in group["params"]:
+        split.setdefault(sizes[id(param)], []).append(param)
+    return [
+        {**group, "name": f"{group['name']}_x{size:.3g}", "params": params, "lr_scale": size}
+        for size, params in sorted(split.items(), reverse=True)
+    ]
+
+
 def get_muon_param_groups(
     model: torch.nn.Module,
     learning_rate: float,
@@ -349,8 +393,17 @@ def get_muon_param_groups(
     parameter_mode: str = "hidden",
     include_patterns: Optional[Sequence[str]] = None,
     exclude_patterns: Optional[Sequence[str]] = None,
+    lr_scaling: str = "none",
 ) -> List[Dict]:
-    """Build Muon/AdamW parameter groups for a generic PyTorch model."""
+    """Build Muon/AdamW parameter groups for a generic PyTorch model.
+
+    With ``lr_scaling="initial_size"`` every AdamW parameter's step is ``learning rate x initial_sizes(model)``.  Muon's
+    rate stays: its steps have singular values of about the learning rate, and the matrices it acts on start with a
+    largest singular value of about 1, so they are relative already.
+    """
+
+    if lr_scaling not in LR_SCALINGS:
+        raise ValueError(f"lr_scaling must be one of {', '.join(LR_SCALINGS)}, not {lr_scaling!r}")
 
     include_patterns = tuple(include_patterns or ())
     exclude_patterns = tuple(exclude_patterns or ())
@@ -430,6 +483,14 @@ def get_muon_param_groups(
                 "weight_decay": 0.0,
             }
         )
+    if lr_scaling == "initial_size":
+        by_name = initial_sizes(model)
+        sizes = {id(param): by_name[name] for name, param in model.named_parameters()}
+        groups = [
+            part
+            for group in groups
+            for part in ([group] if group["use_muon"] else _split_by_size(group, sizes))
+        ]
     return groups
 
 
@@ -440,7 +501,8 @@ def optimizer_group_summary(optimizer: torch.optim.Optimizer) -> str:
         n_values = sum(param.numel() for param in group["params"])
         kind = "Muon" if group.get("use_muon", False) else "AdamW"
         name = group.get("name", kind.lower())
-        parts.append(f"{name}: {kind}, tensors={n_tensors}, params={n_values}, lr={group['lr']}")
+        scale = f" x {group['lr_scale']:.3g}" if "lr_scale" in group else ""
+        parts.append(f"{name}: {kind}, tensors={n_tensors}, params={n_values}, lr={group['lr']}{scale}")
     return "; ".join(parts)
 
 
@@ -460,6 +522,11 @@ def build_optimizer(model: torch.nn.Module, config: Dict) -> torch.optim.Optimiz
     optimizer_name = str(config.get("optimizer", "adam")).lower()
     learning_rate = float(config["learning_rate"])
     weight_decay = float(config.get("weight_decay", 0.0))
+    lr_scaling = str(config.get("lr_scaling", "none")).lower()
+    if lr_scaling not in LR_SCALINGS:
+        raise ValueError(f"lr_scaling must be one of {', '.join(LR_SCALINGS)}, not {lr_scaling!r}")
+    if lr_scaling != "none" and optimizer_name != "muon":
+        raise ValueError(f"lr_scaling: {lr_scaling} is implemented for optimizer: muon, not {optimizer_name}")
 
     if optimizer_name == "muon":
         betas = tuple(float(v) for v in config.get("muon_aux_betas", (0.9, 0.95)))
@@ -480,6 +547,7 @@ def build_optimizer(model: torch.nn.Module, config: Dict) -> torch.optim.Optimiz
             parameter_mode=str(config.get("muon_parameter_mode", "hidden")),
             include_patterns=config.get("muon_include", ()),
             exclude_patterns=config.get("muon_exclude", ()),
+            lr_scaling=lr_scaling,
         )
         return MuonWithAuxAdamW(param_groups)
 

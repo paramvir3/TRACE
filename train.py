@@ -1,7 +1,9 @@
 import argparse
 import dataclasses
+import difflib
 import inspect
 import math
+import pickle
 import warnings
 import yaml
 import os
@@ -16,6 +18,8 @@ from ase.data import atomic_numbers, chemical_symbols
 from e3nn import o3
 from flashace.charge_state import charge_state_from_atoms, charge_state_tensors, electrostatic_environment
 from flashace.checkpoint import load_checkpoint
+from flashace.directional import V5_OPTIONS, TransformersACEV5
+from flashace.elements import init_elements
 from flashace.model import TransformersACE, TransformersACEV3, TransformersACEV4
 from flashace.optim import build_optimizer, optimizer_group_summary
 from flashace.plotting import plot_metric_history
@@ -53,6 +57,46 @@ def configure_determinism(config) -> bool:
     torch.backends.cudnn.benchmark = False
     print("Deterministic mode: ON (CUBLAS_WORKSPACE_CONFIG=:4096:8, ~7% slower)")
     return True
+
+
+# Every top-level key of a configuration.  tests/test_config_keys.py holds the list against what the code reads.
+CONFIG_KEYS = frozenset("""
+    amp_dtype amsgrad architecture_version atomic_energies atomic_energies_from_model attention_distance_penalty
+    attention_dropout attention_ffn_hidden attention_key_dim attention_layer_scale_init attention_mode
+    attention_num_heads attention_num_shells aux_force_weight aux_stress_weight batch_seeded_rng batch_size
+    batched_graphs checkpoint_dir checkpoint_interval clip_grad_norm correlation_channels correlation_order
+    correlation_rank_initial correlation_rank_warmup_epochs data_parallel deterministic device displacement_prob
+    displacement_sigma early_stopping_min_delta early_stopping_min_epoch early_stopping_patience electrostatics
+    element_init ema_decay energy_shift_per_atom energy_weight epochs force_consistency_weight forces_weight
+    forces_weight_decay_epochs forces_weight_final gaussian_width grad_accum_steps hidden_dim huber_anneal_epochs
+    huber_delta_energy huber_delta_energy_start huber_delta_force huber_delta_force_start huber_delta_stress
+    huber_delta_stress_start l_max last_model_save_path learning_rate loss_type lr_min lr_restart_mult lr_scaling
+    lr_scheduler_interval lr_scheduler_t_max lr_scheduler_use_restarts lr_warmup_epochs lr_warmup_start_factor
+    lr_warmup_steps max_atoms_per_batch model_save_path muon_aux_betas muon_aux_eps muon_aux_learning_rate
+    muon_exclude muon_include muon_learning_rate muon_momentum muon_nesterov muon_ns_dtype muon_ns_steps
+    muon_parameter_mode neighbor_backend num_layers num_radial num_workers optimizer plot_dir plot_training_curves
+    precompute_neighbors r_max radial_basis_type radial_mlp_hidden radial_mlp_layers radial_trainable
+    random_rotation readout_init_scale redox_kT_epochs redox_kT_start resume_from resume_load_optimizer
+    resume_load_scaler resume_load_scheduler rotation_invariant_loss save_last_checkpoint seed sobolev_sigma
+    sobolev_weight solve_atomic_energies split_block_size split_gap split_group_key split_mode stop_after_epoch
+    stress_weight stress_weight_final stress_weight_ramp_epochs temperature_force_exponent temperature_force_ref
+    temperature_scale_end temperature_scale_epochs temperature_scale_start torch_num_interop_threads
+    torch_num_threads train_file train_store transformer_dropout transformer_ffn_hidden transformer_num_heads
+    use_amp use_checkpoint_energy_shift val_split valid_file weight_decay
+""".split()) | set(V5_OPTIONS)
+
+
+def check_config_keys(config):
+    """Refuse a key that looks like a misspelled option, and name every other key that has no meaning here.
+
+    A misspelled option was ignored, and the run trained something else than the configuration said."""
+    unknown = sorted(str(key) for key in config if key not in CONFIG_KEYS)
+    for key in unknown:
+        close = difflib.get_close_matches(key, CONFIG_KEYS, 1, 0.85)
+        if close:
+            raise ValueError(f"unknown configuration key {key!r}: did you mean {close[0]!r}?")
+    if unknown:
+        print(f"WARNING: configuration keys without a meaning for train.py, ignored: {', '.join(unknown)}")
 
 
 def _load_config(config_arg: Optional[str]):
@@ -596,12 +640,15 @@ def electrostatics_checkpoint_metadata(electrostatics, module):
 
 def save_checkpoint(
     path, epoch, model, optimizer, scheduler, scaler, config, energy_shift_per_atom, atomic_energies,
-    electrostatics=None,
+    electrostatics=None, ema=None, best=None,
 ):
+    """With ``ema`` (a :class:`ModelEMA`), ``model_state_dict`` holds the averaged weights, the ones validated and
+    deployed, and ``raw_model_state_dict`` the training weights a resumed run continues from.  ``best``: what the run
+    needs to keep its best model when it is resumed (:func:`resumed_best`)."""
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     checkpoint = {
         'epoch': epoch,
-        'model_state_dict': model.state_dict(),
+        'model_state_dict': model.state_dict() if ema is None else ema.state_dict(),
         'optimizer_state_dict': optimizer.state_dict(),
         'scheduler_state_dict': scheduler.state_dict() if scheduler is not None else None,
         'scaler_state_dict': scaler.state_dict() if scaler is not None else None,
@@ -641,20 +688,43 @@ def save_checkpoint(
             'correlation_rank_warmup_epochs': config.get('correlation_rank_warmup_epochs', 0),
         }
     }
+    checkpoint['config'].update(getattr(model, 'v5_options', {}))
     if electrostatics is not None:
         # Only for runs that have it, so every other checkpoint is unchanged.
         checkpoint['config']['electrostatics'] = electrostatics
-    torch.save(checkpoint, path)
+    if ema is not None:
+        checkpoint['raw_model_state_dict'] = model.state_dict()
+        checkpoint['ema_decay'] = ema.decay
+    if best is not None:
+        checkpoint['best'] = best
+    torch.save(checkpoint, f"{path}.tmp")        # a run killed while it saves keeps its previous checkpoint
+    os.replace(f"{path}.tmp", path)
     print(f"Saved checkpoint to {path}")
 
 
-def build_neighbor_tensors(atoms, r_max, dtype=None):
-    """Return neighbor-to-center edges plus periodic shifts from ASE.
+def resumed_best(checkpoint, model_save_path):
+    """The best model so far of the run that ``checkpoint`` continues, or None: ``{'path', 'val_loss', 'epoch',
+    'epochs_without_improvement'}``.  Only if this run saves to the same file and the file is there; a run that starts
+    from another run's checkpoint has a best model of its own."""
+    best = (checkpoint or {}).get('best')
+    if best and best['path'] == os.path.abspath(model_save_path) and os.path.exists(best['path']):
+        return best
+    return None
+
+
+def build_neighbor_tensors(atoms, r_max, dtype=None, backend='ase'):
+    """Return neighbor-to-center edges plus periodic shifts.
 
     ``dtype`` (default: torch's default dtype, float32 unless an electrostatics
-    run switched it) is the dtype of the shift tensor.
+    run switched it) is the dtype of the shift tensor.  ``backend`` is ``'ase'``
+    (the reference, and the default) or ``'vesin'`` (the same edge set in another
+    order; mixed periodicity falls back to ASE): :mod:`trace_data.neighbors`.
     """
-    i, j, shifts = neighbor_list('ijS', atoms, r_max)
+    if backend == 'ase':
+        i, j, shifts = neighbor_list('ijS', atoms, r_max)
+    else:
+        from trace_data.neighbors import neighbor_ijS
+        i, j, shifts = neighbor_ijS(atoms, r_max, backend=backend)
     edge_index = torch.stack(
         [torch.tensor(j, dtype=torch.long), torch.tensor(i, dtype=torch.long)],
         dim=0,
@@ -704,7 +774,12 @@ def energy_target_from_atoms(atoms):
 
 
 def stress_target_from_atoms(atoms):
-    """Return stress in eV/Angstrom^3 and whether a label was present."""
+    """Return stress in eV/Angstrom^3 and whether a label was present.
+
+    A structure without three lattice vectors has no volume and so no stress, whatever its file says (zeros, often).
+    """
+    if atoms.cell.rank < 3:
+        return np.zeros((3, 3), dtype=float), False
     results = atoms.calc.results if atoms.calc is not None else {}
     if 'stress' in results:
         return _stress_matrix(results['stress']), True
@@ -874,6 +949,10 @@ class AtomisticDataset(Dataset):
     ``spawn`` -- which re-import this module with the float32 default -- still
     build the right dtype.
 
+    ``t_E`` is the DFT energy minus ``energy_reference(numbers)`` once that attribute is set. The difference is taken in
+    double precision, before the cast to ``dtype``: at a total energy of 1e5 eV, usual for molecules, single precision
+    resolves 0.01 eV.
+
     ``electrostatics=True`` adds the charge state and the electrostatic
     reference labels read by :func:`electrostatic_labels_from_atoms`, all
     parsed and validated here, before training starts.  Off, the items are
@@ -883,20 +962,24 @@ class AtomisticDataset(Dataset):
     def __init__(
         self, atoms_list, r_max, random_rotation=False, precompute_neighbors=False,
         dtype=None, electrostatics=False, spin=False, spin_key='multiplicity',
-        partial_charge_key=DEFAULT_PARTIAL_CHARGE_KEY,
+        partial_charge_key=DEFAULT_PARTIAL_CHARGE_KEY, neighbor_backend='ase',
     ):
+        from trace_data.neighbors import _check_backend
+        _check_backend(neighbor_backend)
         self.atoms_list = atoms_list
         self.r_max = r_max
+        self.neighbor_backend = neighbor_backend
         self.random_rotation = random_rotation
         self.precompute_neighbors = precompute_neighbors
         self.dtype = torch.get_default_dtype() if dtype is None else dtype
         self.electrostatics = bool(electrostatics)
+        self.energy_reference = None
 
         self._edge_cache = None
         if precompute_neighbors:
             self._edge_cache = []
             for atoms in atoms_list:
-                self._edge_cache.append(build_neighbor_tensors(atoms, self.r_max, self.dtype))
+                self._edge_cache.append(build_neighbor_tensors(atoms, self.r_max, self.dtype, self.neighbor_backend))
 
         self._electrostatic_labels = None
         if self.electrostatics:
@@ -943,6 +1026,8 @@ class AtomisticDataset(Dataset):
 
         # Targets
         energy, has_energy = energy_target_from_atoms(atoms)
+        if self.energy_reference is not None:
+            energy = float(energy) - self.energy_reference(atoms.numbers)
         t_E = torch.tensor(energy, dtype=dtype)
         t_F = torch.tensor(atoms.get_forces(), dtype=dtype)
 
@@ -964,7 +1049,7 @@ class AtomisticDataset(Dataset):
         if self._edge_cache is not None:
             edge_index, edge_shift = self._edge_cache[idx]
         else:
-            edge_index, edge_shift = build_neighbor_tensors(atoms, self.r_max, dtype)
+            edge_index, edge_shift = build_neighbor_tensors(atoms, self.r_max, dtype, self.neighbor_backend)
 
         item = {
             'z': z,
@@ -1188,6 +1273,10 @@ class MetricTracker:
         self._m2_e = 0.0
         self.sum_force_mse = 0.0
         self.sum_force_mae = 0.0
+        self.sum_zero_mse = 0.0      # the same two sums for a model that predicts zero force
+        self.sum_zero_mae = 0.0
+        self.n_moving = 0            # structures with DFT forces, and those among them on which the prediction is flat
+        self.n_dead = 0
         self.n_atoms = 0; self.n_stress_comp = 0; self.n_struct = 0
         self.n_atoms_e = 0           # atoms of the structures that carry an energy (the rmse_e denominator)
     def update(self, p_E, p_F, p_S, t_E, t_F, t_S, include_stress, n_ats, has_energy=True):
@@ -1212,6 +1301,12 @@ class MetricTracker:
         force_mae = diff_f.abs().mean().item()
         self.sum_force_mse += force_mse
         self.sum_force_mae += force_mae
+        zero_mse = t_F.detach().pow(2).mean().item()
+        self.sum_zero_mse += zero_mse
+        self.sum_zero_mae += t_F.detach().abs().mean().item()
+        if zero_mse > self.MOVING_FORCE ** 2:
+            self.n_moving += 1
+            self.n_dead += int(p_F.detach().pow(2).mean().item() < self.FLAT_FORCE ** 2)
         self.n_struct += 1
         if include_stress:
             self.sse_s += (
@@ -1254,6 +1349,17 @@ class MetricTracker:
         self.sum_force_mse = self.sum_force_mse + (sq / (3.0 * n)).sum()
         self.sum_force_mae = self.sum_force_mae + (ab / (3.0 * n)).sum()
 
+        # What zero force would score, and the structures on which the model predicts just that.
+        target, predicted = t_F.detach().double(), p_F.detach().double()
+        zero_sq = torch.zeros_like(err_e).index_add(0, batch, target.pow(2).sum(dim=1)) / (3.0 * n)
+        zero_ab = torch.zeros_like(err_e).index_add(0, batch, target.abs().sum(dim=1)) / (3.0 * n)
+        size_sq = torch.zeros_like(err_e).index_add(0, batch, predicted.pow(2).sum(dim=1)) / (3.0 * n)
+        self.sum_zero_mse = self.sum_zero_mse + zero_sq.sum()
+        self.sum_zero_mae = self.sum_zero_mae + zero_ab.sum()
+        moving = zero_sq > self.MOVING_FORCE ** 2
+        self.n_moving = self.n_moving + moving.sum()
+        self.n_dead = self.n_dead + (moving & (size_sq < self.FLAT_FORCE ** 2)).sum()
+
         mask = stress_mask.detach().double()
         if float(mask.sum()) > 0.0:
             d2 = ((p_S.detach() - t_S.detach()).double() ** 2).flatten(1)
@@ -1264,8 +1370,12 @@ class MetricTracker:
         self.n_struct += int(p_E.shape[0])
         self.n_atoms = self.n_atoms + n.sum()
 
+    # rms force of a structure, eV/A: above the first it has DFT forces, below the second a prediction is flat
+    MOVING_FORCE, FLAT_FORCE = 1.0e-3, 1.0e-6
+
     _STATE = ('sse_e', 'sse_s', '_w_sum', '_mean_e', '_m2_e', 'sum_force_mse', 'sum_force_mae',
-              'n_atoms', 'n_stress_comp', 'n_struct', 'n_atoms_e')
+              'n_atoms', 'n_stress_comp', 'n_struct', 'n_atoms_e',
+              'sum_zero_mse', 'sum_zero_mae', 'n_moving', 'n_dead')
 
     def state(self):
         """The tracker's sufficient statistics as plain numbers (one host synchronisation).
@@ -1281,7 +1391,8 @@ class MetricTracker:
         al.'s parallel formula, the one :meth:`update_batched` uses, so merging per-batch states in
         batch order is that update to round-off.
         """
-        for name in ('sse_e', 'sse_s', 'sum_force_mse', 'sum_force_mae', 'n_atoms', 'n_atoms_e'):
+        for name in ('sse_e', 'sse_s', 'sum_force_mse', 'sum_force_mae', 'n_atoms', 'n_atoms_e',
+                     'sum_zero_mse', 'sum_zero_mae', 'n_moving', 'n_dead'):
             setattr(self, name, getattr(self, name) + other[name])
         self.n_stress_comp += int(other['n_stress_comp'])
         self.n_struct += int(other['n_struct'])
@@ -1297,8 +1408,20 @@ class MetricTracker:
     def _as_float(self, x):
         return float(x) if not torch.is_tensor(x) else float(x.detach().cpu())
 
+    def zero_force(self):
+        """``(rmse, mae, dead share)``: the force errors (averaged as in :meth:`get_metrics`) of a model that predicts
+        zero force on every atom, and the share of the structures with DFT forces on which this model does."""
+        if self.n_struct == 0:
+            return 0.0, 0.0, 0.0
+        moving = self._as_float(self.n_moving)
+        return (
+            math.sqrt(self._as_float(self.sum_zero_mse) / self.n_struct),
+            self._as_float(self.sum_zero_mae) / self.n_struct,
+            self._as_float(self.n_dead) / moving if moving > 0 else 0.0,
+        )
+
     def get_metrics(self):
-        """Return metrics. This is the ONLY host synchronisation point."""
+        """Return metrics. Together with :meth:`zero_force` the only host synchronisation point."""
         sse_e   = self._as_float(self.sse_e)
         sse_s   = self._as_float(self.sse_s)
         n_atoms = self._as_float(self.n_atoms_e)   # the structures that carry an energy
@@ -1395,10 +1518,15 @@ def compute_atomic_energies_from_dataset(atoms_seq):
         energies.append(energy)
     if not energies:
         return {z: 0.0 for z in species}
+    return solve_atomic_energies(species, np.array(counts, dtype=float), np.array(energies, dtype=float))
 
-    X = np.array(counts, dtype=float)
-    y = np.array(energies, dtype=float)
 
+def solve_atomic_energies(species, X, y):
+    """Least-squares per-species reference energies: ``X`` [structures, species] counts, ``y`` energies.
+
+    Shared by :func:`compute_atomic_energies_from_dataset` and the memory-mapped store
+    (:func:`trace_data.store.atomic_energies_from_store`), so both give the same numbers.
+    """
     coeffs, _residuals, rank, _sv = np.linalg.lstsq(X, y, rcond=None)
 
     # With a fixed stoichiometry (every frame Cs8Pb8I24, say) the composition
@@ -1442,16 +1570,50 @@ def parse_atomic_energy_table(raw_table):
 
 
 def atomic_energy_tensor(energy_table, device, dtype=None):
+    """The table as a vector indexed by atomic number; NaN, and not 0, for every element it lacks."""
     if not energy_table:
         return None
 
-    max_z = max(energy_table)
-    tensor = torch.zeros(
-        max_z + 1, dtype=torch.get_default_dtype() if dtype is None else dtype, device=device
+    tensor = torch.full(
+        (max(119, max(energy_table)) + 1,), float('nan'),
+        dtype=torch.get_default_dtype() if dtype is None else dtype,
     )
     for z, val in energy_table.items():
         tensor[z] = val
-    return tensor
+    return tensor.to(device)
+
+
+class ReferenceEnergies:
+    """Reference energy of a structure in double precision: the sum of ``table[Z]`` over its atoms, or ``shift`` per
+    atom, or 0."""
+
+    def __init__(self, table=None, shift=None):
+        self.per_element = atomic_energy_tensor(table, 'cpu', dtype=torch.float64)
+        self.shift = 0.0 if shift is None else float(shift)
+
+    def __call__(self, numbers):
+        numbers = torch.as_tensor(numbers, dtype=torch.long)
+        return self.shift * len(numbers) if self.per_element is None else float(self.per_element[numbers].sum())
+
+
+def elements_of(atoms_seq):
+    """The atomic numbers that occur in ``atoms_seq``, a list of Atoms or a sequence over a memory-mapped store."""
+    if hasattr(atoms_seq, 'all_frames'):
+        from trace_data.store import elements_in
+        return elements_in(atoms_seq.store, atoms_seq.all_frames())
+    return {int(z) for atoms in atoms_seq for z in np.unique(atoms.numbers)}
+
+
+def check_reference_energies(energy_table, **data):
+    """Refuse data with an element that ``energy_table`` lacks: its energies would be wrong by whole atoms."""
+    for name, atoms_seq in data.items() if energy_table else ():
+        missing = sorted(elements_of(atoms_seq) - set(energy_table))
+        if missing:
+            raise ValueError(
+                f"No reference energy for {', '.join(chemical_symbols[z] for z in missing)} in the {name} data. "
+                "Add these elements to atomic_energies, or leave their structures out. (solve_atomic_energies takes "
+                "the references from the training data, so it cannot know an element that only the validation data have.)"
+            )
 
 
 def split_trajectory_frames(
@@ -1520,6 +1682,134 @@ def split_trajectory_frames(
     )
 
 
+def split_by_group(groups, val_fraction=0.1, seed=42):
+    """Train / validation frame indices with every group (an MPtrj ``material_id``, say) on one side only.
+
+    Groups are taken in a seeded random order until the validation side holds at least
+    ``round(val_fraction * frames)`` frames; at least one group always stays in training.  A frame-random split of a
+    relaxation-trajectory set puts near-copies of a validation frame in training and reads optimistic.
+    """
+    groups = np.asarray(groups)
+    n_frames = len(groups)
+    unique, inverse = np.unique(groups, return_inverse=True)
+    if len(unique) < 2:
+        raise ValueError("split_mode: group needs at least two distinct groups")
+    sizes = np.bincount(inverse, minlength=len(unique))
+    target = max(1, min(n_frames - 1, int(round(n_frames * float(val_fraction)))))
+    order = np.random.default_rng(np.random.SeedSequence([int(seed) % 2 ** 64, 0x67726F7570])).permutation(len(unique))
+    chosen, count = [], 0
+    for g in order:
+        if count >= target or len(chosen) == len(unique) - 1:
+            break
+        chosen.append(g)
+        count += int(sizes[g])
+    in_val = np.zeros(len(unique), dtype=bool)
+    in_val[chosen] = True
+    val_mask = in_val[inverse]
+    return np.nonzero(~val_mask)[0].astype(np.int64), np.nonzero(val_mask)[0].astype(np.int64)
+
+
+class AtomCountBatchSampler:
+    """Batches of structures holding at most ``max_atoms`` atoms in total (a structure larger than that alone).
+
+    MPtrj spans 1 to 444 atoms per frame: a fixed number of structures per batch makes the step cost, and the
+    memory, swing by two orders of magnitude.  The order is a seeded permutation per epoch (``set_epoch``), filled
+    greedily; every structure appears once per epoch, and every data-parallel rank draws the same batches.
+    """
+
+    def __init__(self, n_atoms, max_atoms, shuffle=True, seed=0):
+        self.n_atoms = np.asarray(n_atoms, dtype=np.int64)
+        self.max_atoms = int(max_atoms)
+        if self.max_atoms < 1:
+            raise ValueError("max_atoms_per_batch must be positive")
+        self.shuffle = bool(shuffle)
+        self.seed = int(seed)
+        self.epoch = 0
+        self._cache = None
+
+    def set_epoch(self, epoch):
+        self.epoch = int(epoch)
+
+    def _batches(self):
+        if self._cache is not None and self._cache[0] == self.epoch:
+            return self._cache[1]
+        if self.shuffle:
+            rng = np.random.default_rng(np.random.SeedSequence([self.seed % 2 ** 64, self.epoch, 0x61746F6D]))
+            order = rng.permutation(len(self.n_atoms))
+        else:
+            order = np.arange(len(self.n_atoms))
+        batches, current, total = [], [], 0
+        for index in order.tolist():
+            size = int(self.n_atoms[index])
+            if current and total + size > self.max_atoms:
+                batches.append(current)
+                current, total = [], 0
+            current.append(index)
+            total += size
+        if current:
+            batches.append(current)
+        self._cache = (self.epoch, batches)
+        return batches
+
+    def __len__(self):
+        return len(self._batches())
+
+    def __iter__(self):
+        return iter([list(b) for b in self._batches()])
+
+
+class ModelEMA:
+    """Exponential moving average of the weights: ``s <- d s + (1 - d) p`` after every optimiser step.
+
+    Validation, the best-model selection and the saved ``model.pt`` use the averaged weights (``applied``); the
+    raw weights keep training.  Buffers are copied, not averaged.
+    """
+
+    def __init__(self, model, decay):
+        self.decay = float(decay)
+        if not 0.0 < self.decay < 1.0:
+            raise ValueError("ema_decay must lie in (0, 1)")
+        self.shadow = {name: t.detach().clone() for name, t in model.state_dict().items()}
+
+    @torch.no_grad()
+    def update(self, model):
+        d = self.decay
+        for name, p in model.named_parameters():
+            if p.is_floating_point():
+                self.shadow[name].mul_(d).add_(p.detach(), alpha=1.0 - d)
+        for name, b in model.named_buffers():
+            if name in self.shadow:
+                self.shadow[name].copy_(b)
+
+    def state_dict(self):
+        return {name: t.clone() for name, t in self.shadow.items()}
+
+    def load_state_dict(self, state):
+        for name, t in state.items():
+            self.shadow[name].copy_(t)
+
+    def swap_in(self, model):
+        """Load the averaged weights into ``model`` (in place), keeping the raw ones for :meth:`swap_out`."""
+        self._raw = {name: t.detach().clone() for name, t in model.state_dict().items()}
+        model.load_state_dict(self.shadow)
+
+    def swap_out(self, model):
+        model.load_state_dict(self._raw)
+        self._raw = None
+
+    def applied(self, model):
+        import contextlib
+
+        @contextlib.contextmanager
+        def swap():
+            self.swap_in(model)
+            try:
+                yield
+            finally:
+                self.swap_out(model)
+        return swap()
+
+
 def redox_kT(epoch, start, end, epochs):
     """Training-time electronic temperature of TRACE-Redox (audit C3; a continuation heuristic).
 
@@ -1562,6 +1852,82 @@ def _seeded_batches(loader, seed, epoch):
 
 
 DATA_PARALLEL_MODES = ('exact', 'allreduce')
+
+
+def pack_items(items):
+    """The items of a batch (dicts of tensors and other values) as one flat tensor per data type, and the layout to undo it.
+
+    A worker passes every tensor to the main process by itself, under Linux's ``file_descriptor`` sharing through a socket
+    connection each.  A batch of 28 structures has 336 tensors; fetching them kept one CPU core busy and the GPU waiting.
+    """
+    parts, sizes, layout = {}, {}, []
+    for item in items:
+        entry = []
+        for key, value in item.items():
+            if not torch.is_tensor(value):
+                entry.append((key, None, value, None))
+                continue
+            kind = str(value.dtype)
+            start = sizes.get(kind, 0)
+            parts.setdefault(kind, []).append(value.reshape(-1))
+            sizes[kind] = start + value.numel()
+            entry.append((key, kind, start, tuple(value.shape)))
+        layout.append(entry)
+    return {'tensors': {kind: torch.cat(flat) for kind, flat in parts.items()}, 'layout': pickle.dumps(layout)}
+
+
+def unpack_items(packed):
+    """The items that :func:`pack_items` packed; their tensors are views of the packed ones, equal bit by bit."""
+    flat = packed['tensors']
+    return [{key: start if kind is None else flat[kind][start:start + math.prod(shape)].reshape(shape)
+             for key, kind, start, shape in entry} for entry in pickle.loads(packed['layout'])]
+
+
+class PackedLoader(DataLoader):
+    """A ``DataLoader`` that gives lists of items; its workers, if it has any, hand them over packed."""
+
+    def __init__(self, dataset, num_workers=0, **kwargs):
+        super().__init__(dataset, num_workers=num_workers, **kwargs,
+                         collate_fn=pack_items if num_workers else AtomisticDataset.collate_fn)
+
+    def __iter__(self):
+        batches = super().__iter__()
+        return map(unpack_items, batches) if self.num_workers else batches
+
+
+WORKER_OPEN_FILES_NEEDED = 65536
+
+
+def prepare_worker_sharing(num_workers, resource_module=None, mp=None):
+    """Let DataLoader workers pass a batch of per-structure tensors on Linux.
+
+    A batch was a list of per-structure dicts, about 1,000 CPU tensors for 4,096 atoms of MPtrj (since 2026-12-26 it is
+    packed, :func:`pack_items`, and has at most a few). Under torch's ``file_descriptor`` sharing strategy (the Linux default) each one holds a file
+    descriptor in transit, and the usual soft limit of 1,024 makes the workers fail ("Too many open files"; the
+    loader then hangs). This raises the soft limit to the hard limit. If that is still below
+    ``WORKER_OPEN_FILES_NEEDED``, it switches to ``file_system``. It does nothing without workers or under another
+    strategy (macOS uses ``file_system``). See
+    tests/test_train_worker_sharing.py.
+    """
+    if num_workers <= 0:
+        return
+    mp = torch.multiprocessing if mp is None else mp
+    if mp.get_sharing_strategy() != 'file_descriptor':
+        return
+    if resource_module is None:
+        try:
+            import resource as resource_module
+        except ImportError:  # no rlimits (Windows)
+            return
+    soft, hard = resource_module.getrlimit(resource_module.RLIMIT_NOFILE)
+    infinity = getattr(resource_module, 'RLIM_INFINITY', -1)
+    if soft != infinity and soft < WORKER_OPEN_FILES_NEEDED:
+        resource_module.setrlimit(resource_module.RLIMIT_NOFILE, (hard, hard))
+        soft = hard
+    if soft != infinity and soft < WORKER_OPEN_FILES_NEEDED:
+        mp.set_sharing_strategy('file_system')
+        print(f"Open-file limit {soft} < {WORKER_OPEN_FILES_NEEDED}: DataLoader workers share tensors through "
+              "the file system")
 
 
 def data_parallel_mode(config):
@@ -1653,7 +2019,9 @@ class _DataParallel:
     and the arithmetic in which a sequential run's ``.grad`` accumulates them (IEEE addition is
     exactly rounded and commutative).  With ``batch_seeded_rng``, equal threads per process and
     deterministic kernels, every step, parameter and metric is the sequential run's bit for bit
-    (tests/test_train_data_parallel.py).  Apple Accelerate's LAPACK is not deterministic for the
+    (tests/test_train_data_parallel.py), but for the first batch of a rank: TorchScript runs a
+    function's first call unoptimised, which can change its last digit (1.4e-17 in one gradient of
+    the redox test, 2026-12-25).  Apple Accelerate's LAPACK is not deterministic for the
     110-atom redox structures (``cholesky_solve``, ~1 ulp, intermittent; measured 2026-10-09), so on
     a Mac neither a sequential nor a parallel run of them reproduces bitwise.
     """
@@ -2204,15 +2572,149 @@ class ElectrostaticMetricTracker:
         }
 
 
+def scale_readout(model, factor):
+    """Multiply the last layer of the readout by ``factor`` (``readout_init_scale``, default 1).
+
+    A fresh model then starts with energies and forces ``factor`` times as large.  Without it training first has to
+    remove the random forces of the initial weights, which on MPtrj are three times the size of the DFT forces.  A
+    checkpoint loaded afterwards replaces the scaled weights.
+    """
+    if isinstance(factor, (bool, str)) or not (math.isfinite(factor) and factor >= 0.0):
+        raise ValueError(f"readout_init_scale must be a number >= 0, not {factor!r}")
+    if factor == 1.0:
+        return
+    last = [m for m in model.readout.modules() if isinstance(m, torch.nn.Linear)][-1]
+    with torch.no_grad():
+        last.weight.mul_(factor)
+        last.bias.mul_(factor)
+
+
+def penalty(residual, delta=None):
+    """Per-component loss: ``r**2``, or with a Huber ``delta`` ``r**2`` for ``|r| <= delta`` and ``2 delta |r| - delta**2``
+    beyond (twice the textbook Huber function, so that inside ``delta`` it IS the squared error of Eq. (37), bit for
+    bit, and the value and slope are continuous at ``|r| = delta``)."""
+    square = residual ** 2
+    if delta is None:
+        return square
+    magnitude = residual.abs()
+    return torch.where(magnitude <= delta, square, 2.0 * delta * magnitude - delta * delta)
+
+
+def penalty_of_length(square, delta=None):
+    """:func:`penalty` of a length, from the square of that length (smooth where the length is zero)."""
+    if delta is None:
+        return square
+    outside = square > delta * delta
+    length = torch.sqrt(torch.where(outside, square, torch.ones_like(square)))
+    return torch.where(outside, 2.0 * delta * length - delta * delta, square)
+
+
+def force_penalties(dF, delta=None, rotation_invariant=False):
+    """The penalty of each atom's force error ``dF`` [N, 3], ``[N]``.
+
+    Published: the sum over the three Cartesian components.  With a Huber ``delta`` that depends on the frame: a large
+    error along (1, 1, 1) costs sqrt(3) times one of the same length along an axis.  ``rotation_invariant``: the
+    penalty of the length ``|dF_i|``, which is the same for squared errors.  Averaged over all orientations, a large
+    error costs 3/2 times more in the published form at the same ``delta``.
+    """
+    if rotation_invariant:
+        return penalty_of_length(dF.square().sum(dim=1), delta)
+    return penalty(dF, delta).sum(dim=1)
+
+
+def stress_penalties(dS, delta=None, rotation_invariant=False):
+    """Six times the mean penalty of each structure's stress error ``dS`` [B, 3, 3], ``[B]``.
+
+    Published: the sum over the six Voigt components.  It counts a shear component once, although it stands twice in
+    the tensor, and so depends on the frame even for squared errors.  ``rotation_invariant``: the penalty of the
+    Frobenius norm, whose square is the sum over all nine components.
+    """
+    if rotation_invariant:
+        return penalty_of_length(dS.square().sum(dim=(1, 2)), delta)
+    return penalty(dS, delta).flatten(1)[:, [0, 4, 8, 5, 2, 1]].sum(dim=1)     # xx yy zz yz xz xy
+
+
+def rotation_invariant_loss(config):
+    """``rotation_invariant_loss: true``: penalise the lengths of force and stress errors, not their components."""
+    value = bool(config.get('rotation_invariant_loss', False))
+    if value and not config.get('batched_graphs', False):
+        raise ValueError("rotation_invariant_loss is implemented for batched_graphs: true only")
+    return value
+
+
+def huber_deltas(config):
+    """``None`` for the squared-error loss (the default), else ``{'energy', 'force', 'stress'}`` Huber deltas.
+
+    ``loss_type: huber`` needs ``huber_delta_energy`` (eV/atom), ``huber_delta_force`` (eV/A) and
+    ``huber_delta_stress`` (eV/A^3), and ``batched_graphs: true`` (the per-structure path keeps the squared error).
+    """
+    loss_type = str(config.get('loss_type', 'mse')).lower()
+    if loss_type == 'mse':
+        return None
+    if loss_type != 'huber':
+        raise ValueError(f"loss_type must be 'mse' or 'huber', not {loss_type!r}")
+    if not config.get('batched_graphs', False):
+        raise ValueError("loss_type: huber is implemented for batched_graphs: true only")
+    deltas = {}
+    for name in ('energy', 'force', 'stress'):
+        key = f'huber_delta_{name}'
+        if config.get(key) is None:
+            raise ValueError(f"loss_type: huber needs {key}")
+        deltas[name] = float(config[key])
+        if not deltas[name] > 0.0:
+            raise ValueError(f"{key} must be positive")
+    return deltas
+
+
+def huber_start(config, deltas):
+    """``({term: width at the first step}, epochs until the final width)`` from ``huber_delta_<term>_start``."""
+    start = {}
+    for name in ('energy', 'force', 'stress'):
+        first = config.get(f'huber_delta_{name}_start')
+        if first is None:
+            continue
+        if deltas is None:
+            raise ValueError(f"huber_delta_{name}_start needs loss_type: huber")
+        start[name] = float(first)
+        if not deltas[name] <= start[name] < float('inf'):
+            raise ValueError(f"huber_delta_{name}_start must be finite and at least huber_delta_{name}")
+    epochs = config.get('huber_anneal_epochs')
+    epochs = float(config['epochs'] if epochs is None else epochs)
+    if start and not epochs > 0.0:
+        raise ValueError("huber_anneal_epochs must be positive")
+    return start, epochs
+
+
+def annealed_huber(deltas, start, progress):
+    """Huber widths, and factors for the loss weights, at ``progress`` (0 at the first step, 1 when the final widths are
+    reached).
+
+    A width of 0.01 eV/A makes the force loss nearly an absolute error, whose best constant is the median.  A third of
+    the DFT forces of near-equilibrium data are below that width, so as long as the prediction is only weakly
+    correlated with them, the loss holds it at about the width, and the gradients of everything behind it are small
+    with it.  A wide loss lets the amplitude follow the correlation.  Each width falls geometrically from its start to
+    its final value.  Errors beyond the width have the slope ``2 weight width``, so the factor ``final / width`` keeps
+    their pull the same throughout; what changes is the range of errors that count as small.
+    """
+    now, factor = dict(deltas), {name: 1.0 for name in deltas}
+    for name, first in start.items():
+        now[name] = first * (deltas[name] / first) ** min(max(float(progress), 0.0), 1.0)
+        factor[name] = deltas[name] / now[name]
+    return now, factor
+
+
 def force_loss(per_struct_sq, n_at, force_weight):
     """``sum_s w_s |dF_s|^2 / (3 N_s)``: Eq. (37)'s force term with a per-structure weight (``atoms.info['force_weight']``,
     default 1; the bulk phonon cells' force scale is a tenth of the slabs', so at weight 1 they carry 0.4 % of the loss)."""
     return (force_weight * per_struct_sq / (3.0 * n_at)).sum()
 
 
-def energy_loss(E, target_E, n_at, has_energy):
-    """``sum_s has_s ((E_s - t_s) / N_s)^2``: Eq. (37)'s energy term over the structures that carry an energy."""
-    return (has_energy * ((E - target_E) / n_at) ** 2).sum()
+def energy_loss(E, target_E, n_at, has_energy, delta=None):
+    """``sum_s has_s ((E_s - t_s) / N_s)^2``: Eq. (37)'s energy term over the structures that carry an energy
+    (with a Huber ``delta``, :func:`penalty` of the per-atom residual)."""
+    if delta is None:
+        return (has_energy * ((E - target_E) / n_at) ** 2).sum()
+    return (has_energy * penalty((E - target_E) / n_at, delta)).sum()
 
 
 def _batched_train_step(
@@ -2220,7 +2722,7 @@ def _batched_train_step(
     energy_weight, force_weight, stress_weight,
     sobolev_weight, sobolev_sigma,
     baseline_energy, metrics, scaler, norm,
-    electrostatics=None, electrostatic_metrics=None,
+    electrostatics=None, electrostatic_metrics=None, huber=None, rotation_invariant=False,
 ):
     """One optimiser sub-step over a batch evaluated as a single graph.
 
@@ -2228,7 +2730,8 @@ def _batched_train_step(
     per-structure normalisations matter: energies are divided by N_s before
     squaring, force errors averaged over 3N_s, stress over its six Voigt
     components, and stress-free structures contribute zero while still counting
-    in the batch denominator.  The optional electrostatic observable losses
+    in the batch denominator.  ``rotation_invariant`` replaces the components by
+    lengths (:func:`force_penalties`, :func:`stress_penalties`).  The optional electrostatic observable losses
     (``electrostatics``, see :func:`_electrostatic_loss`) follow the same rules.
     """
     bat = AtomisticDataset.collate_batched(items)
@@ -2253,20 +2756,21 @@ def _batched_train_step(
         return_electrostatics=observables,
     )
 
-    base = torch.stack([baseline_energy(it['z'].to(device)) for it in items]).reshape(-1)
-    target_E = bat['t_E'].reshape(-1) - base
+    target_E = bat['t_E'].reshape(-1)
+    if baseline_energy is not None:                                # unless the data set has subtracted it already
+        target_E = target_E - torch.stack([baseline_energy(it['z'].to(device)) for it in items]).reshape(-1)
     has_e = bat['has_energy'].to(device).to(bat['pos'].dtype)      # [B]
-    loss_e = energy_loss(E, target_E, n_at, has_e)
+    hd = huber or {}
+    loss_e = energy_loss(E, target_E, n_at, has_e, hd.get('energy'))
 
-    dF2 = (F - bat['t_F']) ** 2                                    # [N_total, 3]
-    per_struct_f = torch.zeros_like(E).index_add(0, bat['batch'], dF2.sum(dim=1))
+    per_atom_f = force_penalties(F - bat['t_F'], hd.get('force'), rotation_invariant)     # [N_total]
+    per_struct_f = torch.zeros_like(E).index_add(0, bat['batch'], per_atom_f)
     loss_f = force_loss(per_struct_f, n_at, bat['force_weight'].to(device).to(E.dtype))
 
     loss = energy_weight * loss_e + force_weight * loss_f
     if want_stress:
-        dS2 = ((S - bat['t_S']) ** 2).flatten(1)                   # [B, 9]
-        voigt = dS2[:, [0, 4, 8, 5, 2, 1]].sum(dim=1)              # xx yy zz yz xz xy
-        loss = loss + stress_weight * (has_s * voigt / 6.0).sum()
+        per_struct_s = stress_penalties(S - bat['t_S'], hd.get('stress'), rotation_invariant)     # [B]
+        loss = loss + stress_weight * (has_s * per_struct_s / 6.0).sum()
 
     if observables:
         errors = _electrostatic_errors(aux['electrostatics'], items, electrostatics)
@@ -2340,6 +2844,7 @@ def main(argv=None):
     batch_seeded_rng = bool(config.get('batch_seeded_rng', False)) or data_parallel is not None
     configure_determinism(config)
     print(f"--- Loading {config_path} ---")
+    check_config_keys(config)
     if data_parallel is not None and parallel_mode == 'exact':
         print(
             f"Data parallel: {world} processes (gloo); each optimiser step's batches are dealt out "
@@ -2425,9 +2930,23 @@ def main(argv=None):
             torch.backends.cuda.enable_math_sdp(True)
     
 
-    print(f"Reading data from {config['train_file']}...")
-    all_atoms = read(config['train_file'], index=":")
-    stress_labels = sum(stress_target_from_atoms(atoms)[1] for atoms in all_atoms)
+    store = None
+    if config.get('train_store'):
+        # A memory-mapped store (trace_data.store): frames are built on demand, nothing is loaded per process.
+        from trace_data.store import StructureStore
+        if config.get('train_file'):
+            raise ValueError("give train_file or train_store, not both")
+        if electrostatics is not None:
+            raise ValueError("train_store does not hold electrostatic labels; use train_file for electrostatics runs")
+        store = StructureStore(config['train_store'])
+        print(f"Reading data from the store {config['train_store']} ({len(store)} frames, "
+              f"{store.manifest['n_atoms']} atoms, {len(store.group_names)} groups)...")
+        all_atoms = store.atoms_sequence()
+        stress_labels = int(np.count_nonzero(store.array('has_stress')))
+    else:
+        print(f"Reading data from {config['train_file']}...")
+        all_atoms = read(config['train_file'], index=":")
+        stress_labels = sum(stress_target_from_atoms(atoms)[1] for atoms in all_atoms)
     print(f"Stress labels: {stress_labels}/{len(all_atoms)} structures")
     configured_stress_weight = max(
         float(config.get('stress_weight', 0.0)),
@@ -2436,11 +2955,35 @@ def main(argv=None):
     if configured_stress_weight > 0.0 and stress_labels == 0:
         raise ValueError("stress_weight is nonzero, but the dataset contains no stress labels")
 
-    if config['valid_file']:
+    split_mode = str(config.get('split_mode', 'blocked')).lower()
+    if config.get('valid_file'):
         val_atoms = read(config['valid_file'], index=":")
         train_atoms = all_atoms
+    elif split_mode == 'group':
+        # Whole groups (MPtrj material_id) on one side: no relaxation-trajectory neighbour of a validation frame trains.
+        if store is not None:
+            # Number the groups by sorted name, as the extxyz route below does, so both draw the same split.
+            names = np.asarray(store.group_names)
+            rank_of = np.empty(len(names), dtype=np.int64)
+            rank_of[np.argsort(names, kind='stable')] = np.arange(len(names))
+            groups = rank_of[np.asarray(store.array('group'))]
+        else:
+            key = config.get('split_group_key', 'material_id')
+            missing = sum(key not in atoms.info for atoms in all_atoms)
+            if missing:
+                raise ValueError(f"split_mode: group: {missing} structure(s) have no atoms.info[{key!r}]")
+            groups = np.unique([str(atoms.info[key]) for atoms in all_atoms], return_inverse=True)[1]
+        train_index, val_index = split_by_group(groups, val_fraction=config.get('val_split', 0.1), seed=seed)
+        if store is not None:
+            train_atoms, val_atoms = all_atoms.subset(train_index), all_atoms.subset(val_index)
+        else:
+            train_atoms = [all_atoms[i] for i in train_index]
+            val_atoms = [all_atoms[i] for i in val_index]
+        print(f"Group split: {len(train_atoms)} Training | {len(val_atoms)} Validation "
+              f"({len(np.unique(groups[val_index]))} of {len(np.unique(groups))} groups held out)")
     else:
-        split_mode = config.get('split_mode', 'blocked')
+        if store is not None:
+            raise ValueError("train_store needs split_mode: group or a valid_file")
         train_atoms, val_atoms, excluded_frames = split_trajectory_frames(
             all_atoms,
             val_fraction=config.get('val_split', 0.1),
@@ -2457,7 +3000,11 @@ def main(argv=None):
     atomic_energy_map = parse_atomic_energy_table(config.get('atomic_energies'))
 
     if not atomic_energy_map and config.get('solve_atomic_energies', False):
-        atomic_energy_map = compute_atomic_energies_from_dataset(train_atoms)
+        if store is not None:
+            from trace_data.store import atomic_energies_from_store
+            atomic_energy_map = atomic_energies_from_store(store, train_atoms.all_frames())
+        else:
+            atomic_energy_map = compute_atomic_energies_from_dataset(train_atoms)
         if atomic_energy_map:
             pretty = ", ".join(
                 f"{chemical_symbols[z]}: {e:.6f} eV" for z, e in sorted(atomic_energy_map.items())
@@ -2475,7 +3022,14 @@ def main(argv=None):
         energy_shift_per_atom = float(config['energy_shift_per_atom'])
         print(f"Using user-provided energy shift per atom: {energy_shift_per_atom:.6f} eV")
     else:
-        energy_shift_per_atom = compute_mean_energy_per_atom(train_atoms)
+        if store is not None:
+            frames = train_atoms.all_frames()
+            keep = np.asarray(store.array('has_energy'))[frames]
+            n_total = int(train_atoms.n_atoms()[keep].sum())
+            energy_shift_per_atom = (float(np.asarray(store.array('energy'))[frames][keep].sum()) / n_total
+                                     if n_total else 0.0)
+        else:
+            energy_shift_per_atom = compute_mean_energy_per_atom(train_atoms)
         print(f"Computed mean energy per atom for normalization: {energy_shift_per_atom:.6f} eV")
 
     # DATALOADERS
@@ -2491,6 +3045,7 @@ def main(argv=None):
         partial_charge_key=(
             DEFAULT_PARTIAL_CHARGE_KEY if electrostatics is None else electrostatics.partial_charge_key
         ),
+        neighbor_backend=config.get('neighbor_backend', 'ase'),
     )
     val_ds = AtomisticDataset(
         val_atoms,
@@ -2504,6 +3059,7 @@ def main(argv=None):
         partial_charge_key=(
             DEFAULT_PARTIAL_CHARGE_KEY if electrostatics is None else electrostatics.partial_charge_key
         ),
+        neighbor_backend=config.get('neighbor_backend', 'ase'),
     )
     if electrostatics is not None:
         counts = train_ds.electrostatic_label_counts()
@@ -2557,14 +3113,28 @@ def main(argv=None):
                 )
 
     num_workers = int(config.get('num_workers', 2))
+    prepare_worker_sharing(num_workers)
     pin_memory = device_type == 'cuda'
-    train_loader = DataLoader(train_ds, batch_size=config['batch_size'], 
-                              collate_fn=AtomisticDataset.collate_fn, shuffle=True,
-                              num_workers=num_workers, pin_memory=pin_memory,
-                              generator=torch.Generator().manual_seed(seed))
-    
-    valid_loader = DataLoader(val_ds, batch_size=config['batch_size'], 
-                              collate_fn=AtomisticDataset.collate_fn, num_workers=num_workers)
+    train_batch_sampler = None
+    if config.get('max_atoms_per_batch'):
+        # Batches bounded by atoms, not structures (MPtrj: 1 to 444 atoms per frame); batch_size is then unused.
+        def _n_atoms(frames):
+            return frames.n_atoms() if hasattr(frames, 'n_atoms') else np.array([len(a) for a in frames])
+        train_batch_sampler = AtomCountBatchSampler(
+            _n_atoms(train_atoms), config['max_atoms_per_batch'], shuffle=True, seed=seed)
+        train_loader = PackedLoader(train_ds, batch_sampler=train_batch_sampler,
+                                    num_workers=num_workers, pin_memory=pin_memory)
+        valid_loader = PackedLoader(val_ds, batch_sampler=AtomCountBatchSampler(
+            _n_atoms(val_atoms), config['max_atoms_per_batch'], shuffle=False, seed=seed),
+            num_workers=num_workers)
+        print(f"Batches of at most {config['max_atoms_per_batch']} atoms: {len(train_batch_sampler)} per epoch "
+              "(epoch 1; the count varies slightly between epochs)")
+    else:
+        train_loader = PackedLoader(train_ds, batch_size=config['batch_size'], shuffle=True,
+                                    num_workers=num_workers, pin_memory=pin_memory,
+                                    generator=torch.Generator().manual_seed(seed))
+
+        valid_loader = PackedLoader(val_ds, batch_size=config['batch_size'], num_workers=num_workers)
 
     print("--- Initializing Transformers-ACE ---")
     architecture_version = int(config.get('architecture_version', 2))
@@ -2574,8 +3144,10 @@ def main(argv=None):
         model_class = TransformersACEV3
     elif architecture_version == 4:
         model_class = TransformersACEV4
+    elif architecture_version == 5:  # research, docs/TRACE_V5.md
+        model_class = TransformersACEV5
     else:
-        raise ValueError("architecture_version must be 2, 3, or 4 for training")
+        raise ValueError("architecture_version must be 2, 3, 4 or 5 for training")
 
     model_kwargs = dict(
         r_max=config['r_max'], l_max=config['l_max'], num_radial=config['num_radial'],
@@ -2589,7 +3161,6 @@ def main(argv=None):
         attention_dropout=config.get('attention_dropout', config.get('transformer_dropout', 0.0)),
         attention_layer_scale_init=config.get('attention_layer_scale_init', 1e-2),
         attention_distance_penalty=config.get('attention_distance_penalty', True),
-        attention_mode=config.get('attention_mode', 'full'),
         radial_mlp_hidden=config.get('radial_mlp_hidden', 32),
         radial_mlp_layers=config.get('radial_mlp_layers', 2),
         correlation_order=config.get('correlation_order', 4),
@@ -2597,12 +3168,28 @@ def main(argv=None):
         use_aux_force_head=False,
         use_aux_stress_head=False,
     )
+    # The ablation arms (attention_mode) exist in v2 only; v3 and v4 do not take the argument.
+    attention_mode = config.get('attention_mode', 'full')
+    if architecture_version == 2:
+        model_kwargs['attention_mode'] = attention_mode
+    elif architecture_version == 5:
+        model_kwargs['attention_mode'] = attention_mode
+        model_kwargs.update({name: config.get(name, default) for name, default in V5_OPTIONS.items()})
+    elif attention_mode != 'full':
+        raise ValueError(
+            f"attention_mode: {attention_mode} is an ablation arm of architecture_version 2; "
+            f"version {architecture_version} has none"
+        )
+    if architecture_version != 5 and any(config.get(name, default) != default for name, default in V5_OPTIONS.items()):
+        raise ValueError(f"{', '.join(V5_OPTIONS)}: these options need architecture_version: 5")
     if architecture_version == 4:
         model_kwargs.update(
             attention_num_shells=config.get('attention_num_shells', 4),
             correlation_rank_initial=config.get('correlation_rank_initial', None),
         )
     model = model_class(**model_kwargs)
+    scale_readout(model, config.get('readout_init_scale', 1.0))
+    init_elements(model, config.get('element_init', 'random'))
     electrostatics_meta = None
     if electrostatics is not None:
         # Attached before .to(device) so the heads move with the model, and
@@ -2619,17 +3206,21 @@ def main(argv=None):
     print(f"Optimizer: {config.get('optimizer', 'adam')}")
     print(f"Optimizer groups: {optimizer_group_summary(optimizer)}")
     warmup_epochs = max(0, int(config.get('lr_warmup_epochs', 0)))
+    warmup_steps = int(config.get('lr_warmup_steps', 0) or 0)
     warmup_start = float(config.get('lr_warmup_start_factor', 0.1))
     scheduler_interval = str(config.get('lr_scheduler_interval', 'epoch')).lower()
     if warmup_start <= 0.0:
         raise ValueError("lr_warmup_start_factor must be > 0.0")
     if scheduler_interval not in {'epoch', 'step'}:
         raise ValueError("lr_scheduler_interval must be 'epoch' or 'step'")
+    if warmup_steps < 0 or (warmup_steps and (warmup_epochs or scheduler_interval != 'step')):
+        raise ValueError("lr_warmup_steps must be >= 0, needs lr_scheduler_interval: step and excludes lr_warmup_epochs")
 
-    steps_per_epoch = max(1, len(train_loader))
+    # The scheduler steps once per optimiser step: every grad_accum_steps batches, and once more for a short last window.
+    steps_per_epoch = max(1, math.ceil(len(train_loader) / grad_accum_steps))
     configured_t_max = int(config.get('lr_scheduler_t_max', config['epochs']))
     if scheduler_interval == 'step':
-        warmup_iters = warmup_epochs * steps_per_epoch
+        warmup_iters = warmup_steps or warmup_epochs * steps_per_epoch
         total_iters = max(warmup_iters + 1, configured_t_max * steps_per_epoch)
     else:
         warmup_iters = warmup_epochs
@@ -2687,7 +3278,9 @@ def main(argv=None):
         return stress_w_start + frac * (stress_w_final - stress_w_start)
 
     resume_path = config.get('resume_from')
+    checkpoint = None
     start_epoch = 0
+    resumed_ema_state = None
 
     scaler = _make_grad_scaler(use_amp)
 
@@ -2701,7 +3294,13 @@ def main(argv=None):
                 f"v{architecture_version} model. Start a matching architecture run; "
                 "the calculator can still evaluate older checkpoints."
             )
-        model.load_state_dict(checkpoint['model_state_dict'])
+        if config.get('ema_decay') and 'raw_model_state_dict' in checkpoint:
+            # Resume an EMA run: the training weights continue, the average is restored below.
+            model.load_state_dict(checkpoint['raw_model_state_dict'])
+            resumed_ema_state = checkpoint['model_state_dict']
+        else:
+            # Without ema_decay, a checkpoint's model_state_dict -- the averaged weights of an EMA run -- is loaded.
+            model.load_state_dict(checkpoint['model_state_dict'])
         # The resumed model is built from this run's YAML, not the checkpoint's stored RedoxConfig: say so
         # when the two state different energies (a checkpoint older than a field trained its legacy value).
         saved_redox = ((checkpoint.get('config') or {}).get('electrostatics') or {}).get('redox')
@@ -2746,21 +3345,8 @@ def main(argv=None):
         pretty = ", ".join(f"{chemical_symbols[z]}: {e:.6f} eV" for z, e in sorted(atomic_energy_map.items()))
         print(f"Per-species references solved on E_DFT - E_model(initial): {pretty}")
 
-    energy_shift = None
-    if energy_shift_per_atom is not None:
-        energy_shift = torch.tensor(energy_shift_per_atom, dtype=default_dtype, device=device)
-
-    atomic_energy_vec = atomic_energy_tensor(atomic_energy_map, device, dtype=default_dtype)
-
-    def baseline_energy(z_tensor):
-        if atomic_energy_vec is not None:
-            if torch.max(z_tensor).item() >= atomic_energy_vec.shape[0]:
-                raise ValueError("Encountered atomic number without reference energy")
-            return torch.sum(atomic_energy_vec[z_tensor])
-        elif energy_shift is not None:
-            return energy_shift * len(z_tensor)
-        else:
-            return torch.tensor(0.0, device=device)
+    check_reference_energies(atomic_energy_map, training=train_ds.atoms_list, validation=val_ds.atoms_list)
+    train_ds.energy_reference = val_ds.energy_reference = ReferenceEnergies(atomic_energy_map, energy_shift_per_atom)
 
     history = {
         'epoch': [],
@@ -2774,6 +3360,7 @@ def main(argv=None):
         'val_energy_bias': [],
         'train_force_rmse': [],
         'val_force_rmse': [],
+        'val_zero_force_rmse': [],
         'train_stress_rmse': [],
         'val_stress_rmse': [],
     }
@@ -2851,6 +3438,17 @@ def main(argv=None):
         )
     aux_force_weight = float(config.get('aux_force_weight', 0.0))
     aux_stress_weight = float(config.get('aux_stress_weight', 0.0))
+    huber = huber_deltas(config)
+    if huber is not None:
+        print(f"Huber loss, deltas: energy {huber['energy']} eV/atom, force {huber['force']} eV/A, "
+              f"stress {huber['stress']} eV/A^3")
+    huber_first, huber_epochs = huber_start(config, huber)
+    rotation_invariant = rotation_invariant_loss(config)
+    if rotation_invariant:
+        print("Loss on the lengths of force and stress errors: independent of the orientation of a structure")
+    if huber_first:
+        print("Huber widths start at " + ", ".join(f"{k} {v:g}" for k, v in huber_first.items())
+              + f" and reach these values after {huber_epochs:g} epochs; the validation loss always uses the final ones")
     sobolev_weight = float(config.get('sobolev_weight', 0.0))
     sobolev_sigma = float(config.get('sobolev_sigma', 0.0))
 
@@ -2864,8 +3462,20 @@ def main(argv=None):
     best_epoch = 0
     epochs_without_improvement = 0
     best_checkpoint_saved = False
+    best = resumed_best(checkpoint, config['model_save_path'])
+    if best is not None:
+        best_val_loss, best_epoch = float(best['val_loss']), int(best['epoch'])
+        epochs_without_improvement, best_checkpoint_saved = int(best['epochs_without_improvement']), True
+        print(f"Best validation loss so far: {best_val_loss:.6f} at epoch {best_epoch}")
     epochs_completed = start_epoch
-    
+    # A run in pieces: every schedule is that of the whole run, of which this process trains a part.
+    stop_after_epoch = int(config.get('stop_after_epoch') or config['epochs'])
+    if not 1 <= stop_after_epoch <= int(config['epochs']):
+        raise ValueError(f"stop_after_epoch ({stop_after_epoch}) must lie between 1 and epochs ({int(config['epochs'])})")
+    if 0 < early_stopping_patience <= epochs_without_improvement and start_epoch >= early_stopping_min_epoch:
+        print(f"Early stopping had ended this run at epoch {start_epoch}; a larger early_stopping_patience continues it.")
+        stop_after_epoch = start_epoch
+
     print(
         f"{'Epoch':>5} | {'Loss':>10} | {'E (meV)':>10} | {'E_free':>9} | {'force_RMSE':>12} | {'force_MSE':>12} | {'force_MAE':>12} | {'S_RMSE':>10} || "
         f"{'Val Loss':>10} | {'Val E':>10} | {'Val E_free':>10} | {'Val force_RMSE':>16} | {'Val force_MSE':>16} | {'Val S_RMSE':>12}"
@@ -2874,7 +3484,19 @@ def main(argv=None):
     
     force_loss_ema = None
     trainable = [p for p in model.parameters() if p.requires_grad]
-    _save_checkpoint = save_checkpoint if rank == 0 else (lambda *args, **kwargs: None)
+    ema = None
+    if config.get('ema_decay'):
+        ema = ModelEMA(model, config['ema_decay'])
+        if resumed_ema_state is not None:
+            ema.load_state_dict(resumed_ema_state)
+        print(f"EMA of the weights, decay {ema.decay}: validation and model.pt use the average")
+
+    def _save_checkpoint(*args, **kwargs):
+        if rank == 0:
+            best = None if best_epoch == 0 else {
+                'path': os.path.abspath(config['model_save_path']), 'val_loss': float(best_val_loss),
+                'epoch': int(best_epoch), 'epochs_without_improvement': int(epochs_without_improvement)}
+            save_checkpoint(*args, ema=ema, best=best, **kwargs)
 
     def _optimizer_step():
         """Clip, step and clear; a data-parallel run first sums the window's batch gradients.
@@ -2897,13 +3519,15 @@ def main(argv=None):
         scaler.update()
         if data_parallel is not None:
             data_parallel.broadcast_state(model)
+        if ema is not None:
+            ema.update(model)
         optimizer.zero_grad(set_to_none=True)
         if scheduler_interval == 'step':
             scheduler.step()
 
     if data_parallel is not None:
         data_parallel.broadcast_state(model)
-    for epoch in range(start_epoch, config['epochs']):
+    for epoch in range(start_epoch, stop_after_epoch):
         if architecture_version == 4:
             max_rank = int(model.ace.irreps_correlation[0].mul)
             initial_rank = int(config.get('correlation_rank_initial') or max_rank)
@@ -2933,6 +3557,8 @@ def main(argv=None):
         batch_idx = -1
         optimizer.zero_grad(set_to_none=True)
 
+        if train_batch_sampler is not None:
+            train_batch_sampler.set_epoch(epoch)
         batches = _seeded_batches(train_loader, seed, epoch) if batch_seeded_rng else enumerate(train_loader)
         train_records = []
         for batch_idx, batch in batches:
@@ -2943,18 +3569,24 @@ def main(argv=None):
 
             if batched_graphs:
                 if data_parallel is None or data_parallel.owns(batch_idx % grad_accum_steps):
+                    huber_now, huber_factor = huber, {'energy': 1.0, 'force': 1.0, 'stress': 1.0}
+                    if huber_first:
+                        done = batch_idx // grad_accum_steps * grad_accum_steps / max(1, len(train_loader))
+                        huber_now, huber_factor = annealed_huber(huber, huber_first, (epoch + done) / huber_epochs)
                     # A data-parallel rank records its metric updates, replayed in batch order below.
                     recorders = None if data_parallel is None else (
                         data_parallel.metric_recorder(MetricTracker),
                         data_parallel.metric_recorder(ElectrostaticMetricTracker))
                     batch_loss = _batched_train_step(
                         model, items, device, _temperature_scale(epoch),
-                        config['energy_weight'], force_weight, stress_weight,
+                        config['energy_weight'] * huber_factor['energy'], force_weight * huber_factor['force'],
+                        stress_weight * huber_factor['stress'],
                         sobolev_weight, sobolev_sigma,
-                        baseline_energy, train_metrics if recorders is None else recorders[0], scaler,
+                        None, train_metrics if recorders is None else recorders[0], scaler,
                         len(items) * grad_accum_steps,
                         electrostatics=electrostatics,
                         electrostatic_metrics=train_elec_metrics if recorders is None else recorders[1],
+                        huber=huber_now, rotation_invariant=rotation_invariant,
                     )
                     if recorders is None:
                         total_items_seen += len(items)
@@ -3005,7 +3637,7 @@ def main(argv=None):
                     )
                     n_ats = len(item['z'])
 
-                    target_E = item['t_E'] - baseline_energy(item['z'])
+                    target_E = item['t_E']
                     has_e = bool(item.get('has_energy', True))
                     loss_e = ((p_E - target_E) / n_ats)**2 * float(has_e)
                     loss_f = torch.mean((p_F - item['t_F'])**2) * float(item.get('force_weight', 1.0))
@@ -3118,6 +3750,8 @@ def main(argv=None):
             redox_module.redox = deployed_redox             # validation, checkpoints, deployment: the deployed kT
         # Validation
         model.eval()
+        if ema is not None:
+            ema.swap_in(model)
         val_metrics = MetricTracker()
         val_elec_metrics = ElectrostaticMetricTracker()
         val_loss_accum = 0.0
@@ -3145,20 +3779,17 @@ def main(argv=None):
                     bat, training=False, compute_stress=want_s,
                     return_electrostatics=electrostatic_observables,
                 )
-                base = torch.stack(
-                    [baseline_energy(it['z'].to(device)) for it in items]
-                ).reshape(-1)
-                target_E = bat['t_E'].reshape(-1) - base
+                target_E = bat['t_E'].reshape(-1)
                 has_e = bat['has_energy'].to(device).to(bat['pos'].dtype)
-                loss_e = energy_loss(p_E, target_E, n_at, has_e)
-                dF2 = (p_F - bat['t_F']) ** 2
-                per_f = torch.zeros_like(p_E).index_add(0, bat['batch'], dF2.sum(dim=1))
+                hd = huber or {}
+                loss_e = energy_loss(p_E, target_E, n_at, has_e, hd.get('energy'))
+                per_f = torch.zeros_like(p_E).index_add(
+                    0, bat['batch'], force_penalties(p_F - bat['t_F'], hd.get('force'), rotation_invariant))
                 loss_f = force_loss(per_f, n_at, bat['force_weight'].to(device).to(p_E.dtype))
                 vloss = config['energy_weight'] * loss_e + force_weight * loss_f
                 if want_s:
-                    dS2 = ((p_S - bat['t_S']) ** 2).flatten(1)
-                    voigt = dS2[:, [0, 4, 8, 5, 2, 1]].sum(dim=1)
-                    vloss = vloss + stress_weight * (has_s * voigt / 6.0).sum()
+                    per_s = stress_penalties(p_S - bat['t_S'], hd.get('stress'), rotation_invariant)
+                    vloss = vloss + stress_weight * (has_s * per_s / 6.0).sum()
                 if electrostatic_observables:
                     elec_errors = _electrostatic_errors(v_aux['electrostatics'], items, electrostatics)
                     vloss = vloss + _electrostatic_loss(elec_errors, items, electrostatics, p_E).sum()
@@ -3199,7 +3830,7 @@ def main(argv=None):
                         return_electrostatics=electrostatic_observables,
                     )
                     n_ats = len(item['z'])
-                    target_E = item['t_E'] - baseline_energy(item['z'])
+                    target_E = item['t_E']
                     has_e = bool(item.get('has_energy', True))
                     loss_e = ((p_E - target_E) / n_ats)**2 * float(has_e)
                     loss_f = torch.mean((p_F - item['t_F'])**2) * float(item.get('force_weight', 1.0))
@@ -3233,6 +3864,8 @@ def main(argv=None):
                 data_parallel.replay_metrics(calls, val_metrics)
                 data_parallel.replay_metrics(elec_calls, val_elec_metrics)
             data_parallel.check_identical(list(model.parameters()) + list(model.buffers()))
+        if ema is not None:
+            ema.swap_out(model)
         avg_val_loss = val_loss_accum / len(val_atoms)
         val_e, val_f, val_s, val_f_mse, val_f_mae, val_e_free, val_e_bias = val_metrics.get_metrics()
         avg_val_loss = float(avg_val_loss.detach().cpu())
@@ -3247,6 +3880,8 @@ def main(argv=None):
         history['val_energy_bias'].append(float(val_e_bias))
         history['train_force_rmse'].append(float(tr_f))
         history['val_force_rmse'].append(float(val_f))
+        zero_rmse, zero_mae, dead_share = val_metrics.zero_force()
+        history['val_zero_force_rmse'].append(zero_rmse)
         history['train_stress_rmse'].append(float(tr_s))
         history['val_stress_rmse'].append(float(val_s))
         if electrostatic_observables:
@@ -3281,6 +3916,18 @@ def main(argv=None):
             f"{avg_train_loss:10.4f} | {tr_e:10.2f} | {tr_e_free:9.2f} | {tr_f:12.6f} | {tr_f_mse:12.6f} | {tr_f_mae:12.6f} | {tr_s:10.4f} || "
             f"{avg_val_loss:10.4f} | {val_e:10.2f} | {val_e_free:10.2f} | {val_f:16.6f} | {val_f_mse:16.6f} | {val_s:12.6f}"
         )
+        if epoch == start_epoch:
+            print(f"      Zero force on every validation atom would score force_RMSE {zero_rmse:.6f}, force_MAE "
+                  f"{zero_mae:.6f}: a model that does not beat this has learned no forces.")
+        if dead_share == 1.0:
+            raise RuntimeError(
+                f"Epoch {epoch + 1}: the model predicts zero force on every validation structure that has DFT forces. "
+                "Its readout is saturated, so all gradients are zero and no further step can change it. The usual cause "
+                "is a learning rate too high for the readout and feed-forward weights (see lr_scaling)."
+            )
+        if dead_share > 0.0:
+            print(f"      WARNING: zero force predicted on {100.0 * dead_share:.0f} % of the validation structures that "
+                  "have DFT forces: the readout is saturating.")
         if electrostatic_observables:
             print(
                 "      electrostatics RMSE train/val: "

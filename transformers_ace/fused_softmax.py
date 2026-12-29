@@ -12,6 +12,11 @@ with torch segment ops: about ten passes over the [E, H] logits in the exported 
     dL/dl_e = alpha_e (g_e - G_i),    dL/dc_e = sum_h exp(l_e - m_i) / max(S_i, 1e-12) (g_e - G_i).
 The shift m_i drops out of alpha analytically, so no gradient flows through it (autograd's path through the max cancels
 to round-off; with the clamp active it does not cancel exactly, a case without attention weight, S_i < 1e-12).
+Not the same as the reference in one corner (2026-12-25): flashace.model now centres on the largest c_e exp(l_e) instead
+of the largest exp(l_e). The two agree to round-off unless one logit exceeds 0 and all others of its receiver by more
+than 27.6 while that bond has c_e below 1e-12, i.e. within about 2e-4 A of the cutoff; the clamp then takes weight from the
+receiver's other bonds here and not there. No released model has logits of that size. The kernels keep the old formula
+until the new one has been written and tested on a GPU.
 Segment reductions: the block's first and last receivers are reduced in the block and written with one atomic each;
 any receiver in between uses per-edge atomics. Exact for any edge order. Registered with torch.library.triton_op.
 """

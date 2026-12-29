@@ -60,6 +60,9 @@ setup(
         # raises ModuleNotFoundError for torch._inductor.package, and
         # tests/test_aot_export.py SKIPS with that message rather than failing,
         # because eager training and inference are unaffected by its absence.
-        "aot": ["torch>=2.5"],
+        # The loader with a device argument, here and in the pair style, exists since torch 2.8.
+        "aot": ["torch>=2.8"],
+        # Fast neighbour lists for large data sets (trace_data.neighbors); ASE gives the same edges without it.
+        "data": ["vesin"],
     },
 )

@@ -677,6 +677,15 @@ def _structure_charge_specs(data, batch, n_struct, atom_lists=None):
     return [spec if spec else None for spec in specs]
 
 
+def _energy_derivatives(energy, positions, strain, training, keep_graph):
+    """``(d energy / d positions, d energy / d strain)`` from one backward pass; ``strain`` may be None.
+
+    A pass for each of them would go through the whole model twice.  Second-order graphs are built only in training."""
+    inputs = [positions] if strain is None else [positions, strain]
+    grads = torch.autograd.grad(energy, inputs, create_graph=training, retain_graph=keep_graph, allow_unused=True)
+    return grads[0], grads[1] if strain is not None else None
+
+
 class ScalarPreNorm(nn.Module):
     """Normalize invariant scalar channels without mixing equivariant components."""
 
@@ -1030,50 +1039,55 @@ class LegacyTransformersACE(nn.Module):
             aux['stress'] = stress_voigt
 
         # 3. Derivatives
-        # Avoid building second-order graphs during evaluation to reduce memory.
-        grads = torch.autograd.grad(
-            E,
-            pos,
-            create_graph=training,  # only keep graph for higher-order grads when training
-            retain_graph=training or epsilon is not None,
-            allow_unused=True,
-        )[0]
+        grads, g_eps = _energy_derivatives(
+            E, pos, strain_params if compute_stress else None, training, training
+        )
         F = -grads if grads is not None else torch.zeros_like(pos)
         
         S = torch.zeros(3, 3, device=pos.device, dtype=pos.dtype)
-        if compute_stress and epsilon is not None:
-            # Retain the graph so the outer loss.backward() can still traverse
-            # the computation graph built when taking the strain derivative.
-            g_eps = torch.autograd.grad(
-                E,
-                strain_params,
-                create_graph=training,
-                retain_graph=training,
-                allow_unused=True,
-            )[0]
-            if g_eps is not None:
-                # Map the 6 unique components back to a symmetric stress tensor
-                # and normalize by the deformed volume to avoid overestimating
-                # stress under volumetric strain.
-                stress = torch.zeros(3, 3, device=pos.device, dtype=pos.dtype)
-                stress[0, 0] = g_eps[0]
-                stress[1, 1] = g_eps[1]
-                stress[2, 2] = g_eps[2]
-                # Each shear parameter changes two symmetric strain entries, so
-                # its derivative is twice the corresponding tensor component.
-                stress[0, 1] = stress[1, 0] = 0.5 * g_eps[3]
-                stress[0, 2] = stress[2, 0] = 0.5 * g_eps[4]
-                stress[1, 2] = stress[2, 1] = 0.5 * g_eps[5]
+        if g_eps is not None:
+            # Map the 6 unique components back to a symmetric stress tensor
+            # and normalize by the deformed volume to avoid overestimating
+            # stress under volumetric strain.
+            stress = torch.zeros(3, 3, device=pos.device, dtype=pos.dtype)
+            stress[0, 0] = g_eps[0]
+            stress[1, 1] = g_eps[1]
+            stress[2, 2] = g_eps[2]
+            # Each shear parameter changes two symmetric strain entries, so
+            # its derivative is twice the corresponding tensor component.
+            stress[0, 1] = stress[1, 0] = 0.5 * g_eps[3]
+            stress[0, 2] = stress[2, 0] = 0.5 * g_eps[4]
+            stress[1, 2] = stress[2, 1] = 0.5 * g_eps[5]
 
-                if cell is not None:
-                    volume = torch.det(cell).abs().clamp_min(1e-12)
-                else:
-                    volume = cell_volume * torch.det(deformation)
-                # ASE uses sigma_ab = (1 / V) dE / d(epsilon_ab). Its cell
-                # filters apply the minus sign when constructing cell forces.
-                S = stress / volume
+            if cell is not None:
+                volume = torch.det(cell).abs().clamp_min(1e-12)
+            else:
+                volume = cell_volume * torch.det(deformation)
+            # ASE uses sigma_ab = (1 / V) dE / d(epsilon_ab). Its cell
+            # filters apply the minus sign when constructing cell forces.
+            S = stress / volume
 
         return E, F, S, aux
+
+
+def _cutoff_softmax(logits, index, cutoff, num_nodes):
+    """``alpha_e = f_e exp(s_e) / (1 + sum over the bonds e' of the same atom of f_e' exp(s_e'))``.
+
+    ``logits`` s [E, H], ``cutoff`` f [E] with f >= 0, ``index`` the atom of each bond.  The precision is that of the
+    logits, at least float32.  Numerator and denominator are divided by the atom's largest term ``f exp(s)`` (or 1),
+    so the denominator is at least 1 for any size of the logits.  The largest logit alone would not do: its bond may
+    be leaving the cutoff with f near 1e-16, and all other terms would then drown.
+    """
+    dtype = torch.promote_types(logits.dtype, torch.float32)
+    s, f = logits.to(dtype), cutoff.to(dtype)[:, None]
+    atom = index[:, None].expand(-1, logits.shape[-1])
+    top = torch.zeros((num_nodes, logits.shape[-1]), device=logits.device, dtype=dtype)
+    # The ratio does not depend on ``top``, so no gradient has to pass through it.
+    top = top.scatter_reduce(0, atom, (s + torch.log(f)).detach(), reduce="amax", include_self=True)
+    # At f = 0 the weight and, for a C2 cutoff, its first two derivatives vanish; exp(s - top) alone could overflow.
+    term = f * torch.exp(torch.where(f > 0, s - top[index], torch.zeros_like(s)))
+    total = torch.exp(-top).scatter_add(0, atom, term)
+    return (term / total[index]).to(logits.dtype)
 
 
 def _segment_cutoff_softmax(
@@ -1082,7 +1096,7 @@ def _segment_cutoff_softmax(
     cutoff: torch.Tensor,
     num_nodes: int,
 ) -> torch.Tensor:
-    """Cutoff-weighted attention with a unit self/null channel per center.
+    """Cutoff-weighted attention with a unit self/null channel per center (``_cutoff_softmax``).
 
     The null channel prevents normalization from cancelling the cutoff when all
     neighbors approach ``r_max``. Consequently the entire local update and its
@@ -1090,25 +1104,7 @@ def _segment_cutoff_softmax(
     """
     if logits.numel() == 0:
         return logits
-
-    logits_f = logits.float()
-    expanded_index = index[:, None].expand(-1, logits.shape[-1])
-    max_per_node = torch.zeros(
-        (num_nodes, logits.shape[-1]),
-        device=logits.device,
-        dtype=logits_f.dtype,
-    )
-    max_per_node = max_per_node.scatter_reduce(
-        0,
-        expanded_index,
-        logits_f,
-        reduce="amax",
-        include_self=True,
-    )
-    numerator = cutoff.float()[:, None] * torch.exp(logits_f - max_per_node[index])
-    null_weight = torch.exp(-max_per_node)
-    denominator = null_weight.scatter_add(0, expanded_index, numerator)
-    return (numerator / denominator[index].clamp_min(1e-12)).to(logits.dtype)
+    return _cutoff_softmax(logits, index, cutoff, num_nodes)
 
 
 def _fixed_token_cutoff_softmax(
@@ -1117,26 +1113,8 @@ def _fixed_token_cutoff_softmax(
     cutoff: torch.Tensor,
     num_nodes: int,
 ) -> torch.Tensor:
-    """Cutoff attention for v3's nonempty edge-plus-moment token set."""
-
-    logits_f = logits.float()
-    expanded_index = index[:, None].expand(-1, logits.shape[-1])
-    max_per_node = torch.zeros(
-        (num_nodes, logits.shape[-1]),
-        device=logits.device,
-        dtype=logits_f.dtype,
-    )
-    max_per_node = max_per_node.scatter_reduce(
-        0,
-        expanded_index,
-        logits_f,
-        reduce="amax",
-        include_self=True,
-    )
-    numerator = cutoff.float()[:, None] * torch.exp(logits_f - max_per_node[index])
-    null_weight = torch.exp(-max_per_node)
-    denominator = null_weight.scatter_add(0, expanded_index, numerator)
-    return (numerator / denominator[index].clamp_min(1e-12)).to(logits.dtype)
+    """Cutoff attention for v3's nonempty edge-plus-moment token set (no branch on the size, for the exports)."""
+    return _cutoff_softmax(logits, index, cutoff, num_nodes)
 
 
 class StrictLocalEquivariantAttentionBlock(nn.Module):
@@ -1293,6 +1271,16 @@ class StrictLocalEquivariantAttentionBlock(nn.Module):
             return frozen
         return _irrepwise_layer_scale(self.layer_scale_attn, self._layer_scale_blocks)
 
+    def _weighted_values(self, alpha, edge_features, receiver, num_nodes):
+        """``sum_h sum_j alpha^h_ij V_h a_ij`` for every atom.  V_h is linear and has no bias, so it is applied once per
+        atom, to ``sum_j alpha^h_ij a_ij``, and not to every bond."""
+        out = 0.0
+        for head, value_layer in enumerate(self.value_proj):
+            bonds = alpha[:, head : head + 1].to(edge_features.dtype) * edge_features
+            total = bonds.new_zeros((num_nodes, bonds.shape[1])).index_add(0, receiver, bonds)
+            out = out + value_layer(total)
+        return out
+
     def forward(
         self,
         x: torch.Tensor,
@@ -1333,15 +1321,7 @@ class StrictLocalEquivariantAttentionBlock(nn.Module):
 
         alpha = _segment_cutoff_softmax(logits, receiver, cutoff, x.shape[0])
         alpha = self.dropout(alpha)
-        update = torch.zeros_like(x)
-        for head, value_layer in enumerate(self.value_proj):
-            values = value_layer(edge_features)
-            update.index_add_(
-                0,
-                receiver,
-                alpha[:, head : head + 1].to(values.dtype) * values,
-            )
-        update = self.out_proj(update / self.num_heads)
+        update = self.out_proj(self._weighted_values(alpha, edge_features, receiver, x.shape[0]) / self.num_heads)
         if self.layer_scale_attn is not None:
             update = update * self._attention_layer_scale()
         x = x + update
@@ -1834,7 +1814,7 @@ class TransformersACE(nn.Module):
         edge_len = torch.norm(edge_vec, dim=1)
 
         h, edge_features, cutoff = self.ace(
-            self.emb(z), edge_index, edge_vec, edge_len, return_edge_features=True
+            self.emb(z), edge_index, edge_vec, edge_len, return_edge_features=True, species=z
         )
         receiver = edge_index[1]
         for layer in self.layers:
@@ -1884,33 +1864,25 @@ class TransformersACE(nn.Module):
         # graph (Born charges differentiate through it again), so it must
         # survive the force derivative when they are requested.
         keep_graph = training or return_electrostatics
-        grads = torch.autograd.grad(
-            total, force_pos,
-            create_graph=training,
-            retain_graph=keep_graph or epsilon is not None,
-            allow_unused=True,
-        )[0]
+        grads, g_eps = _energy_derivatives(
+            total, force_pos, strain_params if compute_stress else None, training, keep_graph
+        )
         F = -grads if grads is not None else torch.zeros_like(force_pos)
 
         S = torch.zeros(n_struct, 3, 3, device=pos.device, dtype=pos.dtype)
-        if compute_stress and epsilon is not None:
-            g_eps = torch.autograd.grad(
-                total, strain_params,
-                create_graph=training, retain_graph=keep_graph, allow_unused=True,
-            )[0]
-            if g_eps is not None:
-                stress = torch.zeros(n_struct, 3, 3, device=pos.device, dtype=pos.dtype)
-                stress[:, 0, 0] = g_eps[:, 0]
-                stress[:, 1, 1] = g_eps[:, 1]
-                stress[:, 2, 2] = g_eps[:, 2]
-                stress[:, 0, 1] = stress[:, 1, 0] = 0.5 * g_eps[:, 3]
-                stress[:, 0, 2] = stress[:, 2, 0] = 0.5 * g_eps[:, 4]
-                stress[:, 1, 2] = stress[:, 2, 1] = 0.5 * g_eps[:, 5]
-                if cell is not None:
-                    volume = torch.det(cell).abs().clamp_min(1e-12)
-                else:
-                    volume = cell_volume * torch.det(deformation)
-                S = stress / volume.view(-1, 1, 1)
+        if g_eps is not None:
+            stress = torch.zeros(n_struct, 3, 3, device=pos.device, dtype=pos.dtype)
+            stress[:, 0, 0] = g_eps[:, 0]
+            stress[:, 1, 1] = g_eps[:, 1]
+            stress[:, 2, 2] = g_eps[:, 2]
+            stress[:, 0, 1] = stress[:, 1, 0] = 0.5 * g_eps[:, 3]
+            stress[:, 0, 2] = stress[:, 2, 0] = 0.5 * g_eps[:, 4]
+            stress[:, 1, 2] = stress[:, 2, 1] = 0.5 * g_eps[:, 5]
+            if cell is not None:
+                volume = torch.det(cell).abs().clamp_min(1e-12)
+            else:
+                volume = cell_volume * torch.det(deformation)
+            S = stress / volume.view(-1, 1, 1)
 
         return E, F, S, aux
 
@@ -1975,6 +1947,7 @@ class TransformersACE(nn.Module):
             edge_vec,
             edge_len,
             return_edge_features=True,
+            species=z,
         )
         receiver = edge_index[1]
         for layer in self.layers:
@@ -2022,38 +1995,26 @@ class TransformersACE(nn.Module):
         # graph (Born charges differentiate through it again), so it must
         # survive the force derivative when they are requested.
         keep_graph = training or return_electrostatics
-        grads = torch.autograd.grad(
-            E,
-            pos,
-            create_graph=training,
-            retain_graph=keep_graph or epsilon is not None,
-            allow_unused=True,
-        )[0]
+        grads, g_eps = _energy_derivatives(
+            E, pos, strain_params if compute_stress else None, training, keep_graph
+        )
         F = -grads if grads is not None else torch.zeros_like(pos)
 
         S = torch.zeros(3, 3, device=pos.device, dtype=pos.dtype)
-        if compute_stress and epsilon is not None:
-            g_eps = torch.autograd.grad(
-                E,
-                strain_params,
-                create_graph=training,
-                retain_graph=keep_graph,
-                allow_unused=True,
-            )[0]
-            if g_eps is not None:
-                stress = torch.zeros(3, 3, device=pos.device, dtype=pos.dtype)
-                stress[0, 0] = g_eps[0]
-                stress[1, 1] = g_eps[1]
-                stress[2, 2] = g_eps[2]
-                stress[0, 1] = stress[1, 0] = 0.5 * g_eps[3]
-                stress[0, 2] = stress[2, 0] = 0.5 * g_eps[4]
-                stress[1, 2] = stress[2, 1] = 0.5 * g_eps[5]
+        if g_eps is not None:
+            stress = torch.zeros(3, 3, device=pos.device, dtype=pos.dtype)
+            stress[0, 0] = g_eps[0]
+            stress[1, 1] = g_eps[1]
+            stress[2, 2] = g_eps[2]
+            stress[0, 1] = stress[1, 0] = 0.5 * g_eps[3]
+            stress[0, 2] = stress[2, 0] = 0.5 * g_eps[4]
+            stress[1, 2] = stress[2, 1] = 0.5 * g_eps[5]
 
-                if cell is not None:
-                    volume = torch.det(cell).abs().clamp_min(1e-12)
-                else:
-                    volume = cell_volume * torch.det(deformation)
-                S = stress / volume
+            if cell is not None:
+                volume = torch.det(cell).abs().clamp_min(1e-12)
+            else:
+                volume = cell_volume * torch.det(deformation)
+            S = stress / volume
 
         return E, F, S, aux
 
@@ -2585,36 +2546,24 @@ class TransformersACEV3(nn.Module):
         # graph (Born charges differentiate through it again), so it must
         # survive the force derivative when they are requested.
         keep_graph = training or return_electrostatics
-        grads = torch.autograd.grad(
-            E,
-            pos,
-            create_graph=training,
-            retain_graph=keep_graph or epsilon is not None,
-            allow_unused=True,
-        )[0]
+        grads, g_eps = _energy_derivatives(
+            E, pos, strain_params if compute_stress else None, training, keep_graph
+        )
         F = -grads if grads is not None else torch.zeros_like(pos)
 
         S = torch.zeros(3, 3, device=pos.device, dtype=pos.dtype)
-        if compute_stress and epsilon is not None:
-            g_eps = torch.autograd.grad(
-                E,
-                strain_params,
-                create_graph=training,
-                retain_graph=keep_graph,
-                allow_unused=True,
-            )[0]
-            if g_eps is not None:
-                stress = torch.zeros(3, 3, device=pos.device, dtype=pos.dtype)
-                stress[0, 0], stress[1, 1], stress[2, 2] = g_eps[:3]
-                stress[0, 1] = stress[1, 0] = 0.5 * g_eps[3]
-                stress[0, 2] = stress[2, 0] = 0.5 * g_eps[4]
-                stress[1, 2] = stress[2, 1] = 0.5 * g_eps[5]
-                volume = (
-                    torch.det(cell).abs().clamp_min(1e-12)
-                    if cell is not None
-                    else cell_volume * torch.det(deformation)
-                )
-                S = stress / volume
+        if g_eps is not None:
+            stress = torch.zeros(3, 3, device=pos.device, dtype=pos.dtype)
+            stress[0, 0], stress[1, 1], stress[2, 2] = g_eps[:3]
+            stress[0, 1] = stress[1, 0] = 0.5 * g_eps[3]
+            stress[0, 2] = stress[2, 0] = 0.5 * g_eps[4]
+            stress[1, 2] = stress[2, 1] = 0.5 * g_eps[5]
+            volume = (
+                torch.det(cell).abs().clamp_min(1e-12)
+                if cell is not None
+                else cell_volume * torch.det(deformation)
+            )
+            S = stress / volume
         return E, F, S, aux
 
 

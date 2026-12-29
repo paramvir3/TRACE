@@ -24,12 +24,14 @@ PairStyle(transformers_ace/aot/kk/device,PairTransformersACEAOTKokkos<LMPDeviceT
 #ifndef LMP_PAIR_TRANSFORMERS_ACE_AOT_KOKKOS_H
 #define LMP_PAIR_TRANSFORMERS_ACE_AOT_KOKKOS_H
 
+#include "error.h"
 #include "kokkos_base.h"
 #include "kokkos_type.h"
 #include "pair_transformers_ace_aot.h"
 
 namespace LAMMPS_NS {
 
+#ifdef TRACE_AOT_CUDA
 template <class DeviceType>
 class PairTransformersACEAOTKokkos : public PairTransformersACEAOT, public KokkosBase {
  public:
@@ -61,6 +63,17 @@ class PairTransformersACEAOTKokkos : public PairTransformersACEAOT, public Kokko
   // 2026-11-24: cutoff filter as one Kokkos scan; TRACE_AOT_TORCH_FILTER=1 restores the ATen path.
   bool torch_filter_ = std::getenv("TRACE_AOT_TORCH_FILTER") != nullptr;
 };
+#else
+// LAMMPS with Kokkos for CPUs must still build (2026-12-25).
+template <class DeviceType>
+class PairTransformersACEAOTKokkos : public PairTransformersACEAOT {
+ public:
+  PairTransformersACEAOTKokkos(class LAMMPS *lmp) : PairTransformersACEAOT(lmp)
+  {
+    error->all(FLERR, "pair_style transformers_ace/aot/kk needs a LibTorch that was built with CUDA (2.8 or newer)");
+  }
+};
+#endif
 
 }  // namespace LAMMPS_NS
 

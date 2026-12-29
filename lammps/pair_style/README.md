@@ -76,6 +76,28 @@ make -j
 For PLUMED rare-event dynamics, build LAMMPS with your PLUMED-enabled setup as
 usual; this pair style only replaces the force model.
 
+## What the pair styles need from a run
+
+All styles share `pair_trace_base.cpp`, which stops a run that would give wrong numbers:
+
+- `units metal`, atom IDs, and `newton on`.
+- With bonds in the system: `special_bonds lj/coul 1 1 1`. By default LAMMPS leaves atoms up to three bonds apart out of
+  its neighbour lists; the model needs all atoms within its cutoff.
+- There is no energy per pair, so `compute group/group`, `compute pair/local` and the like are refused.
+- `pair_style hybrid/overlay` with another style gives the right pressure on any number of ranks.
+- Several LAMMPS types may be the same element (`pair_coeff * * model Cs Pb I I`).
+
+What they need from LibTorch: `transformers_ace` runs with any version from 2.2, with or without CUDA. `transformers_ace/aot`
+needs 2.8 or newer; built with an older one, LAMMPS still compiles and the style says so when it is used.
+`transformers_ace/aot/kk` needs CUDA. On macOS, compiled packages (`.pt2`) need
+`export DYLD_FALLBACK_LIBRARY_PATH=/usr/lib`.
+
+Test them in your own build (`TRACE_MPIRUN` is optional):
+
+```bash
+TRACE_LMP=/path/to/lammps/build/lmp python -m pytest tests/test_lammps_runs.py -q
+```
+
 ## CsPbI3 Test
 
 A working standalone test is included in:

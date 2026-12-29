@@ -12,6 +12,7 @@ from flashace import (
     TransformersACE,
     TransformersACEV3,
     TransformersACEV4,
+    TransformersACEV5,
     TransformersACECalculator,
     get_muon_param_groups,
 )
@@ -20,6 +21,7 @@ __all__ = [
     "TransformersACE",
     "TransformersACEV3",
     "TransformersACEV4",
+    "TransformersACEV5",
     "TransformersACECalculator",
     "FlashACE",
     "FlashACECalculator",

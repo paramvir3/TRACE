@@ -49,6 +49,17 @@ def main(config_path, out_prefix):
 
     train._batched_train_step = recording_step
 
+    # The gradients right after the all-reduce, before they are clipped.
+    record["reduced"] = []
+    reduce = train._AllReduceDataParallel.sum_gradients
+
+    def recording_reduce(self, parameters):
+        reduce(self, parameters)
+        record["reduced"].append([None if p.grad is None else p.grad.detach().cpu().clone() for p in seen_model[0].parameters()]
+                                 if seen_model else None)
+
+    train._AllReduceDataParallel.sum_gradients = recording_reduce
+
     def parameters(optimizer):
         """The optimiser's parameters, in the model's order once a training batch has shown the model
         (so that ``grads`` and ``params`` line up with ``accumulated``)."""

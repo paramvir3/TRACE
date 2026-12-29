@@ -40,6 +40,16 @@ def _elementwise(a, b, rtol=1e-5, atol=1e-7):
     return float(((a - b).abs() / (rtol * b.abs() + atol)).max())
 
 
+def _derivatives(gradients, inside):
+    """d/dlogits of all bonds and d/dcutoff of the bonds inside the cutoff.
+
+    At a cutoff weight of exactly 0 the two codes return different one-sided derivatives d/dcutoff since 2026-12-25 (the
+    reference no longer evaluates exp(logit) there).  Neither reaches a force or a training gradient: the C2 cutoff has
+    zero first and second derivative at that distance.  (Changed on a machine without CUDA; not yet run on a GPU.)
+    """
+    return gradients[0], gradients[1][inside]
+
+
 @pytest.mark.parametrize("shuffle", [False, True])
 @pytest.mark.parametrize("offset", [0.0, 100.0])
 def test_fused_softmax_matches_the_reference(shuffle, offset):
@@ -53,8 +63,9 @@ def test_fused_softmax_matches_the_reference(shuffle, offset):
     a2 = fused_cutoff_softmax(l2, recv, c2, n)
     assert torch.isfinite(a2).all()
     w = torch.randn_like(a1)
-    g1 = torch.autograd.grad((a1 * w).sum(), (l1, c1))
-    g2 = torch.autograd.grad((a2 * w).sum(), (l2, c2))
+    inside = cut > 0                    # see _derivatives
+    g1 = _derivatives(torch.autograd.grad((a1 * w).sum(), (l1, c1)), inside)
+    g2 = _derivatives(torch.autograd.grad((a2 * w).sum(), (l2, c2)), inside)
     print(f"shuffle={shuffle} offset={offset}: alpha {float((a2 - a1).abs().max()):.2e} "
           f"dl {_rel(g2[0], g1[0]):.2e} / elementwise {_elementwise(g2[0], g1[0]):.3f}  "
           f"dc {_rel(g2[1], g1[1]):.2e} / elementwise {_elementwise(g2[1], g1[1]):.3f}  max|dc| {float(g1[1].abs().max()):.1e}")
@@ -88,7 +99,7 @@ def test_fused_softmax_is_at_least_as_accurate_as_the_reference(shuffle, offset)
         l = logits.to(dtype).clone().requires_grad_(True)
         c = cut.to(dtype).clone().requires_grad_(True)
         a = fn(l, recv, c, n)
-        g = torch.autograd.grad((a * w.to(dtype)).sum(), (l, c))
+        g = _derivatives(torch.autograd.grad((a * w.to(dtype)).sum(), (l, c)), cut > 0)
         return a.double(), g[0].double(), g[1].double()
 
     t, r, f = run(_ref64, torch.float64), run(_segment_cutoff_softmax, torch.float32), run(fused_cutoff_softmax,

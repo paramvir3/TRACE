@@ -13,12 +13,15 @@ def test_native_pair_style_allows_mpi_with_newton_guard():
     assert "local_rank() % count" in source
 
 
-def test_native_pair_style_enforces_the_model_unit_system():
-    source = (ROOT / "lammps/pair_style/pair_transformers_ace.cpp").read_text()
-
-    assert '"update.h"' in source
-    assert "update->unit_style" in source
-    assert "requires 'units metal'" in source
+def test_every_pair_style_enforces_the_model_unit_system():
+    """One check for all (tests/test_lammps_runs.py sees it work): until 2026-12-25 only the first style had it."""
+    folder = ROOT / "lammps/pair_style"
+    assert "requires 'units metal'" in (folder / "pair_trace_base.cpp").read_text()
+    styles = [folder / "pair_transformers_ace.cpp", folder / "pair_transformers_ace_aot.cpp", folder / "KOKKOS/pair_transformers_ace_aot_kokkos.cpp"]
+    assert sorted(styles) == sorted(p for p in folder.rglob("pair_transformers*.cpp"))
+    for style in styles:
+        setup = style.read_text().split("::init_style()")[1].split("\n}")[0]
+        assert 'check_run("transformers_ace' in setup, style.name
 
 
 def test_native_cuda_path_does_not_claim_million_atom_readiness():

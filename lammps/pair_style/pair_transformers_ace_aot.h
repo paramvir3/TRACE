@@ -8,12 +8,23 @@ PairStyle(transformers_ace/aot, PairTransformersACEAOT);
 #define LMP_PAIR_TRANSFORMERS_ACE_AOT_H
 
 #include <cstdlib>
-#include "pair.h"
+#include "pair_trace_base.h"
 
 #include <torch/torch.h>
+#include <torch/version.h>
+// patch_lammps.sh copies this style into every LAMMPS, and LAMMPS compiles all of src, so it has to compile with any
+// LibTorch (2026-12-25; until then LAMMPS could only be built with a LibTorch >= 2.8 that has CUDA):
+//   TRACE_AOT_LOADER  LibTorch has the package loader with a device argument (2.8 or newer). Else the style only says so.
+//   TRACE_AOT_CUDA    LibTorch was built with CUDA: only then does it bring cuda_cmake_macros.h, which its CUDA headers need.
+#if TORCH_VERSION_MAJOR > 2 || (TORCH_VERSION_MAJOR == 2 && TORCH_VERSION_MINOR >= 8)
+#define TRACE_AOT_LOADER
 #include <torch/csrc/inductor/aoti_package/model_package_loader.h>
+#if __has_include(<c10/cuda/impl/cuda_cmake_macros.h>)
+#define TRACE_AOT_CUDA
 #include <ATen/cuda/CUDAGraph.h>
 #include <c10/cuda/CUDAStream.h>
+#endif
+#endif
 #include <optional>
 
 #include <chrono>
@@ -40,7 +51,8 @@ namespace LAMMPS_NS {
 // makes them contribute exactly zero to the density, the energy, the forces and
 // the strain derivative. That inertness is verified to machine precision in
 // tests/test_lammps_aot_padding.py.
-class PairTransformersACEAOT : public Pair {
+#ifdef TRACE_AOT_LOADER
+class PairTransformersACEAOT : public PairTraceBase {
  public:
   PairTransformersACEAOT(class LAMMPS *);
   ~PairTransformersACEAOT() override;
@@ -118,9 +130,11 @@ class PairTransformersACEAOT : public Pair {
   // opt-in until measured). Every model input lives in a persistent device buffer (the cell too), so one capture
   // stays valid for the whole run; the whole compute() runs on one dedicated stream.
   bool cuda_graph_mode_ = std::getenv("TRACE_AOT_CUDA_GRAPH") != nullptr;
+#ifdef TRACE_AOT_CUDA
   std::unique_ptr<at::cuda::CUDAGraph> graph_;
   std::vector<at::Tensor> graph_outputs_;
   std::optional<c10::cuda::CUDAStream> graph_stream_;
+#endif
   torch::Tensor device_cell_;
   long graph_warmups_ = 0;
 
@@ -164,6 +178,15 @@ class PairTransformersACEAOT : public Pair {
   double filter_margin() const;                  // cutoff-test margin covering the float32 rounding of coordinates
   void write_edge_shift(int64_t n);              // device_shift_[0:n] = phi[sender] - phi[receiver]; tail zeroed
 };
+#else
+class PairTransformersACEAOT : public PairTraceBase {     // its constructor stops with the reason
+ public:
+  PairTransformersACEAOT(class LAMMPS *);
+  void compute(int, int) override {}
+  void settings(int, char **) override {}
+  void coeff(int, char **) override {}
+};
+#endif
 
 }    // namespace LAMMPS_NS
 

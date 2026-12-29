@@ -65,6 +65,9 @@ cmake ../cmake \
 make -j
 ```
 
+What a run needs (`units metal`, `special_bonds` for systems with bonds, LibTorch versions) is listed in
+[lammps/pair_style/README.md](../lammps/pair_style/README.md).
+
 ## Native Pair Style With PLUMED
 
 For rare-event dynamics, build the native `pair_style transformers_ace` together

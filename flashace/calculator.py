@@ -1,6 +1,7 @@
 import torch
 import numpy as np
 from ase.calculators.calculator import Calculator, all_changes
+from ase.data import chemical_symbols
 from ase.neighborlist import neighbor_list
 from .charge_state import (
     charge_state_changed,
@@ -9,6 +10,7 @@ from .charge_state import (
     electrostatic_environment,
 )
 from .checkpoint import attach_checkpoint_electrostatics, load_checkpoint
+from .directional import V5_OPTIONS, TransformersACEV5
 from .model import LegacyTransformersACE, TransformersACE, TransformersACEV3, TransformersACEV4
 
 
@@ -19,8 +21,11 @@ class TransformersACECalculator(Calculator):
     """
     ASE calculator for Transformers-ACE.
     Uses standard ASE neighbor lists (highly compatible).
+
+    The stress is given for structures with three lattice vectors; without them there is no volume, and ASE raises
+    PropertyNotImplementedError. ``free_energy`` is the energy: the forces are its exact gradient.
     """
-    implemented_properties = ['energy', 'forces', 'stress']
+    implemented_properties = ['energy', 'free_energy', 'forces', 'stress']
 
     def __init__(self, model_path="model.pt", device=None, fragment_policy="auto", **kwargs):
         """``fragment_policy`` (electrostatic models only):
@@ -93,6 +98,8 @@ class TransformersACECalculator(Calculator):
             model_class = TransformersACEV3
         elif architecture_version == 4:
             model_class = TransformersACEV4
+        elif architecture_version == 5:
+            model_class = TransformersACEV5
         else:
             raise ValueError(f"Unsupported architecture_version: {architecture_version}")
         radial_mlp_default = 64 if architecture_version == 1 else 32
@@ -123,6 +130,12 @@ class TransformersACECalculator(Calculator):
             use_aux_force_head=False,
             use_aux_stress_head=False,
         )
+        if architecture_version == 2:
+            # The ablation arms of v2; checkpoints from before the option are 'full'.
+            model_kwargs['attention_mode'] = conf.get('attention_mode', 'full')
+        if architecture_version == 5:
+            model_kwargs['attention_mode'] = conf['attention_mode']
+            model_kwargs.update({name: conf.get(name, default) for name, default in V5_OPTIONS.items()})
         if architecture_version == 4:
             model_kwargs.update(
                 attention_num_shells=conf.get('attention_num_shells', 4),
@@ -152,13 +165,29 @@ class TransformersACECalculator(Calculator):
         # Inputs are built in the model's own precision: float32 for every
         # existing checkpoint, float64 for one with electrostatics.
         self.dtype = next(self.model.parameters()).dtype
+        # Reference energies stay in double precision: they reach 1e4 eV per atom, and their sum
+        # 1e5 eV, where single precision resolves 0.01 eV.
         self.atomic_energy_tensor = None
         if self.atomic_energy_map:
-            max_z = max(self.atomic_energy_map)
-            tensor = torch.zeros(max_z + 1, dtype=self.dtype, device=self.device)
+            self.atomic_energy_tensor = torch.zeros(max(self.atomic_energy_map) + 1, dtype=torch.float64)
             for z, val in self.atomic_energy_map.items():
-                tensor[z] = val
-            self.atomic_energy_tensor = tensor
+                self.atomic_energy_tensor[z] = val
+
+    def check_elements(self, numbers):
+        """Refuse atomic numbers without a reference energy: the model was not trained on those elements."""
+        unknown = sorted({int(z) for z in np.unique(numbers)} - set(self.atomic_energy_map))
+        if self.atomic_energy_map and unknown:
+            raise ValueError(
+                f"No reference energy for {', '.join(chemical_symbols[z] for z in unknown)}: this model was "
+                f"trained on {', '.join(chemical_symbols[z] for z in sorted(self.atomic_energy_map))}"
+            )
+
+    def reference_energy(self, numbers):
+        """The sum of the atoms' reference energies (or the shift per atom) in eV, a double-precision number."""
+        self.check_elements(numbers)
+        if self.atomic_energy_tensor is None:
+            return self.energy_shift_per_atom * len(numbers)
+        return float(self.atomic_energy_tensor[torch.as_tensor(numbers, dtype=torch.long)].sum())
 
     def _freeze_fragments(self, atoms):
         """``fragment_policy="initial"``: label the connected components once."""
@@ -213,6 +242,7 @@ class TransformersACECalculator(Calculator):
     def calculate(self, atoms=None, properties=['energy'], system_changes=all_changes):
         # Standard ASE setup
         Calculator.calculate(self, atoms, properties, system_changes)
+        reference = self.reference_energy(atoms.numbers)
         
         # 1. Periodic-correct neighbor list. ASE shift S gives
         # r_j - r_i + S @ cell, so edges are stored as neighbor -> center.
@@ -228,7 +258,8 @@ class TransformersACECalculator(Calculator):
         cell = torch.tensor(atoms.cell.array, dtype=self.dtype, device=self.device)
         
         # Volume handling (Use 1.0 for non-periodic systems)
-        if atoms.pbc.any():
+        has_volume = atoms.cell.rank == 3
+        if atoms.pbc.any() and has_volume:
             vol = atoms.get_volume()
         else:
             vol = 1.0
@@ -260,7 +291,7 @@ class TransformersACECalculator(Calculator):
             data.update(electrostatic_environment(atoms, self.dtype, self.device))
         
         # 3. Run Model
-        calc_stress = 'stress' in properties
+        calc_stress = 'stress' in properties and has_volume
 
         pred_E, pred_F, pred_S, _ = self.model(
             data,
@@ -268,17 +299,8 @@ class TransformersACECalculator(Calculator):
             compute_stress=calc_stress,
         )
 
-        if self.atomic_energy_tensor is not None:
-            if torch.max(z).item() >= self.atomic_energy_tensor.shape[0]:
-                raise ValueError("Encountered atomic number without reference energy in atomic_energies")
-            baseline = torch.sum(self.atomic_energy_tensor[z])
-        else:
-            baseline = torch.tensor(self.energy_shift_per_atom * len(atoms), device=self.device)
-
-        pred_E = pred_E + baseline
-
         # 4. Store Results
-        self.results['energy'] = pred_E.item()
+        self.results['energy'] = self.results['free_energy'] = pred_E.item() + reference
         self.results['forces'] = pred_F.detach().cpu().numpy()
         
         if calc_stress:

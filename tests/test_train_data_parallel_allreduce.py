@@ -15,9 +15,14 @@ of a window goes to rank ``b mod world``.  What differs is how the window's grad
 So a run on W ranks is the sequential run with the same ``grad_accum_steps`` up to the ORDER in
 which each window's batch gradients are added.  Summing k terms in two orders differs by at most
 2 (k - 1) u sum_b |g_b| elementwise (u the unit round-off; Higham, Accuracy and Stability of
-Numerical Algorithms, 2nd ed., section 4.2).  That bound is asserted at the first step, where both
-runs evaluate the same batches at the same parameters.  After it the parameters differ by
-round-off, and later steps are compared with pre-registered relative tolerances.
+Numerical Algorithms, 2nd ed., section 4.2).  That bound is asserted at every step for the reduction
+itself: the reduced gradient against the ranks' own partial sums.  The run is compared with the
+sequential one by pre-registered relative tolerances: after the first step the parameters differ by
+round-off, and at the first step the batch gradients can, too.  TorchScript profiles a function in
+its first call and optimises it after that, so a batch that is one process's first can differ in the
+last digit from the same batch as another's second (2026-12-25, torch 2.12, four ranks: 1.4e-17 for
+one batch, exactly 0 for all with the profiling off; until then the bound was asserted between the
+two runs, which failed).
 
 The CPU tests run the redox configuration of the exact-mode tests (float64).  The GPU test needs
 two CUDA devices and is skipped otherwise.
@@ -58,6 +63,21 @@ def _batch_gradient_magnitudes(sequential, accum, n_batches=7, epochs=2):
                 previous = current
             magnitudes.append((len(window), total))
     return magnitudes
+
+
+def _partial_sums(ranks, accum, n_batches=7, epochs=2):
+    """For every step: what each rank's ``.grad`` held before the reduction (None for a rank without a batch)."""
+    snapshots = [iter(record["accumulated"]) for record in ranks]
+    steps = []
+    for _epoch in range(epochs):
+        for window in _windows(n_batches, accum):
+            partial = [None] * len(ranks)
+            for position, _batch in enumerate(window):
+                rank = position % len(ranks)
+                partial[rank] = next(snapshots[rank])
+            steps.append(partial)
+    assert all(next(s, None) is None for s in snapshots)
+    return steps
 
 
 def _assert_within_reorder_bound(parallel_grads, sequential_grads, k, magnitude, unit_roundoff):
@@ -109,17 +129,23 @@ def test_allreduce_run_equals_the_sequential_run_to_round_off(sequential, tmp_pa
     assert dtype == torch.float64                                # the redox configuration
     u = torch.finfo(dtype).eps / 2
 
+    # the reduction: the sum of the ranks' partial sums, up to the order of the additions
+    for step, partial in enumerate(_partial_sums(ranks, ACCUM)):
+        held = [p for p in partial if p is not None]
+        for j, reduced in enumerate(ranks[0]["reduced"][step]):
+            terms = [p[j] for p in held if p[j] is not None]
+            assert (reduced is None) == (not terms)
+            if terms:
+                _assert_within_reorder_bound([reduced], [sum(terms[1:], terms[0].clone())], len(terms), [sum(t.abs() for t in terms)], u)
+
     for record in ranks:
         assert len(record["model_grads"]) == len(seq["model_grads"])
-        # step 0: same parameters, same batches -> only the summation order differs
-        k, magnitude = magnitudes[0]
-        _assert_within_reorder_bound(record["model_grads"][0], seq["model_grads"][0], k, magnitude, u)
-        # Later steps: the parameters already differ by round-off, so an element's gradient can move by
+        # Against the sequential run: the parameters differ by round-off, so an element's gradient can move by
         # any fraction of its OWN size where the batch gradients nearly cancel (seen: |diff| 7e-19 on an
         # element with sum_b |g_b| < 1e-9).  The scale is the tensor's: |diff| <= 1e-9 max(sum_b |g_b|).
         # (Changed from an elementwise 1e-9 sum_b |g_b|, first written, which that element failed; the
         # worst measured ratio over all four steps was 6e-15, 2026-11-29.)
-        for step in range(1, len(seq["model_grads"])):
+        for step in range(len(seq["model_grads"])):
             k, magnitude = magnitudes[step]
             for a, b, m in zip(record["model_grads"][step], seq["model_grads"][step], magnitude):
                 assert (a is None) == (b is None)

@@ -1,11 +1,13 @@
 from .model import FlashACE, TransformersACE, TransformersACEV3, TransformersACEV4
 from .calculator import FlashACECalculator, TransformersACECalculator
+from .directional import TransformersACEV5
 from .optim import MuonWithAuxAdamW, SingleDeviceMuonWithAuxAdam, get_muon_param_groups
 
 __all__ = [
     "TransformersACE",
     "TransformersACEV3",
     "TransformersACEV4",
+    "TransformersACEV5",
     "TransformersACECalculator",
     "FlashACE",
     "FlashACECalculator",
