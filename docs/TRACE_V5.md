@@ -235,9 +235,6 @@ for every `t`, so the number of parameters does not depend on `T`. The energy is
 
 - *Local:* only the state of atom `i` changes. The energy is that of a fixed `T`.
 
-**Where from.** Tied blocks: Universal Transformers (Dehghani et al., 2019); the input at every pass: Yang et al., arXiv 2311.12424. Attention stages with ACE-like products between them, each stage with parameters of its own and the new sum
-added to the state: DeepTensorMoment, arXiv 2611.40243, the closest model found. Not a complete search.
-
 ## 4.2 Neighbours that learn too
 
 Option `neighbor_states: d` on top of 4.1. In (16) a neighbour is an element and a position in every pass; only the atom changes. Here atom `i` keeps `d` numbers `t_ij` for each neighbour, its own view of `j`:
@@ -275,8 +272,8 @@ and (17), (18) as before. `k_ij^0` are the scalars of the bond's side of `u_ij`:
 - *No new information.* The energy of atom `i` is still a function of its own neighbours within the cutoff; `t_ij` belongs to `i`, not to `j`. What is new is a nonlinear function per neighbour, with memory.
 - *Smooth and bounded.* `t_ij` enters through a weight below 2 on `a_ij`, which vanishes at the cutoff. So (19) holds, and `|t^T|` grows at most linearly with `T`.
 
-**Where from.** Tokens of neighbours that change from layer to layer: Point Edge Transformer (arXiv 2305.19302) and EScAIP (arXiv 2410.24169), with attention between all pairs of neighbours. States of pairs refined by the summed environment:
-Allegro (without attention). Not found in three searches (28 December 2026; not a complete survey): neighbours that exchange through the ACE density and enter an ACE product, with the same parameters in every pass.
+**Where from.** Tokens of neighbours that change from layer to layer: EScAIP (arXiv 2410.24169), with attention between all pairs of neighbours.
+Not found in three searches (28 December 2026; not a complete survey): neighbours that exchange through the ACE density and enter an ACE product, with the same parameters in every pass.
 
 ## 5. A score that stays bounded
 
@@ -431,18 +428,16 @@ Measured on 2026-12-25.
 
 ## 9. Where this comes from
 
-Sections 3, 4 and 6 use known ideas; the sources of 4.1 and 4.2 are named there. If they enter a paper, cite:
+Sections 3, 4 and 6 use known ideas; a source of 4.2 is named there. If they enter a paper, cite:
 
 | Part | Source |
 |---|---|
 | the ACE density, a cost linear in the neighbours, radial functions of both elements, coefficients for every central element | Drautz, Phys. Rev. B 99, 014104 (2019) |
 | attention weights from features of degree `l > 0` | Fuchs et al., SE(3)-Transformers, arXiv 2006.10503 (2020) |
 | angles in a strictly local attention | Zhang et al., DPA-1, arXiv 2208.08236 (2022) |
-| the form of (5): equivariant query, bond key | TRACE v3 (July 2026); Chen et al., DeepTensorMoment, arXiv 2611.40243 (2026) |
+| the form of (5): equivariant query, bond key | TRACE v3 (July 2026) |
 | a bond's strength depends on its angles to the other bonds | Tersoff, Phys. Rev. B 37, 6991 (1988) |
 | weighting the neighbours inside the density sums by their angular surroundings | the screening factor of MEAM; formulas in Nouranian et al., Phys. Chem. Chem. Phys. 16, 6233 (2014) |
-| learned weights on equivariant features in a strictly local model | Musaelian et al., Allegro, arXiv 2204.05249 (2022) |
-| attention-weighted neighbour sums enter the moments before the tensor products | DeepTensorMoment, as above |
 | the weight `1 + g` around the identity | Wang et al., Residual Attention Network, arXiv 1704.06904 (2017) |
 | queries and keys of fixed length, so that logits cannot grow | Henry et al., arXiv 2010.04245 (2020); Dehghani et al., arXiv 2302.05442 (2023), for large models |
 | softmax attention as a source of rough energy surfaces, seen in tests of trained potentials | Liu et al., arXiv 2602.04861 (2026) |
